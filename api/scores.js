@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 // Classement mondial de Comète Filante (fonction Vercel)
 // Les scores sont gardés dans une base Upstash Redis reliée au projet Vercel
 // (Vercel > Storage > Upstash for Redis). Pas besoin d'adresse e-mail :
@@ -6,6 +7,8 @@
 const envEnding = ends => { for (const e of ends) { const k = Object.keys(process.env).find(n => n.endsWith(e) && !n.includes('READ_ONLY')); if (k) return process.env[k]; } };
 const DB_URL = envEnding(['KV_REST_API_URL', 'REDIS_REST_URL']);
 const DB_TOKEN = envEnding(['KV_REST_API_TOKEN', 'REDIS_REST_TOKEN']);
+// bien plus que ce que marque un très bon joueur (aliens 25 à 80 points, boss 500 à 3 000) : seuls les scores inventés sont refusés
+const PTS_PAR_SEC = 1000, PTS_AVANCE = 5000, PARTIE_TTL = 6 * 3600;
 const SCORES = 'cf:scores', OWNERS = 'cf:owners', NAMES = 'cf:names', LOOKS = 'cf:sosies';
 
 async function redis(cmd) {
@@ -90,10 +93,18 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === 'POST') {
-      if (await tooMany(req, 'score', 40)) return slowDown(res);
       let body = req.body;
       if (typeof body === 'string') body = JSON.parse(body || '{}');
       body = body || {};
+      // anti-triche : chaque partie reçoit un ticket au décollage. Un score ne compte que s'il arrive avec le ticket de sa partie,
+      // et s'il est possible pour le temps passé depuis le décollage (au plus PTS_PAR_SEC points par seconde, plus une petite avance)
+      if (body.action === 'partie') {
+        if (await tooMany(req, 'partie', 60)) return slowDown(res);
+        const partie = crypto.randomBytes(16).toString('hex');
+        await redis(['SET', `cf:partie:${partie}`, String(Date.now()), 'EX', PARTIE_TTL]);
+        return res.status(200).json({ partie });
+      }
+      if (await tooMany(req, 'score', 40)) return slowDown(res);
       const name = clean(body.name), key = name.toLowerCase();
       const token = String(body.token || '').slice(0, 64), score = Math.floor(Number(body.score));
       if (name.length < 2) return res.status(400).json({ error: 'Ton nom doit avoir au moins 2 lettres.' });
@@ -107,6 +118,18 @@ module.exports = async (req, res) => {
       }
       if (badName(name)) return res.status(400).json({ error: 'Ce nom n\'est pas autorisé. Choisis un nom gentil !' });
       if (!Number.isFinite(score) || score < 0 || score > 5000000) return res.status(400).json({ error: 'Score invalide.' });
+      // le score ne compte que s'il vient d'une vraie partie (ticket valable, utilisable une seule fois)
+      let counted = 0;
+      const partie = typeof body.partie === 'string' && /^[a-f0-9]{32}$/.test(body.partie) ? body.partie : '';
+      if (partie && score > 0) {
+        const t0 = Number(await redis(['GET', `cf:partie:${partie}`]));
+        if (t0) {
+          await redis(['DEL', `cf:partie:${partie}`]);
+          const secs = Math.max(0, (Date.now() - t0) / 1000);
+          if (score > PTS_AVANCE + PTS_PAR_SEC * secs) return res.status(400).json({ error: 'Ce score est impossible pour la durée de la partie : il ne compte pas.' });
+          counted = score;
+        }
+      }
       // le premier joueur qui prend un nom le garde, grâce à son code secret
       // pas plus de 10 nouveaux noms par jour depuis la même adresse (sinon quelqu'un pourrait réserver tous les noms)
       if (!(await redis(['HEXISTS', OWNERS, key])) && await tooMany(req, 'nom', 10, 86400)) return res.status(429).json({ error: 'Trop de nouveaux noms aujourd\'hui. Réessaie demain.' });
@@ -123,7 +146,7 @@ module.exports = async (req, res) => {
       if (await redis(['HGET', OWNERS, key]) !== token) return res.status(409).json({ error: 'Ce nom est déjà pris par un autre joueur. Choisis-en un autre.' });
       await redis(['HSET', NAMES, key, name]);
       // on garde seulement le meilleur score de chaque joueur
-      await redis(['ZADD', SCORES, 'GT', score, key]);
+      await redis(['ZADD', SCORES, 'GT', counted, key]);
       const me = await rankOf(key);
       const total = await redis(['ZCARD', SCORES]);
       return res.status(200).json({ me, total });
