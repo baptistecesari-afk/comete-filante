@@ -1605,6 +1605,54 @@ body.dfight #game { cursor: none; }
 .mprofil dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; width: 100%; margin: 0; font-size: 14px; }
 .mprofil dt { color: var(--muted); text-align: left; }
 .mprofil dd { margin: 0; font-family: var(--display); font-size: 14px; text-align: right; }
+/* têtes de profil et récompenses de niveau */
+.mava img { width: 40px; height: 40px; border-radius: 50%; display: block; }
+.mava .mdot { top: -6px; right: -6px; }
+.avimg { display: block; border-radius: 50%; -webkit-user-drag: none; user-select: none; }
+.mprofil .mpbig .avimg { width: 68px; height: 68px; box-shadow: 0 0 0 2px rgba(255, 216, 107, .7), 0 6px 16px rgba(0, 0, 0, .5); }
+.mprofil .msnote b.lvgain { color: var(--star); font-weight: 700; }
+.mph { margin: 6px 0 0; align-self: flex-start; font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--star); }
+.lvclaim, .avinfo { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; text-align: left; }
+.lvclaim { background: linear-gradient(180deg, rgba(255, 216, 107, .24), rgba(255, 216, 107, .06)); border: 1.5px solid rgba(255, 216, 107, .75); box-shadow: 0 0 18px rgba(255, 216, 107, .25); animation: lvGlow 1.8s ease-in-out infinite; }
+@keyframes lvGlow { 50% { box-shadow: 0 0 26px rgba(255, 216, 107, .5); } }
+.lvclaim > div, .avinfo > div { flex: 1; min-width: 0; }
+.lvclaim b, .avinfo b { display: block; font-family: var(--display); font-weight: 400; font-size: 16px; color: var(--star); }
+.lvclaim small, .avinfo small { font-size: 12.5px; color: #efeaff; line-height: 1.3; }
+.lvclaim .play, .avinfo .play { flex: none; font-size: 14px; padding: 10px 14px; margin: 0; }
+.lvgot { margin: 0; font-size: 13.5px; color: #9dffd0; text-align: center; }
+.lvroad { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 88px; gap: 8px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.lvstep { scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 8px; border-radius: 14px; background: rgba(12, 8, 32, .5); border: 1px solid rgba(180, 170, 225, .25); text-align: center; }
+.lvstep > b { font-family: var(--display); font-weight: 400; font-size: 12px; color: var(--star); }
+.lvstep canvas, .lvshot { width: 58px; height: 58px; }
+.lvshot { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.lvshot i { width: 7px; height: 30px; border-radius: 4px; background: linear-gradient(180deg, var(--s0), var(--s1) 50%, transparent); box-shadow: 0 0 12px var(--s1); }
+.lvshot i:last-child { transform: translateY(12px); }
+.lvstep small { font-size: 10px; color: var(--muted); line-height: 1.2; }
+.lvstep em { font-style: normal; font-size: 11.5px; font-weight: 700; line-height: 1.2; color: #efeaff; }
+.lvst { margin-top: 2px; font-style: normal; font-size: 10.5px; color: var(--muted); display: flex; align-items: center; gap: 3px; }
+.lvst .ic { width: 11px; height: 11px; }
+.lvstep:not(.got) canvas, .lvstep:not(.got) .lvshot { opacity: .6; }
+.lvstep.got { border-color: rgba(125, 255, 138, .55); background: rgba(40, 90, 60, .25); }
+.lvstep.got .lvst { color: #9dffd0; }
+.avgrid { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; }
+.avbtn { font: inherit; color: var(--ink); cursor: var(--cur-clic); -webkit-tap-highlight-color: transparent; position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 5px; border-radius: 14px; background: rgba(12, 8, 32, .5); border: 1.5px solid rgba(180, 170, 225, .25); transition: transform .15s; }
+.avbtn:hover { transform: translateY(-2px); }
+.avbtn .avimg { width: 50px; height: 50px; }
+.avbtn > .ic { position: absolute; top: 4px; right: 4px; width: 15px; height: 15px; }
+.avbtn small { font-size: 10.5px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avbtn.locked .avimg { filter: saturate(.55) brightness(.62); }
+.avbtn.on { border-color: var(--star); background: rgba(255, 216, 107, .14); box-shadow: 0 0 12px rgba(255, 216, 107, .4); }
+.avbtn.on small { color: var(--star); }
+.avbtn.ultra { border-color: rgba(255, 176, 32, .55); box-shadow: inset 0 0 12px rgba(255, 176, 32, .18); }
+.avbtn.ultra small { color: #ffb020; font-weight: 700; }
+.avbtn.sel { outline: 2px solid #7ad8ff; outline-offset: 1px; }
+.avinfo { background: rgba(122, 216, 255, .1); border: 1.5px solid rgba(122, 216, 255, .5); }
+.avinfo.ultra { background: rgba(255, 176, 32, .1); border-color: rgba(255, 176, 32, .6); }
+.avinfo .avimg { width: 46px; height: 46px; flex: none; }
+.avinfo { flex-wrap: wrap; }
+.avinfo .play { flex: 1 0 100%; }
+/* la fenêtre ne passe pas sous la barre d'onglets du bas */
+.msheet { padding-bottom: calc(var(--tabh, 64px) + var(--safeb, 0px) + 8px); }
 /* barre d'onglets du bas */
 .tabbar { position: fixed; z-index: 40; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 560px); box-sizing: border-box;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: calc(var(--tabh) + var(--safeb)); padding: 0 4px var(--safeb);
@@ -1824,7 +1872,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 <div class="panel" id="menu">
   <header class="mtop">
     <button type="button" class="mprof" id="mProfile" aria-label="Ton profil de pilote">
-      <span class="mava"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-helmet"/></svg></span>
+      <span class="mava"><img id="mAva" alt="" draggable="false"><em class="mdot" id="mLvlDot" hidden>!</em></span>
       <span class="mlvl" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-star"/></svg><b id="mLvl">1</b></span>
       <span class="mprofx"><b id="mPilot">Pilote</b><span class="mxp"><i id="mXpBar"></i></span></span>
     </button>
@@ -2687,6 +2735,10 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { id: 'cosmos', name: 'Cosmos', rar: 3, box: 1, hex: '#3a2a8a', grad: ['#7ad8ff', '#3a2a8a', '#120a3a', '#ff7ad9'] },
     { id: 'platine', name: 'Platine', rar: 3, hex: '#d9d4ee', grad: ['#ffffff', '#d9d4ee', '#8a84a8', '#f4f0ff'] },
     { id: 'eclipse', name: 'Éclipse', rar: 4, box: 1, hex: '#2a2030', grad: ['#ffe9a0', '#ffb020', '#1a1420', '#0a0810', '#ffd86b'] },
+    // couleurs des niveaux du pilote (lvl = niveau qui la donne ; elles ne s'achètent pas)
+    { id: 'fusion', name: 'Fusion solaire', lvl: 10, hex: '#ff7a1f', grad: ['#fff6c0', '#ffb020', '#ff4f1a', '#7a1a3a'] },
+    { id: 'pourpre', name: 'Nébuleuse pourpre', lvl: 30, hex: '#b14dff', grad: ['#ffb8f0', '#b14dff', '#3a1a8a', '#4fe0c8'] },
+    { id: 'cometedor', name: 'Comète d\'or', lvl: 50, hex: '#ffd86b', grad: ['#ffffff', '#ffe9a0', '#ffb020', '#fff2b0', '#7ad8ff'] },
   ];
   const FLAMES = [
     { id: 'feu', name: 'Feu', c: ['#fff2b0', '#ff9a3c', '#ff3c3c'] },
@@ -2790,6 +2842,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { id: 'givre', name: 'Cristaux de givre', rar: 3, box: 1, col: '#bfefff' },
     { id: 'spectre', name: 'Spectre arc-en-ciel', rar: 4, box: 1, col: '#ff7ad9' },
     { id: 'couronne', name: 'Couronne d\'étoiles', rar: 4, col: '#ffd86b' },
+    // auras des niveaux du pilote
+    { id: 'ailes', name: 'Ailes de lumière', lvl: 15, col: '#bfe8ff' },
+    { id: 'anneaux', name: 'Anneaux de Saturne', lvl: 40, col: '#ffd8a0' },
   ];
   // couleur des tirs ('flamme' = comme la flamme du vaisseau)
   const SHOTS = [
@@ -2798,7 +2853,218 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { id: 'electrique', name: 'Électrique', c: ['#ffffff', '#7ad8ff'], zap: true },
     { id: 'dore', name: 'Tir parfait doré', c: ['#fffaf0', '#ffd86b'] },
     { id: 'arcenciel', name: 'Arc-en-ciel', rainbow: true },
+    // couleurs de tir des niveaux du pilote
+    { id: 'plasmarose', name: 'Plasma rose', lvl: 5, c: ['#fff0fa', '#ff4fd8'] },
+    { id: 'cometeglace', name: 'Comète de glace', lvl: 20, c: ['#ffffff', '#5ae8ff'], zap: true },
   ];
+  // ===== Têtes de profil (avatars) : dessinées en SVG, purement esthétiques =====
+  // 8 gratuites, 8 à acheter (2 000 à 5 000 Astros), 5 ultra rares seulement dans les coffres (légendaires)
+  const AVATARS = [
+    { id: 'pilote', name: 'Pilote', bg: ['#3a2a8a', '#140e33'], k: 'casque', p: { shell: ['#ffffff', '#c9c3ea', '#6a6290'], visor: ['#7ad8ff', '#1f4fa8', '#0a1640'], trim: '#ffd86b', dot: '#ff7aa8' } },
+    { id: 'aurore', name: 'Astronaute rose', bg: ['#8a2a6a', '#2a0e33'], k: 'casque', p: { shell: ['#ffe0f0', '#ff9ec8', '#a8457a'], visor: ['#fff2b0', '#ff9a3c', '#6a1a3a'], trim: '#ffffff', dot: '#7ad8ff' } },
+    { id: 'robot', name: 'Robot', bg: ['#1f5a8a', '#0a1a33'], k: 'robot', p: { a: ['#e6ecf5', '#8f9bb0', '#3a4252'], eye: '#7af0ff' } },
+    { id: 'chat', name: 'Chat de l\'espace', bg: ['#5a3a8a', '#1a0e33'], k: 'chat', p: { a: ['#ffd9a8', '#ff9a3c', '#a8501a'], in: '#ffb8c8', eye: '#7dff8a' } },
+    { id: 'renard', name: 'Renard', bg: ['#1f6a5a', '#0a2a24'], k: 'renard', p: { a: ['#ffb070', '#ff6a1f', '#8a2a08'] } },
+    { id: 'alien', name: 'Petit alien', bg: ['#2a6a2a', '#0a240e'], k: 'alien', p: { a: ['#d8ffb0', '#7dff8a', '#1f8a3a'] } },
+    { id: 'hibou', name: 'Hibou', bg: ['#4a3a7a', '#140e2a'], k: 'hibou', p: { a: ['#e0c8a0', '#9a6a3a', '#4a2a10'] } },
+    { id: 'pieuvre', name: 'Pieuvre', bg: ['#1f3a8a', '#0a0e33'], k: 'pieuvre', p: { a: ['#ffc8f0', '#c86bff', '#5a1fa8'] } },
+    // à acheter
+    { id: 'ours', name: 'Ours polaire', bg: ['#3a6aa8', '#0e1a3a'], k: 'ours', p: { a: ['#ffffff', '#dfe8f8', '#8a9ab8'], dark: '#1a1030' } },
+    { id: 'panda', name: 'Panda', bg: ['#2a7a4a', '#0a2a14'], k: 'ours', p: { a: ['#ffffff', '#eef0f6', '#9aa0b8'], dark: '#1a1626', patch: 1 } },
+    { id: 'pirate', name: 'Pirate des étoiles', bg: ['#8a2a2a', '#2a0a0e'], k: 'pirate', p: { shell: ['#f0e8d8', '#c8b89a', '#6a5a3a'], visor: ['#7ad8ff', '#1f4fa8', '#0a1640'], trim: '#ffd86b' } },
+    { id: 'chevalier', name: 'Chevalier', bg: ['#3a3a7a', '#0e0e2a'], k: 'chevalier', p: { a: ['#ffffff', '#b8c2d4', '#4a5268'], plume: ['#ff7aa8', '#c8205a'] } },
+    { id: 'ninja', name: 'Ninja', bg: ['#5a1a3a', '#1a0612'], k: 'ninja', p: { a: ['#5a5070', '#2a2438', '#14101e'], band: '#ff3b55' } },
+    { id: 'viking', name: 'Viking', bg: ['#7a5a2a', '#2a1a0a'], k: 'viking', p: { shell: ['#e6ecf5', '#8f9bb0', '#3a4252'], visor: ['#ffe9a0', '#ff9a3c', '#6a2a08'], horn: ['#fffaf0', '#e8d8b0', '#8a7a5a'] } },
+    { id: 'dragon', name: 'Dragon', bg: ['#6a1a1a', '#1a0606'], k: 'dragon', p: { a: ['#9dffd6', '#1fd18b', '#0a5a35'], horn: '#fff2b0', eye: '#ffd86b' } },
+    { id: 'lion', name: 'Lion', bg: ['#8a5a1a', '#2a1406'], k: 'lion', p: { a: ['#ffe9a0', '#ffc04a', '#a8701a'], mane: ['#ff9a3c', '#a8401a'] } },
+    // ultra rares, seulement dans les coffres
+    { id: 'reine', name: 'Reine de cristal', rar: 4, box: 1, bg: ['#3a8aa8', '#0a1a3a'], k: 'reine', p: {} },
+    { id: 'spectre', name: 'Spectre nébuleux', rar: 4, box: 1, bg: ['#5a2a8a', '#0a0620'], k: 'fantome', p: {} },
+    { id: 'phenix', name: 'Phénix', rar: 4, box: 1, bg: ['#a82a1a', '#2a0606'], k: 'phenix', p: {} },
+    { id: 'golem', name: 'Golem de lave', rar: 4, box: 1, bg: ['#5a1a0a', '#140604'], k: 'golem', p: {} },
+    { id: 'cosmique', name: 'Gardien cosmique', rar: 4, box: 1, bg: ['#1a1a6a', '#04041a'], k: 'cosmique', p: {} },
+  ];
+  // dessin d'une tête : un petit SVG (64 × 64) transformé en image, gardé en mémoire
+  const AV_SRC = {}, AV_IMG = {};
+  function avatarSvg(av) {
+    const O = 'stroke="#1a1030" stroke-width="1.4" stroke-linejoin="round"', p = av.p;
+    const lg = (id, c, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${c.map((s, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${s}"/>`).join('')}</linearGradient>`;
+    const rg = (id, c, cx = .4, cy = .35) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r=".75">${c.map((s, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${s}"/>`).join('')}</radialGradient>`;
+    let defs = rg('bg', [av.bg[0], av.bg[1]], .5, .3), g = '';
+    // fond : un disque et quelques étoiles
+    g += `<circle cx="32" cy="32" r="31" fill="url(#bg)"/>`;
+    g += [[12, 14, .9], [50, 11, .7], [55, 26, .6], [9, 32, .6], [46, 52, .5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".7"/>`).join('');
+    const eyes = (y, dx, r, col) => `<circle cx="${32 - dx}" cy="${y}" r="${r}" fill="${col}"/><circle cx="${32 + dx}" cy="${y}" r="${r}" fill="${col}"/><circle cx="${32 - dx - r * .3}" cy="${y - r * .35}" r="${r * .35}" fill="#fff"/><circle cx="${32 + dx - r * .3}" cy="${y - r * .35}" r="${r * .35}" fill="#fff"/>`;
+    const shoulders = (c) => { defs += lg('sh', c); return `<path d="M10 64c1-10 9-15 22-15s21 5 22 15z" fill="url(#sh)" ${O}/>`; };
+    const helmet = (shell, visor, trim) => {
+      defs += rg('sh1', shell, .35, .3) + lg('vi', visor, .3, 1);
+      return shoulders(shell) + `<path d="M23 52h18l2 4H21z" fill="${trim}" ${O}/>`
+        + `<circle cx="32" cy="31" r="19" fill="url(#sh1)" ${O}/>`
+        + `<path d="M18 31a14 11 0 0 1 28 0v2a14 9 0 0 1-28 0z" fill="url(#vi)" ${O}/>`
+        + `<path d="M22 27c2-3.5 6-5 10-5" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2" stroke-linecap="round"/>`
+        + `<circle cx="40" cy="37" r="1.4" fill="#fff" opacity=".6"/>`;
+    };
+    switch (av.k) {
+      case 'casque':
+        g += helmet(p.shell, p.visor, p.trim) + `<rect x="31" y="9" width="2" height="4" fill="#6a6290"/><circle cx="32" cy="8.5" r="2" fill="${p.dot}" ${O}/>`;
+        break;
+      case 'pirate':
+        g += helmet(p.shell, p.visor, p.trim);
+        defs += lg('hat', ['#4a3a5a', '#1a1426']);
+        g += `<path d="M10 20c6 2 10-6 22-6s16 8 22 6c-2 5-8 7-22 7S12 25 10 20z" fill="url(#hat)" ${O}/><path d="M18 21c4 1.5 8 2 14 2s10-.5 14-2" fill="none" stroke="${p.trim}" stroke-width="1.6"/>`
+          + `<circle cx="32" cy="18" r="2.6" fill="#fff" ${O}/><path d="M30.6 17.6h.8m1.4 0h.8M31 19.6h2" stroke="#1a1030" stroke-width=".9"/>`
+          + `<path d="M19 30l26-4" stroke="#1a1030" stroke-width="1.6"/><ellipse cx="37" cy="31.5" rx="4.5" ry="3.6" fill="#1a1030"/>`;
+        break;
+      case 'viking':
+        defs += lg('hn', p.horn, 1, 0);
+        g += `<path d="M15 26C8 22 6 13 9 7c2 6 6 9 11 11z" fill="url(#hn)" ${O}/><path d="M49 26c7-4 9-13 6-19-2 6-6 9-11 11z" fill="url(#hn)" ${O}/>`;
+        g += helmet(p.shell, p.visor, '#c87a4a') + `<path d="M13 28h38" stroke="#c87a4a" stroke-width="3"/><path d="M32 12v16" stroke="#c87a4a" stroke-width="2.5"/>`
+          + [17, 24, 40, 47].map(x => `<circle cx="${x}" cy="28" r="1" fill="#ffd86b"/>`).join('');
+        break;
+      case 'robot':
+        defs += lg('rb', p.a, .3, 1);
+        g += shoulders(p.a) + `<rect x="27" y="46" width="10" height="5" fill="#4a5268" ${O}/>`
+          + `<path d="M32 13V7" stroke="#4a5268" stroke-width="2"/><circle cx="32" cy="6" r="2.6" fill="#ff4f6d" ${O}/>`
+          + `<rect x="15" y="13" width="34" height="34" rx="9" fill="url(#rb)" ${O}/><rect x="11" y="24" width="5" height="12" rx="2" fill="#6a7488" ${O}/><rect x="48" y="24" width="5" height="12" rx="2" fill="#6a7488" ${O}/>`
+          + `<rect x="19" y="19" width="26" height="14" rx="5" fill="#0e1430" ${O}/>`
+          + `<circle cx="25.5" cy="26" r="3.6" fill="${p.eye}"/><circle cx="38.5" cy="26" r="3.6" fill="${p.eye}"/><circle cx="25.5" cy="26" r="6" fill="${p.eye}" opacity=".25"/><circle cx="38.5" cy="26" r="6" fill="${p.eye}" opacity=".25"/>`
+          + `<rect x="23" y="37" width="18" height="5" rx="2" fill="#2a3042"/>` + [26, 30, 34, 38].map(x => `<path d="M${x} 37v5" stroke="#8f9bb0" stroke-width="1"/>`).join('')
+          + `<path d="M19 16c3-1.5 8-2 12-2" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.6" stroke-linecap="round"/>`;
+        break;
+      case 'chat':
+        defs += rg('ct', p.a);
+        g += shoulders(p.a) + `<path d="M14 26L13 8l13 9z" fill="url(#ct)" ${O}/><path d="M50 26l1-18-13 9z" fill="url(#ct)" ${O}/><path d="M16 20l-1-8 7 5zM48 20l1-8-7 5z" fill="${p.in}"/>`
+          + `<ellipse cx="32" cy="31" rx="19" ry="17" fill="url(#ct)" ${O}/>`
+          + `<path d="M26 16l2 5M32 15v5M38 16l-2 5" stroke="${p.a[2]}" stroke-width="1.6" stroke-linecap="round"/>`
+          + `<ellipse cx="24.5" cy="30" rx="3.6" ry="4.2" fill="${p.eye}" ${O}/><ellipse cx="39.5" cy="30" rx="3.6" ry="4.2" fill="${p.eye}" ${O}/><rect x="23.7" y="27" width="1.6" height="6" rx=".8" fill="#1a1030"/><rect x="38.7" y="27" width="1.6" height="6" rx=".8" fill="#1a1030"/>`
+          + `<path d="M30 36h4l-2 2z" fill="#ff7aa8" ${O}/><path d="M32 38c-1 2-3 2.5-4.5 1.5M32 38c1 2 3 2.5 4.5 1.5" fill="none" stroke="#1a1030" stroke-width="1.1" stroke-linecap="round"/>`
+          + `<path d="M8 33l11 1M8 38l11-1M56 33l-11 1M56 38l-11-1" stroke="#fff" stroke-opacity=".8" stroke-width=".9"/>`;
+        break;
+      case 'renard':
+        defs += rg('rn', p.a);
+        g += shoulders(p.a) + `<path d="M15 28L11 6l16 11z" fill="url(#rn)" ${O}/><path d="M49 28l4-22-16 11z" fill="url(#rn)" ${O}/><path d="M16 21l-2-10 8 6zM48 21l2-10-8 6z" fill="#3a1a10"/>`
+          + `<path d="M13 26c0-8 9-13 19-13s19 5 19 13c0 6-6 10-11 14l-8 7-8-7c-5-4-11-8-11-14z" fill="url(#rn)" ${O}/>`
+          + `<path d="M14 29c5 0 10 3 13 8l5 10-8-7c-5-3-9-6-10-11zM50 29c-5 0-10 3-13 8l-5 10 8-7c5-3 9-6 10-11z" fill="#fff4e6"/>`
+          + `<path d="M22 27c1.5-2 4-2.5 6-1-1.5 2.5-4.5 3-6 1zM42 27c-1.5-2-4-2.5-6-1 1.5 2.5 4.5 3 6 1z" fill="#1a1030"/>`
+          + `<ellipse cx="32" cy="44.5" rx="2.6" ry="2" fill="#1a1030"/>`;
+        break;
+      case 'alien':
+        defs += rg('al', p.a);
+        g += shoulders(['#c8c3ea', '#6a6290', '#2a2448']) + `<path d="M24 14c-2-4-4-6-7-7M40 14c2-4 4-6 7-7" fill="none" stroke="${p.a[2]}" stroke-width="1.8"/><circle cx="17" cy="7" r="2.6" fill="#ffd86b" ${O}/><circle cx="47" cy="7" r="2.6" fill="#ffd86b" ${O}/>`
+          + `<path d="M32 11c11 0 18 7 18 17 0 9-9 19-18 21-9-2-18-12-18-21 0-10 7-17 18-17z" fill="url(#al)" ${O}/>`
+          + `<path d="M17 28c3-5 9-6 12-1-1 6-7 8-12 1zM47 28c-3-5-9-6-12-1 1 6 7 8 12 1z" fill="#0e0a24" ${O}/>`
+          + `<ellipse cx="21" cy="27" rx="2" ry="1.4" fill="#fff" opacity=".85"/><ellipse cx="39" cy="27" rx="2" ry="1.4" fill="#fff" opacity=".85"/>`
+          + `<path d="M29 41c2 1.5 4 1.5 6 0" fill="none" stroke="#1a1030" stroke-width="1.3" stroke-linecap="round"/>`;
+        break;
+      case 'hibou':
+        defs += rg('hb', p.a);
+        g += shoulders(p.a) + `<path d="M15 20l-3-10 10 6zM49 20l3-10-10 6z" fill="url(#hb)" ${O}/>`
+          + `<ellipse cx="32" cy="32" rx="19" ry="18" fill="url(#hb)" ${O}/>`
+          + `<circle cx="24" cy="29" r="7.5" fill="#fff6e0" ${O}/><circle cx="40" cy="29" r="7.5" fill="#fff6e0" ${O}/>`
+          + `<circle cx="24" cy="29" r="4.6" fill="#ffb020"/><circle cx="40" cy="29" r="4.6" fill="#ffb020"/><circle cx="24" cy="29" r="2.6" fill="#1a1030"/><circle cx="40" cy="29" r="2.6" fill="#1a1030"/><circle cx="23" cy="28" r="1" fill="#fff"/><circle cx="39" cy="28" r="1" fill="#fff"/>`
+          + `<path d="M29.5 35h5L32 40z" fill="#ffb020" ${O}/>`
+          + [[25, 43], [32, 45], [39, 43]].map(([x, y]) => `<path d="M${x - 2.5} ${y}q2.5 2.5 5 0" fill="none" stroke="${p.a[2]}" stroke-width="1.1"/>`).join('');
+        break;
+      case 'pieuvre':
+        defs += rg('pv', p.a);
+        g += [14, 21, 28, 36, 43, 50].map((x, i) => `<path d="M${x} 40c${i < 3 ? -3 : 3} 8 ${i < 3 ? -1 : 1} 14 ${i % 2 ? 3 : -3} 22" fill="none" stroke="url(#pv)" stroke-width="5.5" stroke-linecap="round"/>`).join('')
+          + `<path d="M12 33c0-13 9-22 20-22s20 9 20 22c0 6-9 10-20 10s-20-4-20-10z" fill="url(#pv)" ${O}/>`
+          + [[22, 18, 2.4], [42, 17, 1.8], [36, 13, 1.4], [18, 26, 1.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".35"/>`).join('')
+          + eyes(31, 7.5, 4, '#1a1030') + `<path d="M28.5 37.5c2 1.6 5 1.6 7 0" fill="none" stroke="#1a1030" stroke-width="1.3" stroke-linecap="round"/><circle cx="20" cy="36" r="2.4" fill="#ff7aa8" opacity=".6"/><circle cx="44" cy="36" r="2.4" fill="#ff7aa8" opacity=".6"/>`;
+        break;
+      case 'ours':
+        defs += rg('ou', p.a);
+        g += shoulders(p.a) + `<circle cx="16" cy="16" r="6.5" fill="${p.patch ? p.dark : 'url(#ou)'}" ${O}/><circle cx="48" cy="16" r="6.5" fill="${p.patch ? p.dark : 'url(#ou)'}" ${O}/>${p.patch ? '' : '<circle cx="16" cy="16" r="3" fill="#ffc8d8"/><circle cx="48" cy="16" r="3" fill="#ffc8d8"/>'}`
+          + `<ellipse cx="32" cy="31" rx="19" ry="18" fill="url(#ou)" ${O}/>`
+          + (p.patch ? `<ellipse cx="24" cy="29" rx="5" ry="6.5" transform="rotate(25 24 29)" fill="${p.dark}"/><ellipse cx="40" cy="29" rx="5" ry="6.5" transform="rotate(-25 40 29)" fill="${p.dark}"/>` : '')
+          + `<circle cx="24.5" cy="29" r="2.4" fill="${p.patch ? '#fff' : p.dark}"/><circle cx="39.5" cy="29" r="2.4" fill="${p.patch ? '#fff' : p.dark}"/><circle cx="24.5" cy="29" r="1.2" fill="#1a1030"/><circle cx="39.5" cy="29" r="1.2" fill="#1a1030"/>`
+          + `<ellipse cx="32" cy="38" rx="7.5" ry="5.5" fill="#fff" ${O}/><ellipse cx="32" cy="36" rx="3" ry="2" fill="${p.dark}"/><path d="M32 38v2.5c-1 1.2-2.6 1.2-3.5.4M32 40.5c1 1.2 2.6 1.2 3.5.4" fill="none" stroke="#1a1030" stroke-width="1"/>`;
+        break;
+      case 'chevalier':
+        defs += lg('kn', p.a, .4, 1) + lg('pl', p.plume, 1, 1);
+        g += `<path d="M32 12C36 2 48 1 54 8c-6-1-10 2-12 8z" fill="url(#pl)" ${O}/>`
+          + shoulders(p.a) + `<path d="M14 30c0-12 8-19 18-19s18 7 18 19v14c-5 4-11 6-18 6s-13-2-18-6z" fill="url(#kn)" ${O}/>`
+          + `<path d="M32 11v39" stroke="${p.a[2]}" stroke-width="1.2" opacity=".6"/>`
+          + `<path d="M17 28h30v4H17z" fill="#14101e" ${O}/><path d="M22 36h20M24 40h16M26 44h12" stroke="#14101e" stroke-width="1.8" stroke-linecap="round"/>`
+          + `<path d="M18 22c3-6 8-8 12-8" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.8" stroke-linecap="round"/>`;
+        break;
+      case 'ninja':
+        defs += rg('nj', p.a);
+        g += shoulders(p.a) + `<path d="M48 26c5 1 9 5 10 10-4-3-7-3-10-4zM48 28c4 3 6 8 5 13-2-4-5-6-8-7z" fill="${p.band}" ${O}/>`
+          + `<circle cx="32" cy="31" r="18.5" fill="url(#nj)" ${O}/><path d="M13.6 25h36.8v5H13.6z" fill="${p.band}" ${O}/>`
+          + `<path d="M17 31h30c0 4-3 6-6 6H23c-3 0-6-2-6-6z" fill="#f3d6b8" ${O}/>`
+          + `<path d="M21 33c1.5-1.6 4-1.8 6-.4M43 33c-1.5-1.6-4-1.8-6-.4" fill="none" stroke="#1a1030" stroke-width="2" stroke-linecap="round"/><path d="M20 30.5l7 1.5M44 30.5l-7 1.5" stroke="#1a1030" stroke-width="1.4"/>`
+          + `<path d="M20 19c3-4 7-6 12-6" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.8" stroke-linecap="round"/>`;
+        break;
+      case 'dragon':
+        defs += rg('dr', p.a);
+        g += shoulders(p.a) + `<path d="M20 18L12 4l13 9zM44 18l8-14-13 9z" fill="${p.horn}" ${O}/>`
+          + `<path d="M12 28l-6-6 8 1zM52 28l6-6-8 1z" fill="${p.a[2]}" ${O}/>`
+          + `<path d="M14 28c0-10 8-16 18-16s18 6 18 16c0 4-2 7-4 9l-3 9c-3 3-7 4-11 4s-8-1-11-4l-3-9c-2-2-4-5-4-9z" fill="url(#dr)" ${O}/>`
+          + `<path d="M26 14l2 4 4-5 4 5 2-4" fill="none" stroke="${p.a[2]}" stroke-width="1.4"/>`
+          + `<path d="M18 27c2-3 6-4 9-2-2 4-6 5-9 2zM46 27c-2-3-6-4-9-2 2 4 6 5 9 2z" fill="${p.eye}" ${O}/><path d="M22.5 24.5v4M41.5 24.5v4" stroke="#1a1030" stroke-width="1.6" stroke-linecap="round"/>`
+          + `<ellipse cx="32" cy="41" rx="8" ry="6" fill="${p.a[0]}" ${O}/><circle cx="29" cy="40" r="1.2" fill="#1a1030"/><circle cx="35" cy="40" r="1.2" fill="#1a1030"/><path d="M27 45l1.4 2 1.4-2M34.2 45l1.4 2 1.4-2" fill="#fff" stroke="#1a1030" stroke-width=".7"/>`;
+        break;
+      case 'lion':
+        defs += rg('li', p.a) + rg('mn', p.mane, .5, .5);
+        g += shoulders(p.a) + `<path d="${Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2, b = (i + .5) / 16 * Math.PI * 2; return `${i ? 'L' : 'M'}${(32 + Math.cos(a) * 21).toFixed(1)} ${(31 + Math.sin(a) * 21).toFixed(1)}L${(32 + Math.cos(b) * 26).toFixed(1)} ${(31 + Math.sin(b) * 26).toFixed(1)}`; }).join('')}z" fill="url(#mn)" ${O}/>`
+          + `<circle cx="20" cy="17" r="4.6" fill="url(#li)" ${O}/><circle cx="44" cy="17" r="4.6" fill="url(#li)" ${O}/>`
+          + `<ellipse cx="32" cy="32" rx="15" ry="15.5" fill="url(#li)" ${O}/>`
+          + `<path d="M23 28c1.5-2 4-2.4 6-1M41 28c-1.5-2-4-2.4-6-1" fill="none" stroke="#1a1030" stroke-width="1.8" stroke-linecap="round"/>`
+          + `<ellipse cx="32" cy="39" rx="7" ry="5" fill="#fff4d8" ${O}/><path d="M29 35.5h6l-3 3z" fill="#8a3a1a" ${O}/><path d="M32 38.5v2c-1 1-2.5 1-3.4.3M32 40.5c1 1 2.5 1 3.4.3" fill="none" stroke="#1a1030" stroke-width="1"/>`;
+        break;
+      // ----- ultra rares -----
+      case 'reine':
+        defs += lg('cr', ['#ffffff', '#bfefff', '#4fa8ff', '#b14dff'], .8, 1) + lg('cw', ['#fffbe0', '#ffd86b', '#c48a1a']);
+        g += `<circle cx="32" cy="32" r="27" fill="#7ad8ff" opacity=".18"/>` + shoulders(['#e6fbff', '#7ad8ff', '#3a4a9a'])
+          + `<path d="M32 12l15 10 2 13-17 15-17-15 2-13z" fill="url(#cr)" ${O}/>`
+          + `<path d="M17 22l15 6 15-6M15 35l17-7 17 7M32 28v22" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1"/>`
+          + `<path d="M18 13l4-8 5 6 5-8 5 8 5-6 4 8c-4 2-9 3-14 3s-10-1-14-3z" fill="url(#cw)" ${O}/><circle cx="32" cy="6" r="1.8" fill="#ff4f8a" ${O}/>`
+          + `<path d="M24 31c1.5-1.6 4-1.6 5.5 0M34.5 31c1.5-1.6 4-1.6 5.5 0" fill="none" stroke="#1a1030" stroke-width="1.6" stroke-linecap="round"/><path d="M29 39c2 1.2 4 1.2 6 0" fill="none" stroke="#1a1030" stroke-width="1.2" stroke-linecap="round"/>`
+          + [[10, 20], [54, 18], [52, 44], [12, 46]].map(([x, y]) => `<path d="M${x} ${y - 4}l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#fff"/>`).join('');
+        break;
+      case 'fantome':
+        defs += rg('gh', ['#ffffff', '#d9c8ff', '#b14dff', '#3a1a8a'], .45, .3) + rg('gl', ['#ff7ad9', 'rgba(177,77,255,0)'], .5, .5);
+        g += `<circle cx="32" cy="32" r="26" fill="url(#gl)" opacity=".6"/>`
+          + `<path d="M14 32c0-12 8-21 18-21s18 9 18 21v22l-4.5-4-4.5 4-4.5-4-4.5 4-4.5-4-4.5 4-4.5-4-4.5 4z" fill="url(#gh)" ${O} opacity=".95"/>`
+          + [[22, 19, 1.2], [41, 22, 1], [36, 46, 1.2], [24, 44, .9], [44, 38, .8]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`).join('')
+          + `<ellipse cx="25" cy="30" rx="3.4" ry="4.6" fill="#1a1030"/><ellipse cx="39" cy="30" rx="3.4" ry="4.6" fill="#1a1030"/><circle cx="25" cy="30" r="1.6" fill="#7af0ff"/><circle cx="39" cy="30" r="1.6" fill="#7af0ff"/>`
+          + `<ellipse cx="32" cy="39" rx="3" ry="3.6" fill="#1a1030"/>`;
+        break;
+      case 'phenix':
+        defs += lg('fx', ['#fff6c0', '#ffb020', '#ff4f1a', '#a8101a']) + rg('ph', ['#fff2b0', '#ff9a3c', '#c8301a']);
+        g += `<path d="M32 22C26 14 22 6 26 0c2 6 6 8 6 12 0-6 3-10 8-12-2 6 2 10-1 16 4-3 9-4 12-2-6 2-10 6-13 10z" fill="url(#fx)" ${O}/>`
+          + `<path d="M10 64c2-12 10-16 22-16s20 4 22 16z" fill="url(#fx)" ${O}/>`
+          + `<path d="M14 46C8 40 6 32 9 26c3 6 7 8 11 9zM50 46c6-6 8-14 5-20-3 6-7 8-11 9z" fill="url(#fx)" ${O}/>`
+          + `<ellipse cx="32" cy="33" rx="15" ry="15" fill="url(#ph)" ${O}/>`
+          + `<path d="M28 36l4 9 4-9z" fill="#ffd86b" ${O}/>`
+          + `<path d="M21 30c2-3 6-3.5 8-1-2 2.5-6 3-8 1zM43 30c-2-3-6-3.5-8-1 2 2.5 6 3 8 1z" fill="#1a1030"/><circle cx="25" cy="29.5" r="1" fill="#fff6c0"/><circle cx="39" cy="29.5" r="1" fill="#fff6c0"/>`
+          + `<path d="M19 26l8 1.6M45 26l-8 1.6" stroke="#7a1008" stroke-width="1.6" stroke-linecap="round"/>`;
+        break;
+      case 'golem':
+        defs += lg('gm', ['#6a5a5a', '#3a2a2a', '#1a1010'], .3, 1) + rg('lv', ['#fff2b0', '#ff9a1a', '#ff3c1a'], .5, .5);
+        g += `<circle cx="32" cy="34" r="25" fill="#ff5a1a" opacity=".2"/>` + shoulders(['#6a5a5a', '#3a2a2a', '#1a1010'])
+          + `<path d="M17 18l9-7h13l9 8 3 12-3 12-8 7H24l-8-7-3-12z" fill="url(#gm)" ${O}/>`
+          + `<path d="M20 20l7 4 3-6M44 21l-6 5 2 7M17 34l7 2 2 7M46 38l-6-1-3 6M30 46l2-5 4 4" fill="none" stroke="#ff9a1a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
+          + `<path d="M20 28h9l-1.5 4.5h-6zM35 28h9l-1.5 4.5h-6z" fill="url(#lv)"/>`
+          + `<path d="M25 40c4 2.5 10 2.5 14 0l-2 4h-10z" fill="url(#lv)" ${O}/>`
+          + `<circle cx="24" cy="13" r="1.2" fill="#ffb020"/><circle cx="44" cy="11" r="1" fill="#ff7a1f"/><circle cx="50" cy="16" r=".8" fill="#ffd86b"/>`;
+        break;
+      case 'cosmique':
+        defs += rg('cs', ['#ff7ad9', '#7a5cff', '#1f2a8a', '#04041a'], .5, .5) + lg('cg', ['#fffaf0', '#ffd86b', '#a8742a']);
+        g += `<circle cx="32" cy="31" r="27" fill="#7a5cff" opacity=".22"/>` + shoulders(['#fffaf0', '#ffd86b', '#7a4e0c'])
+          + `<circle cx="32" cy="31" r="20" fill="url(#cg)" ${O}/><circle cx="32" cy="31" r="16" fill="url(#cs)" ${O}/>`
+          + `<path d="M32 31c3-1 4 3 1 5-5 3-10-2-8-7 3-7 14-6 16 2 2 9-9 15-17 10" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/>`
+          + [[22, 24], [41, 22], [40, 40], [24, 39], [36, 27]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 2 ? .7 : 1}" fill="#fff"/>`).join('')
+          + `<ellipse cx="26" cy="30" rx="2.6" ry="1.6" fill="#7af0ff"/><ellipse cx="38" cy="30" rx="2.6" ry="1.6" fill="#7af0ff"/><ellipse cx="26" cy="30" rx="5" ry="3" fill="#7af0ff" opacity=".3"/><ellipse cx="38" cy="30" rx="5" ry="3" fill="#7af0ff" opacity=".3"/>`
+          + `<path d="M12 31h-4M56 31h-4M32 11V6" stroke="#ffd86b" stroke-width="2.2" stroke-linecap="round"/><circle cx="32" cy="5" r="2" fill="#fff6c0" ${O}/>`;
+        break;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs>${defs}</defs><clipPath id="cl"><circle cx="32" cy="32" r="31"/></clipPath><g clip-path="url(#cl)">${g}</g><circle cx="32" cy="32" r="31" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1"/></svg>`;
+  }
+  const avatarSrc = id => { const av = byId(AVATARS, id); return AV_SRC[av.id] || (AV_SRC[av.id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(avatarSvg(av))); };
+  const avatarImg = id => { const av = byId(AVATARS, id); if (!AV_IMG[av.id]) { AV_IMG[av.id] = new Image(); AV_IMG[av.id].src = avatarSrc(av.id); } return AV_IMG[av.id]; };
+  const avatarTag = (id, cls = '') => `<img class="avimg${cls ? ' ' + cls : ''}" src="${avatarSrc(id)}" alt="" draggable="false">`;
   // couleurs de flamme, animées pour l'arc-en-ciel
   function flameColsOf(id, t) {
     const f = byId(FLAMES, id);
@@ -3360,7 +3626,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     k.restore();
   }
 
-  const DEFAULT = { name: 'Aurore', model: 'classique', color: 'rouge', accent: 'auto', motif: 'aucun', glass: 'nuit', flame: 'feu', trail: 'classique', shot: 'flamme', gun: 'blaster', power: 'laser', title: '', pet: '', boom: 'classique', aura: 'aucune' };
+  const DEFAULT = { name: 'Aurore', model: 'classique', color: 'rouge', accent: 'auto', motif: 'aucun', glass: 'nuit', flame: 'feu', trail: 'classique', shot: 'flamme', gun: 'blaster', power: 'laser', title: '', pet: '', boom: 'classique', aura: 'aucune', avatar: 'pilote' };
   let cfg = { ...DEFAULT };
   try {
     const saved = JSON.parse(localStorage.getItem('comete-hangar') || '{}');
@@ -3373,7 +3639,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (SHOTS.some(m => m.id === saved.shot)) cfg.shot = saved.shot;
     if (typeof saved.title === 'string') cfg.title = saved.title;
     if (PETS.some(m => m.id === saved.pet)) cfg.pet = saved.pet;
-    for (const [k, list] of [['accent', ACCENTS], ['motif', MOTIFS], ['glass', GLASSES], ['trail', TRAILS], ['boom', BOOMS], ['aura', AURAS]]) if (list.some(m => m.id === saved[k])) cfg[k] = saved[k];
+    for (const [k, list] of [['accent', ACCENTS], ['motif', MOTIFS], ['glass', GLASSES], ['trail', TRAILS], ['boom', BOOMS], ['aura', AURAS], ['avatar', AVATARS]]) if (list.some(m => m.id === saved[k])) cfg[k] = saved[k];
   } catch (e) {}
   function saveCfg() { try { lsSet('comete-hangar', JSON.stringify(cfg)); } catch (e) {} refreshShipIcons(); }
 
@@ -3404,6 +3670,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     gun: { double: 7800, eventail: 11700, mitrailleuse: 17600, vague: 21500, plasma: 23400, ricochet: 29300, quintuple: 35100 },
     power: { aimant: 4700, temps: 5900, hyper: 9800, nova: 15600, miroir: 7800, gel: 8600, dragon: 11000, foudre: 11700, missiles: 13700 },
     shot: {},
+    // têtes de profil à acheter (les autres sont gratuites, ou ultra rares dans les coffres)
+    avatar: { ours: 2000, panda: 2500, pirate: 3000, chevalier: 3500, ninja: 3500, viking: 4000, dragon: 4500, lion: 5000 },
     // Lumi est offerte à la libération ; les 6 autres s'adoptent avec des Astros (gardés d'un monde à l'autre, comme les vaisseaux)
     pet: { pipo: 50000, frimousse: 60000, bulle: 70000, hop: 80000, caillou: 100000, nuage: 1000000 },
   };
@@ -3420,6 +3688,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { key: 'gun', label: 'Pistolet', list: GUNS },
     { key: 'power', label: 'Super-pouvoir', list: POWERS },
     { key: 'shot', label: 'Tirs', list: SHOTS },
+    { key: 'avatar', label: 'Tête de profil', list: AVATARS },
   ];
 
   // ===== Trophées : 5 collections, médailles bronze → diamant, récompenses exclusives =====
@@ -3633,10 +3902,14 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   for (const t of TROPHIES) for (const [k, id] of t.rewards) if (k !== 'chest') EXCL[k + ':' + id] = t;
   const rewardName = ([k, id]) => { if (k === 'chest') return `${id} coffre${id > 1 ? 's' : ''}`; const c = CATS.find(x => x.key === k); return `${c.label} « ${byId(c.list, id).name} »`; };
   const trophyOf = (key, id) => EXCL[key + ':' + id];
+  // les designs gagnés en montant de niveau (niveaux 5, 10, 15, 20, 30, 40, 50) : ils ne s'achètent pas
+  const LVL_ITEM = {};
+  for (const c of CATS) for (const it of c.list) if (it.lvl) LVL_ITEM[c.key + ':' + it.id] = it.lvl;
+  const levelOf = (key, id) => LVL_ITEM[key + ':' + id] || 0;
   // les Astros : la monnaie de l'espace, gagnée avec les points des parties
   const astros = n => `${Number(n).toLocaleString('fr-FR')} ✦`;
   function showWallet() { $('pvPoints').innerHTML = `<i class="coin"></i>${Number(shop.credits).toLocaleString('fr-FR')} <small>ASTROS</small>`; }
-  const lockLabel = (key, id) => { const t = trophyOf(key, id); return t ? (t.col.solo ? `Défi Solo · ${trophyName(t)}` : `Trophée ${trophyName(t)}`) : boxOnly(key, id) ? `Coffre · ${RARITY[rarityOf(key, id)].name}` : astros(price(key, id)); };
+  const lockLabel = (key, id) => { const t = trophyOf(key, id); if (levelOf(key, id)) return `Pilote niveau ${levelOf(key, id)}`; return t ? (t.col.solo ? `Défi Solo · ${trophyName(t)}` : `Trophée ${trophyName(t)}`) : boxOnly(key, id) ? `Coffre · ${RARITY[rarityOf(key, id)].name}` : astros(price(key, id)); };
   const rewardText = t => [t.pts ? `+${t.pts} ✦` : '', ...t.rewards.map(rewardName), t.title ? `titre « ${t.title} »` : ''].filter(Boolean).join(' + ');
   const price = (key, id) => PRICES[key][id] || 0;
   // ===== Rareté des skins et coffres =====
@@ -3672,7 +3945,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     return p >= 15000 ? 4 : p >= 6000 ? 3 : p >= 2500 ? 2 : 1;
   }
   // les skins qu'on peut trouver dans un coffre
-  const BOX_KEYS = ['model', 'color', 'trail', 'boom', 'aura'];
+  const BOX_KEYS = ['model', 'color', 'trail', 'boom', 'aura', 'avatar'];
   const BOX_POOL = BOX_KEYS.flatMap(k => CATS.find(c => c.key === k).list.filter(it => it.box && !trophyOf(k, it.id)).map(it => ({ key: k, id: it.id, rar: it.rar })));
   let shop = { v: 3, credits: 0, up: {}, owned: [], chests: 0 };
   try {
@@ -3685,7 +3958,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // avant la boutique, tout était gratuit : on garde ce que le joueur avait déjà équipé
     if ((saved.v || 0) < 3) for (const c of CATS) if (price(c.key, cfg[c.key]) && !shop.owned.includes(c.key + ':' + cfg[c.key])) shop.owned.push(c.key + ':' + cfg[c.key]);
   } catch (e) {}
-  const owns = (key, id) => (trophyOf(key, id) || boxOnly(key, id) ? false : !price(key, id)) || shop.owned.includes(key + ':' + id);
+  const owns = (key, id) => (trophyOf(key, id) || boxOnly(key, id) || levelOf(key, id) ? false : !price(key, id)) || shop.owned.includes(key + ':' + id);
   for (const c of CATS) if (!owns(c.key, cfg[c.key])) cfg[c.key] = DEFAULT[c.key];
   function saveShop() { try { lsSet('comete-atelier', JSON.stringify(shop)); } catch (e) {} }
   saveShop();
@@ -3695,11 +3968,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const petNow = () => cfg.pet && petOwned(cfg.pet) ? byId(PETS, cfg.pet) : null;
 
   // statistiques gardées d'une partie à l'autre
-  let stats = { v: 2, stars: 0, aliens: 0, rochers: 0, parfaites: 0, parties: 0, vies: 0, pouvoirs: 0, boss: 0, vol: 0, points: 0, propres: 0, serie: 0, serieMax: 0, coffres: 0, boxPts: 0, duels: 0, duelWith: [], soloWins: 0, soloBest: 0, soloRuns: 0, soloWith: [], soloAs: [], feats: [], won: [], claim: [] };
+  let stats = { v: 2, stars: 0, aliens: 0, rochers: 0, parfaites: 0, parties: 0, vies: 0, pouvoirs: 0, boss: 0, vol: 0, points: 0, propres: 0, serie: 0, serieMax: 0, coffres: 0, boxPts: 0, duels: 0, duelWith: [], soloWins: 0, soloBest: 0, soloRuns: 0, soloWith: [], soloAs: [], feats: [], won: [], claim: [], lvl: 1 };
   let firstCheck = false;
   try {
     const sv = JSON.parse(localStorage.getItem('comete-stats') || '{}');
     for (const k of ['stars', 'aliens', 'rochers', 'parfaites', 'parties', 'vies', 'pouvoirs', 'boss', 'vol', 'points', 'propres', 'serie', 'serieMax', 'coffres', 'boxPts', 'duels', 'soloWins', 'soloBest', 'soloRuns']) if (Number.isFinite(sv[k])) stats[k] = Math.max(0, Math.floor(sv[k]));
+    // dernier niveau du pilote dont la récompense a été récoltée
+    if (Number.isFinite(sv.lvl)) stats.lvl = Math.max(1, Math.min(99, Math.floor(sv.lvl)));
     if (Array.isArray(sv.duelWith)) stats.duelWith = sv.duelWith.filter(x => typeof x === 'string').slice(0, 200);
     for (const k of ['soloWith', 'soloAs']) if (Array.isArray(sv[k])) stats[k] = sv[k].filter(x => typeof x === 'string').slice(0, 200);
     if (Array.isArray(sv.feats)) stats.feats = sv.feats.filter(x => typeof x === 'string');
@@ -3982,7 +4257,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 
   function buyItem(key, id) {
     const p = price(key, id);
-    if (owns(key, id) || boxOnly(key, id) || trophyOf(key, id) || shop.credits < p) return false;
+    if (owns(key, id) || boxOnly(key, id) || trophyOf(key, id) || levelOf(key, id) || shop.credits < p) return false;
     shop.credits -= p; shop.owned.push(key + ':' + id);
     cfg[key] = id; saveShop(); saveCfg();
     beep(523, .08, 'triangle', .1); setTimeout(() => beep(784, .1, 'triangle', .1), 70); setTimeout(() => beep(1046, .18, 'triangle', .1), 140);
@@ -5542,7 +5817,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         b.setAttribute('aria-label', label); b.title = label;
       } else {
         b.textContent = it.name;
-        if (locked) { const sm = document.createElement('small'); sm.textContent = trophyOf(key, it.id) ? 'Trophée' : boxOnly(key, it.id) ? 'Coffre' : astros(price(key, it.id)); b.appendChild(sm); }
+        if (locked) { const sm = document.createElement('small'); sm.textContent = levelOf(key, it.id) ? 'Niveau ' + levelOf(key, it.id) : trophyOf(key, it.id) ? 'Trophée' : boxOnly(key, it.id) ? 'Coffre' : astros(price(key, it.id)); b.appendChild(sm); }
       }
       b.onclick = () => pick(key, it.id);
       el.appendChild(b);
@@ -6098,15 +6373,18 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     lk.hidden = !lockPv;
     if (lockPv) {
       const c = lockPv.key === 'pet' ? { list: PETS } : CATS.find(x => x.key === lockPv.key), it = byId(c.list, lockPv.id), tro = trophyOf(lockPv.key, lockPv.id);
-      lk.innerHTML = `<b>${ICO('lock')} Aperçu · pas encore à toi</b>${it.name} · ${tro ? 'trophée ' + trophyName(tro) : lockPv.key !== 'pet' && boxOnly(lockPv.key, lockPv.id) ? 'dans les coffres' : astros(price(lockPv.key, lockPv.id))}`;
+      lk.innerHTML = `<b>${ICO('lock')} Aperçu · pas encore à toi</b>${it.name} · ${levelOf(lockPv.key, lockPv.id) ? 'pilote niveau ' + levelOf(lockPv.key, lockPv.id) : tro ? 'trophée ' + trophyName(tro) : lockPv.key !== 'pet' && boxOnly(lockPv.key, lockPv.id) ? 'dans les coffres' : astros(price(lockPv.key, lockPv.id))}`;
     }
     if (!teamDetour) $('goBtn').textContent = lockPv ? `Décoller avec ${byId(MODELS, cfg.model).name}` : 'Décoller';
     const look = !!preview && PV_KEYS.includes(preview.key);
     $('buyPv').hidden = !look; bar.classList.toggle('withpv', look);
     if (preview) {
       const c = preview.key === 'pet' ? { label: 'Animal', list: PETS } : CATS.find(x => x.key === preview.key), it = byId(c.list, preview.id), p = price(preview.key, preview.id);
-      const tro = trophyOf(preview.key, preview.id);
-      if (tro) {
+      const tro = trophyOf(preview.key, preview.id), lvl = levelOf(preview.key, preview.id);
+      if (lvl) {
+        $('buyText').textContent = `${c.label} ${it.name} · nouveau design offert au niveau ${lvl} du pilote (tu es niveau ${pilotLevel().L})`;
+        $('buyBtn').textContent = `Niveau ${lvl} requis`; $('buyBtn').disabled = true;
+      } else if (tro) {
         $('buyText').textContent = `${c.label} ${it.name} · exclusif, gagne le trophée ${trophyName(tro)}` +
           (tro.feat ? ` : ${tro.text}` : ` (${Math.min(tro.goal, statOf(tro.stat))}/${tro.goal} ${STAT_UNITS[tro.stat]})`);
         $('buyBtn').textContent = 'Trophée requis'; $('buyBtn').disabled = true;
@@ -6195,12 +6473,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   $('overTrophyBtn').onclick = openTrophies;
   $('trophyBack').onclick = closeHangar;
   // ===== Collection : tous les skins, les coffres et leur cinématique d'ouverture =====
-  const KEY_NAME = { model: 'Vaisseau', color: 'Couleur', flame: 'Flamme', trail: 'Fumée', boom: 'Explosion', aura: 'Aura' };
+  const KEY_NAME = { model: 'Vaisseau', color: 'Couleur', flame: 'Flamme', trail: 'Fumée', boom: 'Explosion', aura: 'Aura', avatar: 'Tête de profil' };
   // un skin en petit : la fusée avec ce skin, la fumée qui s'échappe, l'explosion ou l'aura
   function drawItemPv(k, w, h, key, id, t) {
     k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, w, h);
     const s = h / 100, base = { ...cfg, aura: 'aucune' };
     if (key === 'boom') { drawBoomDemo(k, w / 2, h / 2, s * 1.4, id, t); return; }
+    if (key === 'avatar') { const im = avatarImg(id), z = Math.min(w, h) * .82; if (im.complete && im.naturalWidth) k.drawImage(im, (w - z) / 2, (h - z) / 2, z, z); return; }
     if (key === 'trail') { drawTrailDemo(k, w / 2, h * .42, s, id, t, cfg.flame); drawRocket(k, w / 2, h * .3, s * 1.05, base, t, 0, .2); return; }
     const conf = { ...base, [key]: id };
     drawRocket(k, w / 2, h * (key === 'flame' ? .4 : .5), s * (key === 'model' ? 1.6 : 1.45), conf, t, 0, key === 'flame' ? .7 : .2);
@@ -10962,6 +11241,35 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         c.globalAlpha = ga * (.75 + .25 * Math.sin(T / 200 + i)); c.beginPath();
         for (let k = 0; k < 10; k++) { const b = k * Math.PI / 5 - Math.PI / 2 + an, rr = k % 2 ? r * .45 : r; c.lineTo(px + Math.cos(b) * rr, py + Math.sin(b) * rr); }
         c.closePath(); c.fill();
+      }
+    } else if (a.id === 'ailes') {
+      // deux grandes ailes de plumes lumineuses qui battent doucement
+      glowR(36, '#9fd8ff', .22);
+      const fl = Math.sin(T / 420) * .12;
+      for (const sd of [-1, 1]) {
+        c.save(); c.scale(sd, 1); c.translate(8, 4); c.rotate(-.25 - fl);
+        for (let i = 0; i < 6; i++) {
+          const an = -.15 - i * .28, L = 34 - i * 3.2, w = 5 - i * .35;
+          c.save(); c.rotate(an);
+          const g = c.createLinearGradient(0, 0, L, 0); g.addColorStop(0, 'rgba(255, 255, 255, .9)'); g.addColorStop(.5, a.col); g.addColorStop(1, 'rgba(122, 216, 255, 0)');
+          c.globalAlpha = ga * (.55 + .08 * i); c.fillStyle = g;
+          c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(L * .55, -w, L, 0); c.quadraticCurveTo(L * .55, w * .6, 0, 0); c.fill();
+          c.restore();
+        }
+        c.restore();
+      }
+    } else if (a.id === 'anneaux') {
+      // les anneaux de Saturne, penchés, avec deux petites lunes
+      glowR(34, '#ffb070', .2);
+      c.save(); c.rotate(-.35); c.scale(1, .3);
+      for (const [r, w, al, col] of [[40, 5, .55, '#ffe0b0'], [33, 3, .7, a.col], [27, 1.6, .5, '#fff4e0']]) {
+        c.strokeStyle = col; c.lineWidth = w; c.globalAlpha = ga * al; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke();
+      }
+      c.restore();
+      for (let k = 0; k < 2; k++) {
+        const an = T / (k ? 1300 : 1900) + k * 3, px = Math.cos(an) * 40, py = Math.sin(an) * 12;
+        const q = c.createRadialGradient(px - 1, py - 1, .5, px, py, 3.6); q.addColorStop(0, '#ffffff'); q.addColorStop(1, k ? '#ffb070' : '#bfe8ff');
+        c.save(); c.rotate(-.35); c.globalAlpha = ga; c.fillStyle = q; c.beginPath(); c.arc(px, py, k ? 2.6 : 3.4, 0, 7); c.fill(); c.restore();
       }
     }
     c.globalCompositeOperation = op; c.globalAlpha = ga;
@@ -19333,15 +19641,35 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     requestAnimationFrame(loop);
   }
   // ===== Menu principal façon jeu mobile : barre du haut, monde en cours, vaisseau, récompenses, défis, Jouer, et onglets en bas =====
-  // (rien ici ne donne d'Astros : le menu ne fait que montrer et ouvrir ce qui existe déjà)
+  // (seule la fenêtre Profil donne des Astros : les récompenses de niveau du pilote, à récolter)
   let mView = 'home', mSheetPart = '';
   const mFmt = n => Number(n).toLocaleString('fr-FR');
-  // niveau du pilote : seulement pour l'affichage, d'après tous les points marqués (aucune récompense)
+  // niveau du pilote, d'après tous les points marqués (il ne change pas la puissance de la fusée)
   const lvlNeed = L => 2000 * L;                       // points pour passer du niveau L au suivant
   function pilotLevel() {
     let L = 1, rest = stats.points || 0;
     while (rest >= lvlNeed(L) && L < 99) { rest -= lvlNeed(L); L++; }
     return { L, rest, need: lvlNeed(L) };
+  }
+  // chaque nouveau niveau donne des Astros (500 au niveau 2, puis 100 de plus à chaque niveau),
+  // et les niveaux 5, 10, 15, 20, 30, 40 et 50 donnent en plus un nouveau design (couleur, aura ou tirs)
+  const lvlGift = L => 500 + 100 * (L - 2);
+  const lvlDesigns = L => Object.entries(LVL_ITEM).filter(([, l]) => l === L).map(([k]) => k.split(':'));
+  const LVL_STEPS = [...new Set(Object.values(LVL_ITEM))].sort((a, b) => a - b);
+  const lvlToClaim = () => Math.max(0, pilotLevel().L - stats.lvl);
+  function claimLevels() {
+    const L = pilotLevel().L;
+    if (L <= stats.lvl) return;
+    let gain = 0; const got = [];
+    for (let l = stats.lvl + 1; l <= L; l++) {
+      gain += lvlGift(l);
+      for (const [k, id] of lvlDesigns(l)) if (!shop.owned.includes(k + ':' + id)) { shop.owned.push(k + ':' + id); got.push(byId(CATS.find(c => c.key === k).list, id).name); }
+    }
+    stats.lvl = L; shop.credits += gain;
+    saveShop(); saveStats();
+    beep(523, .08, 'triangle', .1); setTimeout(() => beep(784, .1, 'triangle', .1), 80); setTimeout(() => beep(1046, .2, 'triangle', .1), 160);
+    mProfMsg = `+${mFmt(gain)} ✦` + (got.length ? ` · nouveau design : ${got.join(', ')} (à équiper au Hangar)` : '');
+    renderHome(); renderProfil();
   }
   // dernière partie et meilleur score de chaque monde (pour l'affichage du menu)
   let mScores = { last: {}, best: {} };
@@ -19352,7 +19680,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   try { const v = JSON.parse(localStorage.getItem('comete-menu-vus') || 'null'); if (v && Array.isArray(v.o)) { mSeen = v.o; mSeenTro = v.t | 0; } } catch (e) {}
   if (!mSeen) { mSeen = shop.owned.slice(); mSeenTro = stats.won.length; }
   const saveMSeen = () => { try { lsSet('comete-menu-vus', JSON.stringify({ o: mSeen, t: mSeenTro })); } catch (e) {} };
-  const newSkins = () => shop.owned.filter(k => !mSeen.includes(k) && !k.startsWith('pet:')).length;
+  const newSkins = () => shop.owned.filter(k => !mSeen.includes(k) && !k.startsWith('pet:') && !k.startsWith('avatar:')).length;
   const newTro = () => Math.max(0, stats.won.length - mSeenTro);
   const seeSkins = () => { mSeen = shop.owned.slice(); saveMSeen(); };
   const seeTro = () => { mSeenTro = stats.won.length; saveMSeen(); };
@@ -19367,7 +19695,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const lv = pilotLevel();
     $('mLvl').textContent = lv.L; $('mPilot').textContent = joueur ? joueur.name : cfg.name;
     $('mXpBar').style.width = `${Math.round(lv.rest / lv.need * 100)}%`;
-    $('mProfile').setAttribute('aria-label', `Profil : ${cfg.name}, niveau ${lv.L}`);
+    $('mProfile').setAttribute('aria-label', `Profil : ${cfg.name}, niveau ${lv.L}` + (lvlToClaim() ? ', récompense de niveau à récolter' : ''));
+    if ($('mAva').getAttribute('src') !== avatarSrc(cfg.avatar)) $('mAva').src = avatarSrc(cfg.avatar);
+    $('mLvlDot').hidden = !lvlToClaim();
     $('mCredits').textContent = mFmt(shop.credits);
     // le monde
     const i = mWorld, w = WORLDS[i], open = i < worldsOpen, won = w.bosses.filter(d => beaten.includes(d.id)).length;
@@ -19465,20 +19795,59 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     $('mSheet').hidden = false;
     setTimeout(() => $('mSheetX').focus(), 30);
   }
-  const mSheetClose = () => { $('mSheet').hidden = true; mSheetPart = ''; };
+  const mSheetClose = () => { $('mSheet').hidden = true; mSheetPart = ''; mProfMsg = ''; avSel = ''; };
   $('mSheetX').onclick = mSheetClose;
   $('mSheet').onclick = e => { if (e.target === $('mSheet')) mSheetClose(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mSheet').hidden) mSheetClose(); });
   // les boutons des paramètres ouvrent d'autres pages : on referme la fenêtre d'abord
   for (const id of ['cinemaBtn', 'storyBtn', 'helpBtn', 'saveBtn']) $(id).addEventListener('click', mSheetClose);
+  // fenêtre Profil : la tête de profil, le niveau et ses récompenses, les statistiques
+  let mProfMsg = '', avSel = '';
+  const LV_KIND = { color: 'Couleur du vaisseau', aura: 'Aura', shot: 'Couleur des tirs' };
   function renderProfil() {
-    const lv = pilotLevel();
-    $('mProfil').innerHTML = `<div class="mpbig">${ICO('helmet')}<div><b>${esc(cfg.name)}</b><small>Pilote niveau ${lv.L}${cfg.title ? ' · ' + esc(cfg.title) : ''}</small></div></div>`
-      + `<span class="mxp"><i style="width:${Math.round(lv.rest / lv.need * 100)}%"></i></span><p class="msnote">${mFmt(lv.need - lv.rest)} points avant le niveau ${lv.L + 1}. Le niveau grandit avec tous les points que tu marques (il ne change pas la puissance de ta fusée).</p>`
-      + `<dl><dt>Points marqués</dt><dd>${mFmt(stats.points || 0)}</dd><dt>Parties jouées</dt><dd>${mFmt(stats.parties)}</dd><dt>Gardiens vaincus</dt><dd>${beaten.length}/${ALL_BOSSES.length}</dd><dt>Mondes ouverts</dt><dd>${worldsOpen}/${WORLDS.length}</dd><dt>Trophées</dt><dd>${stats.won.length}/${TROPHIES.length}</dd><dt>Record</dt><dd>${mFmt(best)}</dd></dl>`
+    const lv = pilotLevel(), todo = lvlToClaim();
+    const next = lvlDesigns(lv.L + 1).map(([k, id]) => byId(CATS.find(c => c.key === k).list, id).name);
+    let h = `<div class="mpbig">${avatarTag(cfg.avatar, 'big')}<div><b>${esc(cfg.name)}</b><small>Pilote niveau ${lv.L}${cfg.title ? ' · ' + esc(cfg.title) : ''}</small></div></div>`
+      + `<span class="mxp"><i style="width:${Math.round(lv.rest / lv.need * 100)}%"></i></span><p class="msnote">${mFmt(lv.need - lv.rest)} points avant le niveau ${lv.L + 1}, qui te donnera <b class="lvgain">+${mFmt(lvlGift(lv.L + 1))} ✦</b>${next.length ? ` et le design « ${next.join(', ')} »` : ''}. Le niveau grandit avec tous les points que tu marques.</p>`;
+    if (todo) {
+      let sum = 0; const des = [];
+      for (let l = stats.lvl + 1; l <= lv.L; l++) { sum += lvlGift(l); for (const [k, id] of lvlDesigns(l)) des.push(byId(CATS.find(c => c.key === k).list, id).name); }
+      h += `<div class="lvclaim"><div><b>${todo > 1 ? `${todo} niveaux gagnés !` : `Niveau ${lv.L} atteint !`}</b><small>+${mFmt(sum)} ✦${des.length ? ' + nouveau design : ' + des.join(', ') : ''}</small></div><button type="button" class="play" id="mLvlClaim">Récolter</button></div>`;
+    } else if (mProfMsg) h += `<p class="lvgot">${mProfMsg}</p>`;
+    // les nouveaux designs des niveaux 5, 10, 15, 20, 30, 40 et 50
+    h += `<h3 class="mph">Designs de niveau</h3><div class="lvroad">` + LVL_STEPS.map(l => {
+      const [k, id] = lvlDesigns(l)[0], it = byId(CATS.find(c => c.key === k).list, id), got = shop.owned.includes(k + ':' + id);
+      const pv = k === 'shot' ? `<span class="lvshot" style="--s0:${it.c[0]};--s1:${it.c[1]}"><i></i><i></i></span>` : `<canvas width="128" height="128" data-lv="${k}:${id}" aria-hidden="true"></canvas>`;
+      return `<div class="lvstep${got ? ' got' : ''}"><b>Niveau ${l}</b>${pv}<small>${LV_KIND[k]}</small><em>${it.name}</em><i class="lvst">${got ? ICO('check', 'flat') + 'Gagné' : lv.L >= l ? 'À récolter' : ICO('lock', 'flat') + 'Niveau ' + l}</i></div>`;
+    }).join('') + `</div>`;
+    // les têtes de profil
+    h += `<h3 class="mph">Ta tête de profil</h3><div class="avgrid" role="group" aria-label="Têtes de profil">` + AVATARS.map(a => {
+      const own = owns('avatar', a.id), on = cfg.avatar === a.id, box = boxOnly('avatar', a.id);
+      const lab = on ? 'Choisie' : own ? a.name : box ? 'Ultra rare' : mFmt(price('avatar', a.id)) + ' ✦';
+      return `<button type="button" class="avbtn${on ? ' on' : ''}${own ? '' : ' locked'}${box ? ' ultra' : ''}${avSel === a.id ? ' sel' : ''}" data-av="${a.id}" aria-pressed="${on}" aria-label="${a.name}${own ? '' : ' · ' + (box ? 'ultra rare, dans les coffres' : astros(price('avatar', a.id)))}" title="${a.name}">${avatarTag(a.id)}${own ? '' : ICO('lock', 'flat')}<small>${lab}</small></button>`;
+    }).join('') + `</div>`;
+    const sel = avSel && !owns('avatar', avSel) ? byId(AVATARS, avSel) : null;
+    if (sel) {
+      if (boxOnly('avatar', sel.id)) h += `<div class="avinfo ultra">${avatarTag(sel.id)}<div><b>${sel.name}</b><small>Ultra rare (légendaire) : elle se trouve seulement dans les coffres de la Boutique.</small></div></div>`;
+      else { const p = price('avatar', sel.id), miss = p - shop.credits; h += `<div class="avinfo">${avatarTag(sel.id)}<div><b>${sel.name}</b><small>Tu as ${astros(shop.credits)}</small></div><button type="button" class="play" id="mAvBuy"${miss > 0 ? ' disabled' : ''}>${miss > 0 ? `Il manque ${astros(miss)}` : `Acheter · ${astros(p)}`}</button></div>`; }
+    }
+    h += `<dl><dt>Points marqués</dt><dd>${mFmt(stats.points || 0)}</dd><dt>Parties jouées</dt><dd>${mFmt(stats.parties)}</dd><dt>Gardiens vaincus</dt><dd>${beaten.length}/${ALL_BOSSES.length}</dd><dt>Mondes ouverts</dt><dd>${worldsOpen}/${WORLDS.length}</dd><dt>Trophées</dt><dd>${stats.won.length}/${TROPHIES.length}</dd><dt>Record</dt><dd>${mFmt(best)}</dd></dl>`
       + `<button type="button" class="ghost" id="mProfHangar">${ICO('hangar')} Changer de nom au Hangar</button>`;
+    $('mProfil').innerHTML = h;
     $('mProfHangar').onclick = () => { mSheetClose(); mTab('hangar'); };
+    // aperçu des designs : la fusée avec la couleur ou l'aura
+    if (sel) $('mProfil').querySelector('.avinfo').scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    for (const c of $('mProfil').querySelectorAll('canvas[data-lv]')) { const [k, id] = c.dataset.lv.split(':'); drawItemPv(c.getContext('2d'), c.width, c.height, k, id, 0); }
   }
+  $('mProfil').addEventListener('click', e => {
+    if (e.target.closest('#mLvlClaim')) { claimLevels(); return; }
+    if (e.target.closest('#mAvBuy')) { if (avSel && buyItem('avatar', avSel)) { avSel = ''; renderProfil(); renderHome(); } return; }
+    const b = e.target.closest('button[data-av]'); if (!b) return;
+    const id = b.dataset.av;
+    if (owns('avatar', id)) { cfg.avatar = id; avSel = ''; saveCfg(); beep(700, .06, 'triangle', .08); renderHome(); }
+    else { avSel = avSel === id ? '' : id; beep(400, .06, 'triangle', .06); }
+    renderProfil();
+  });
   $('mProfile').onclick = () => mSheet('profil');
   $('mGear').onclick = () => mSheet('reglages');
   $('mQuick').onclick = e => {
