@@ -4,8 +4,7 @@ Un jeu d'arcade dans le navigateur : tu pilotes une fusée, tu tires sur les ext
 
 ## Liens
 
-- **Jouer en ligne :** https://baptistecesari-afk.github.io/comete-filante/
-- **Jouer sur Vercel (avec le classement mondial) :** https://comete-filante.vercel.app
+- **Jouer en ligne :** https://comete-filante.vercel.app (la seule adresse officielle ; l'ancienne copie sur GitHub Pages y emmène automatiquement la partie du joueur)
 - **Code du jeu :** [index.html](index.html) (tout le jeu tient dans ce fichier : HTML, CSS et JavaScript)
 
 Tu peux aussi télécharger `index.html` et l'ouvrir dans ton navigateur.

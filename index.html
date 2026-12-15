@@ -2009,6 +2009,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
           <button class="ghost" id="storyBtn"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-play"/></svg>Histoire</button>
           <button class="ghost" id="helpBtn"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-bulb"/></svg>Comment jouer</button>
           <button class="ghost" id="saveBtn"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-shield"/></svg>Sauvegarde</button>
+          <button class="ghost" id="legalBtn"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-lock"/></svg>Mentions légales</button>
         </div>
         <div class="row menulinks">
           <button class="toggle" id="soundBtn">Son : activé</button>
@@ -2512,6 +2513,29 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   </div>
 </div>
 
+<div class="panel" id="legalPanel" hidden>
+  <div class="hangar atelier">
+    <button class="xclose" data-back="legalBack" aria-label="Fermer" title="Fermer"><svg class="ic flat" aria-hidden="true" focusable="false"><use href="#ic-close"/></svg></button>
+    <h2>Mentions légales et confidentialité</h2>
+    <p class="wallet">En bref : ta partie reste sur ton appareil. Il n'y a ni publicité, ni mesure d'audience, ni compte, et on ne te demande jamais d'e-mail.</p>
+    <div class="rules">
+      <span>Éditeur</span><span id="legalEditeur"></span>
+      <span>Contact</span><span id="legalContact"></span>
+      <span>Hébergeur</span><span>Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis (privacy@vercel.com).</span>
+      <span>Sur ton appareil</span><span>Ta partie (points, vaisseaux, trophées, réglages) est rangée dans la mémoire de ton navigateur, sur ton appareil. Elle ne sert qu'à faire marcher le jeu : rien n'est vendu ni partagé. Aucun cookie de publicité ou de mesure d'audience.</span>
+      <span>Classement mondial</span><span>Seulement si tu t'y inscris : le serveur garde ton nom de joueur, ton meilleur score et un code secret qui prouve que le nom est à toi. Choisis un pseudo, pas ton vrai nom. Le bouton « Effacer mon nom » du classement efface tout, quand tu veux.</span>
+      <span>Jeu en ligne</span><span>Pour relier deux appareils (Partie à deux, Duel), le serveur garde au plus 30 minutes un message technique qui contient l'adresse internet de l'appareil, puis l'efface. Pour se trouver, les appareils contactent aussi des serveurs de Google et de Cloudflare.</span>
+      <span>Contre les abus</span><span>L'adresse internet sert aussi à limiter le nombre de demandes envoyées au serveur ; elle est oubliée au bout d'une journée au plus.</span>
+      <span>Où ?</span><span>Les serveurs du jeu sont ceux de Vercel et d'Upstash (base du classement), qui peuvent être hors d'Europe.</span>
+      <span>Tes droits</span><span>Tu peux demander à voir ou effacer tes données en écrivant au contact ci-dessus, ou te plaindre auprès de la CNIL (cnil.fr). Si tu as moins de 15 ans, parles-en avec tes parents.</span>
+      <span>Propriété</span><span>Le jeu, ses dessins, son histoire et sa musique appartiennent à leurs auteurs. Polices Bungee, Bungee Inline et Outfit : licence libre SIL Open Font License.</span>
+    </div>
+    <div class="row">
+      <button class="play" id="legalBack">Retour</button>
+    </div>
+  </div>
+</div>
+
 <div class="panel" id="over" hidden>
   <div class="card">
     <p id="overTitle">Système éteint…</p>
@@ -2558,6 +2582,24 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // ===== Sauvegarde sûre =====
   // une copie complète de la sauvegarde, refaite à chaque fois qu'on quitte le jeu : si une donnée est abîmée ou manquante au démarrage, on la reprend ici
   const SAVE_COPY = 'comete-copie';
+  // une seule adresse officielle : l'ancienne copie du jeu sur GitHub Pages emmène la partie du joueur vers le site Vercel.
+  // La partie voyage dans le lien après « # », une partie du lien que le navigateur n'envoie jamais à aucun serveur.
+  const HOME = 'https://comete-filante.vercel.app/', MOVE = '#demenagement=';
+  const gameKeys = () => Object.keys(localStorage).filter(k => k.startsWith('comete-') && k !== SAVE_COPY && k !== 'comete-onglet');
+  if (/\.github\.io$/.test(location.hostname)) {
+    let to = HOME;
+    try { const d = {}; for (const k of gameKeys()) d[k] = localStorage.getItem(k); if (Object.keys(d).length) to += MOVE + btoa(unescape(encodeURIComponent(JSON.stringify(d)))); } catch (e) {}
+    location.replace(to);
+    return;
+  }
+  // arrivée d'une partie qui déménage : elle n'est reprise que si ce navigateur n'a encore aucune partie ici (on n'écrase jamais rien)
+  if (location.hash.startsWith(MOVE)) {
+    try {
+      const data = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(MOVE.length)))));
+      if (!gameKeys().length && data && typeof data === 'object') for (const [k, v] of Object.entries(data)) if (k.startsWith('comete-') && k !== SAVE_COPY && k !== 'comete-onglet' && typeof v === 'string' && v.length < 300000) localStorage.setItem(k, v);
+    } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.search);
+  }
   try {
     const copy = JSON.parse(localStorage.getItem(SAVE_COPY) || 'null');
     if (copy && copy.d && typeof copy.d === 'object') for (const [k, v] of Object.entries(copy.d)) {
@@ -6608,7 +6650,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   });
   function closePanels() {
     if (teamDetour) { teamDetour = false; $('goBtn').textContent = 'Décoller'; renderWorldPick(); preview = null; if (netOpen()) { for (const id of ['hangar', 'mapPanel', 'trophies', 'collection', 'cinema', 'rankPanel']) $(id).hidden = true; openTeam(); return; } }
-    if (netRole !== 'guest' && netHW) netUnfit(); $('team').hidden = true; $('cinema').hidden = true; $('rankPanel').hidden = true; $('savePanel').hidden = true; $('trophies').hidden = true; $('collection').hidden = true; $('hangar').hidden = true; $('help').hidden = true; $('mapPanel').hidden = true; $('duelPanel').hidden = true; $('menu').hidden = false; state = 'menu'; }
+    if (netRole !== 'guest' && netHW) netUnfit(); $('team').hidden = true; $('cinema').hidden = true; $('rankPanel').hidden = true; $('savePanel').hidden = true; $('legalPanel').hidden = true; $('trophies').hidden = true; $('collection').hidden = true; $('hangar').hidden = true; $('help').hidden = true; $('mapPanel').hidden = true; $('duelPanel').hidden = true; $('menu').hidden = false; state = 'menu'; }
   $('helpBtn').onclick = () => { renderBossList(); state = 'hangar'; $('menu').hidden = true; $('help').hidden = false; };
   $('helpBack').onclick = closeHangar;
   const openTrophies = () => { initAudio(); renderTrophies(); state = 'hangar'; for (const id of ['menu', 'over']) $(id).hidden = true; $('trophies').hidden = false; };
@@ -13073,6 +13115,19 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     state = 'hangar'; for (const id of ['menu', 'over']) $(id).hidden = true; $('savePanel').hidden = false;
   }
   $('saveBtn').onclick = openSave;
+  // ===== Mentions légales =====
+  // À REMPLIR par l'éditeur du jeu avant la mise en ligne publique : son nom ou pseudo, et l'e-mail de contact du jeu
+  const LEGAL_EDITEUR = '', LEGAL_CONTACT = '';
+  function openLegal() {
+    initAudio();
+    $('legalEditeur').textContent = LEGAL_EDITEUR || 'À compléter';
+    const c = $('legalContact'); c.textContent = '';
+    if (LEGAL_CONTACT) { const a = document.createElement('a'); a.href = 'mailto:' + LEGAL_CONTACT; a.textContent = LEGAL_CONTACT; c.append(a, ' (pour signaler un nom, poser une question ou demander à effacer tes données)'); }
+    else c.textContent = 'À compléter';
+    state = 'hangar'; for (const id of ['menu', 'over']) $(id).hidden = true; $('legalPanel').hidden = false;
+  }
+  $('legalBtn').onclick = openLegal;
+  $('legalBack').onclick = () => { $('legalPanel').hidden = true; closeHangar(); };
   $('saveBack').onclick = () => { $('savePanel').hidden = true; closeHangar(); };
   $('copySave').onclick = () => {
     const ta = $('saveCode');
@@ -20345,7 +20400,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   $('mSheet').onclick = e => { if (e.target === $('mSheet')) mSheetClose(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mSheet').hidden) mSheetClose(); });
   // les boutons des paramètres ouvrent d'autres pages : on referme la fenêtre d'abord
-  for (const id of ['cinemaBtn', 'storyBtn', 'helpBtn', 'saveBtn']) $(id).addEventListener('click', mSheetClose);
+  for (const id of ['cinemaBtn', 'storyBtn', 'helpBtn', 'saveBtn', 'legalBtn']) $(id).addEventListener('click', mSheetClose);
   // fenêtre Profil : la tête de profil, le niveau et ses récompenses, les statistiques
   let mProfMsg = '', avIdx = -1;
   const LV_KIND = { color: 'Couleur du vaisseau', aura: 'Aura', shot: 'Couleur des tirs' };
