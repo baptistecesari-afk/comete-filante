@@ -2411,6 +2411,53 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const pv = document.getElementById('preview');
   const pctx = pv.getContext('2d');
   const $ = id => document.getElementById(id);
+
+  // ===== Sauvegarde sûre =====
+  // une copie complète de la sauvegarde, refaite à chaque fois qu'on quitte le jeu : si une donnée est abîmée ou manquante au démarrage, on la reprend ici
+  const SAVE_COPY = 'comete-copie';
+  try {
+    const copy = JSON.parse(localStorage.getItem(SAVE_COPY) || 'null');
+    if (copy && copy.d && typeof copy.d === 'object') for (const [k, v] of Object.entries(copy.d)) {
+      if (!k.startsWith('comete-') || k === SAVE_COPY || k === 'comete-onglet' || typeof v !== 'string') continue;
+      const cur = localStorage.getItem(k);
+      let ok = cur !== null;
+      if (ok && /^[\[{]/.test(v)) { try { JSON.parse(cur); } catch (e) { ok = false; } }
+      if (!ok) localStorage.setItem(k, v);
+    }
+  } catch (e) {}
+  // saveLocked : pendant le chargement d'un code, rien ne s'écrit par-dessus
+  // tabBehind : le jeu est aussi ouvert dans un autre onglet qui a sauvegardé plus récent ; celui-ci n'écrit plus (il effacerait la progression de l'autre) et se recharge dès qu'on revient dessus
+  let saveLocked = false, tabBehind = false, saveWarned = false;
+  function lsSet(k, v) {
+    if (saveLocked || tabBehind) return false;
+    try { localStorage.setItem(k, v); return true; }
+    catch (e) {
+      if (!saveWarned) { saveWarned = true; setTimeout(() => queueToast({ note: 'Sauvegarde bloquée', text: 'Le navigateur refuse de garder ta partie (mémoire pleine ou navigation privée). Pense au code de sauvegarde.' }), 1500); }
+      return false;
+    }
+  }
+  function writeSaveCopy() {
+    if (saveLocked || tabBehind) return;
+    const d = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('comete-') && k !== SAVE_COPY && k !== TAB_KEY) d[k] = localStorage.getItem(k); }
+      localStorage.setItem(SAVE_COPY, JSON.stringify({ t: Date.now(), d }));
+    } catch (e) { try { localStorage.removeItem(SAVE_COPY); } catch (e2) {} } // pas la place pour la copie : la vraie sauvegarde passe avant
+  }
+  // un seul onglet garde la main : celui qu'on a ouvert ou touché en dernier ; les autres arrêtent d'écrire et se rechargent dès qu'on y revient
+  const TAB_KEY = 'comete-onglet', tabId = Math.random().toString(36).slice(2);
+  const claimTab = () => { try { localStorage.setItem(TAB_KEY, tabId); } catch (e) {} };
+  claimTab();
+  addEventListener('storage', e => { if (e.key === TAB_KEY && e.newValue !== tabId) tabBehind = true; });
+  const catchUp = e => { if (!tabBehind || document.hidden) return; if (e && e.cancelable) { e.preventDefault(); e.stopPropagation(); } location.reload(); };
+  document.addEventListener('visibilitychange', () => catchUp());
+  addEventListener('focus', () => catchUp());
+  addEventListener('pointerdown', catchUp, true);
+  addEventListener('keydown', catchUp, true);
+  // demander au navigateur de ne jamais effacer la sauvegarde pour faire de la place (une fois, au premier toucher ; Firefox afficherait une question, on l'évite)
+  addEventListener('pointerdown', () => {
+    try { if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); } catch (e) {}
+  }, { once: true, capture: true });
   // icône dessinée de la planche SVG (aucun emoji dans le jeu)
   const ICO = (n, c = '') => `<svg class="ic${c ? ' ' + c : ''}" aria-hidden="true" focusable="false"><use href="#ic-${n}"/></svg>`;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3310,7 +3357,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (PETS.some(m => m.id === saved.pet)) cfg.pet = saved.pet;
     for (const [k, list] of [['accent', ACCENTS], ['motif', MOTIFS], ['glass', GLASSES], ['trail', TRAILS], ['boom', BOOMS], ['aura', AURAS]]) if (list.some(m => m.id === saved[k])) cfg[k] = saved[k];
   } catch (e) {}
-  function saveCfg() { try { localStorage.setItem('comete-hangar', JSON.stringify(cfg)); } catch (e) {} refreshShipIcons(); }
+  function saveCfg() { try { lsSet('comete-hangar', JSON.stringify(cfg)); } catch (e) {} refreshShipIcons(); }
 
   // --- atelier : améliorations permanentes ---
   const UPGRADES = [
@@ -3622,7 +3669,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   } catch (e) {}
   const owns = (key, id) => (trophyOf(key, id) || boxOnly(key, id) ? false : !price(key, id)) || shop.owned.includes(key + ':' + id);
   for (const c of CATS) if (!owns(c.key, cfg[c.key])) cfg[c.key] = DEFAULT[c.key];
-  function saveShop() { try { localStorage.setItem('comete-atelier', JSON.stringify(shop)); } catch (e) {} }
+  function saveShop() { try { lsSet('comete-atelier', JSON.stringify(shop)); } catch (e) {} }
   saveShop();
   // les animaux ne sont là qu'une fois libérés de l'usine du Serpent de Givre
   const petsFreed = () => beaten.includes('serpent');
@@ -3651,7 +3698,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     }
   } catch (e) {}
   let statsDirty = false;
-  function saveStats() { statsDirty = false; try { localStorage.setItem('comete-stats', JSON.stringify(stats)); } catch (e) {} }
+  function saveStats() { statsDirty = false; try { lsSet('comete-stats', JSON.stringify(stats)); } catch (e) {} }
   setInterval(() => { if (statsDirty) saveStats(); }, 2000);
   const boxSkins = () => BOX_POOL.filter(b => shop.owned.includes(b.key + ':' + b.id)).length;
   const statOf = k => k === 'gardiens' ? beaten.length : k === 'boss' ? Math.max(stats.boss, beaten.length) : k === 'vol' ? Math.floor(stats.vol / 60) : k === 'serie' ? stats.serieMax : k === 'skins' ? boxSkins() : k === 'duelBoss' ? stats.duelWith.length : k === 'soloAs' ? stats.soloAs.length : k === 'soloWithN' ? stats.soloWith.length : stats[k] || 0;
@@ -3692,6 +3739,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const t = toastQ.shift(), el = $('toast');
     if (!t) { toastBusy = false; el.hidden = true; return; }
     toastBusy = true;
+    if (t.note) {
+      el.style.setProperty('--tier', 'var(--star)');
+      $('toastKind').textContent = t.note; $('toastTitle').textContent = ''; $('toastReward').textContent = t.text;
+      el.hidden = true; void el.offsetWidth; el.hidden = false;
+      setTimeout(nextToast, 6000); return;
+    }
     el.style.setProperty('--tier', t.daily ? 'var(--star)' : t.chest ? RARITY[3].col : TIERS[t.tier].col);
     $('toastKind').textContent = t.daily ? 'Défi du jour réussi' : t.chest ? 'Coffre gagné' : t.col && t.col.solo ? 'Défi Solo réussi' : 'Trophée débloqué';
     $('toastTitle').textContent = t.daily ? t.daily.title : t.chest ? t.chest : trophyName(t);
@@ -3780,7 +3833,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // progression du jour : p = où on en est, done = déjà réussi (les Astros ne se gagnent qu'une fois par jour)
   let defiSave = { day: '', p: 0, done: false }, defiRun = 0, defiRunWon = null, defiDirty = false;
   try { const sv = JSON.parse(localStorage.getItem('comete-defi') || '{}'); if (typeof sv.day === 'string') defiSave = { day: sv.day, p: Math.max(0, +sv.p || 0), done: !!sv.done }; } catch (e) {}
-  function saveDefi() { defiDirty = false; try { localStorage.setItem('comete-defi', JSON.stringify(defiSave)); } catch (e) {} }
+  function saveDefi() { defiDirty = false; try { lsSet('comete-defi', JSON.stringify(defiSave)); } catch (e) {} }
   // à minuit, le défi change tout seul, même si le jeu reste ouvert
   setInterval(() => { if (defiDirty) saveDefi(); defiToday(); }, 2000);
   function defiToday() {
@@ -3943,7 +3996,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   };
   for (const id of ['handBtn', 'handBtn2']) $(id).onclick = () => {
     gaucher = !gaucher; showHand();
-    try { localStorage.setItem('comete-main', gaucher ? 'gaucher' : 'droitier'); } catch (e) {}
+    try { lsSet('comete-main', gaucher ? 'gaucher' : 'droitier'); } catch (e) {}
   };
   showHand();
 
@@ -5813,7 +5866,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       const save = document.createElement('button'); save.type = 'button'; save.className = 'chip'; save.textContent = st ? 'Remplacer' : 'Enregistrer';
       save.onclick = () => {
         slots[i] = Object.fromEntries(STYLE_KEYS.map(k => [k, cfg[k]]));
-        try { localStorage.setItem('comete-styles', JSON.stringify(slots)); } catch (e) {}
+        try { lsSet('comete-styles', JSON.stringify(slots)); } catch (e) {}
         buildSlots(); beep(880, .1, 'triangle', .08);
       };
       box.append(cvs, name, use, save);
@@ -6022,7 +6075,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const v = $('namingInput').value.trim();
     cfg.name = v ? v.slice(0, 16) : DEFAULT.name;
     $('shipName').value = cfg.name; $('pvName').textContent = cfg.name; saveCfg();
-    try { localStorage.setItem('comete-nom', '1'); } catch (e) {}
+    try { lsSet('comete-nom', '1'); } catch (e) {}
     $('namingInput').blur();
     $('naming').hidden = true; $('menu').hidden = false;
   };
@@ -7860,12 +7913,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const q = new URLSearchParams(location.search);
     if (q.get('sauvegarde') === 'tous-les-mondes') {
       worldsOpen = WORLDS.length;
-      localStorage.setItem('comete-mondes', JSON.stringify({ open: worldsOpen, pick: startWorld }));
+      lsSet('comete-mondes', JSON.stringify({ open: worldsOpen, pick: startWorld }));
       q.delete('sauvegarde'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     }
   } catch (e) {}
   startWorld = Math.max(0, Math.min(worldsOpen - 1, startWorld));
-  function saveWorlds() { try { localStorage.setItem('comete-mondes', JSON.stringify({ open: worldsOpen, pick: startWorld })); } catch (e) {} }
+  function saveWorlds() { try { lsSet('comete-mondes', JSON.stringify({ open: worldsOpen, pick: startWorld })); } catch (e) {} }
   // carte des 5 mondes : un chemin qui serpente de monde en monde ; les mondes fermés restent visibles, avec ce qu'il faut faire pour les ouvrir
   const MAP_AT = [[12, 66], [31, 34], [50, 66], [69, 34], [88, 66]];
   function renderWorldPick() {
@@ -7997,8 +8050,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   try { const sp = JSON.parse(localStorage.getItem('comete-prologues') || '[]'); if (Array.isArray(sp)) seenPrologues = sp.filter(Number.isInteger); } catch (e) {}
   const prologueSeen = w => w === 0 ? seenIntro : seenPrologues.includes(w);
   function markPrologue(w) {
-    if (w === 0) { seenIntro = true; try { localStorage.setItem('comete-intro', '1'); } catch (e) {} return; }
-    if (!seenPrologues.includes(w)) { seenPrologues.push(w); try { localStorage.setItem('comete-prologues', JSON.stringify(seenPrologues)); } catch (e) {} }
+    if (w === 0) { seenIntro = true; try { lsSet('comete-intro', '1'); } catch (e) {} return; }
+    if (!seenPrologues.includes(w)) { seenPrologues.push(w); try { lsSet('comete-prologues', JSON.stringify(seenPrologues)); } catch (e) {} }
   }
   // la fin choisie contre le Dévoreur ('A' : lui rendre la lumière, 'B' : l'éteindre), gardée dans la sauvegarde
   let finChoice = '';
@@ -8509,7 +8562,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   let seenDuoPro = [];
   try { const sp = JSON.parse(localStorage.getItem('comete-duo-pro') || '[]'); if (Array.isArray(sp)) seenDuoPro = sp.filter(Number.isInteger); } catch (e) {}
   const duoProSeen = w => seenDuoPro.includes(w);
-  function markDuoPro(w) { if (!seenDuoPro.includes(w)) { seenDuoPro.push(w); try { localStorage.setItem('comete-duo-pro', JSON.stringify(seenDuoPro)); } catch (e) {} } }
+  function markDuoPro(w) { if (!seenDuoPro.includes(w)) { seenDuoPro.push(w); try { lsSet('comete-duo-pro', JSON.stringify(seenDuoPro)); } catch (e) {} } }
   // le prologue d'un monde : depuis le menu (puis on décolle) ou en arrivant dans un nouveau monde
   function startPrologue(w, end) {
     const d = duoStory();
@@ -8523,7 +8576,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function startDuoFilm(end, alone) {
     const w = alone ? 0 : startWorld;
     playFilm(alone ? DUO.entree() : [...DUO.entree(), ...DUO.pro[w](...duoArgs())], { w, duo: true, clac: !alone && w > 0 && w < WORLDS.length - 1, go: 'Décoller à deux', end: () => {
-      duoSeen = true; try { localStorage.setItem('comete-duo', '1'); } catch (e) {}
+      duoSeen = true; try { lsSet('comete-duo', '1'); } catch (e) {}
       if (!alone) markDuoPro(w);
       if (end) end(); else if (cineReplay) backToCinema(); else { duo = true; start(); }
     } });
@@ -8554,7 +8607,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     playFilm(ZOO.avant(), { w: 1, go: 'Au combat !', end: () => { if (cineReplay) return backToCinema(); resumePlay(); spawnBoss(); } });
   }
   function startZooFree() {
-    if (!seenTalks.includes('zoo')) { seenTalks.push('zoo'); try { localStorage.setItem('comete-dialogues', JSON.stringify(seenTalks)); } catch (e) {} }
+    if (!seenTalks.includes('zoo')) { seenTalks.push('zoo'); try { lsSet('comete-dialogues', JSON.stringify(seenTalks)); } catch (e) {} }
     // Lumi, offerte : elle vole tout de suite à côté de la fusée
     if (!cfg.pet) { cfg.pet = 'lumi'; saveCfg(); }
     pet.x = player.x - 46; pet.y = player.y + 10;
@@ -8579,7 +8632,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (state !== 'choice') return;
     $('choice').hidden = true;
     // en relecture, on peut regarder les deux fins sans changer la sauvegarde
-    if (!cineReplay) { finChoice = fin; try { localStorage.setItem('comete-fin', fin); } catch (e) {} }
+    if (!cineReplay) { finChoice = fin; try { lsSet('comete-fin', fin); } catch (e) {} }
     const n = `<b>${rocketName()}</b>`, d = duoStory();
     playFilm(d ? DUO[fin](...duoArgs()) : FINALE[fin](n), { w: WORLDS.length - 1, duo: d, go: 'Suivant ›', replayGo: false, end: () => {
       playFilm(d ? DUO.epilogue(...duoArgs(), fin) : FINALE.epilogue(n, fin), { w: WORLDS.length - 1, duo: d, go: 'Continuer à jouer', end: resumePlay });
@@ -10990,7 +11043,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       for (const pl of back) revive(pl);
       run.bosses++; if (run.bosses >= 2) feat('boss2'); if (run.bosses >= 5) feat('boss5');
       if (netRole === 'host') netSend({ t: 'beaten', id: it.def.id, open: Math.max(worldsOpen, bossInWorld >= 9 && world < WORLDS.length - 1 ? world + 2 : 0) });
-      if (!beaten.includes(it.def.id)) { beaten.push(it.def.id); try { localStorage.setItem('comete-boss', JSON.stringify(beaten)); } catch (e) {} checkTrophies(); renderWorldPick(); }
+      if (!beaten.includes(it.def.id)) { beaten.push(it.def.id); try { lsSet('comete-boss', JSON.stringify(beaten)); } catch (e) {} checkTrophies(); renderWorldPick(); }
       showBanner(`${it.def.name} vaincu !`, `+${it.pts} points` + (bonus ? ' et +1 vie' : '') + back.map(pl => ` · ${duoName(pl)} revient`).join(''));
       // sa réplique de défaite et la réaction à bord : en entier la première fois, ensuite juste sa réplique
       const tk = TALK[it.def.id];
@@ -11000,7 +11053,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       // Clac monte à bord : la cinématique se joue à chaque victoire contre le Crabe
       // les animaux de l'usine du Serpent de Givre sont libres : la cinématique se joue la première fois
       if (it.def.id === 'serpent' && !seenTalks.includes('zoo')) zooAt = time + wait;
-      if (it.def.id === 'crabe') { if (!seenTalks.includes('crabe')) { seenTalks.push('crabe'); try { localStorage.setItem('comete-dialogues', JSON.stringify(seenTalks)); } catch (e) {} } bordAt = time + wait; }
+      if (it.def.id === 'crabe') { if (!seenTalks.includes('crabe')) { seenTalks.push('crabe'); try { lsSet('comete-dialogues', JSON.stringify(seenTalks)); } catch (e) {} } bordAt = time + wait; }
       else if (tk && !seenTalks.includes(it.def.id)) { talkQ = [[it.def.name, tk.bye, it.def.col], ...tk.after]; talkId = it.def.id; talkAt = time + wait; }
       else if (tyranTalk) { sayAt = time + wait; sayDef = { ...it.def, bye: tk.bye }; }
       else if (tk) bossSay(it.def, tk.bye);
@@ -11354,7 +11407,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (!talkQ.length || state !== 'play') return;
     state = 'talk'; mouseFire = btnFire = false; tapShots = 0; grab = null; moveId = penId = null; fireTouches.clear();
     for (const id of ['pauseBtn', 'powerBtn', 'weapons', 'sayBubble']) $(id).hidden = true;
-    if (!seenTalks.includes(talkId)) { seenTalks.push(talkId); try { localStorage.setItem('comete-dialogues', JSON.stringify(seenTalks)); } catch (e) {} }
+    if (!seenTalks.includes(talkId)) { seenTalks.push(talkId); try { lsSet('comete-dialogues', JSON.stringify(seenTalks)); } catch (e) {} }
     $('talk').hidden = false; talkShow();
   }
   function talkShow() {
@@ -11701,7 +11754,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     } else if (m.t === 'beaten') {
       // les boss battus comptent aussi pour le pote (et pour ses trophées « Tombeur de boss » et « Série de victoires »)
       if (bossById(m.id)) { run.bosses++; addStat('boss'); }
-      if (bossById(m.id) && !beaten.includes(m.id)) { beaten.push(m.id); try { localStorage.setItem('comete-boss', JSON.stringify(beaten)); } catch (e) {} checkTrophies(); }
+      if (bossById(m.id) && !beaten.includes(m.id)) { beaten.push(m.id); try { lsSet('comete-boss', JSON.stringify(beaten)); } catch (e) {} checkTrophies(); }
       const op = Math.min(WORLDS.length, Math.floor(Number(m.open) || 0));
       if (op > worldsOpen) { worldsOpen = op; saveWorlds(); }
       renderWorldPick();
@@ -12038,7 +12091,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     myReady = peerReady = false;
     $('team').hidden = true; duo = true; initAudio();
     let seen = false; try { seen = localStorage.getItem('comete-duo-ligne') === '1'; } catch (e) {}
-    duoTakeoff(() => { try { localStorage.setItem('comete-duo-ligne', '1'); } catch (e) {} duo = true; start(); }, seen);
+    duoTakeoff(() => { try { lsSet('comete-duo-ligne', '1'); } catch (e) {} duo = true; start(); }, seen);
   }
   $('teamCreate').onclick = () => { $('teamJoinForm').hidden = true; teamCreate(); };
   $('teamJoin').onclick = () => {
@@ -12165,7 +12218,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     try {
       await rankCall('POST', { name: next.name, token: next.token, score: Math.max(0, best) });
       joueur = next;
-      try { localStorage.setItem('comete-joueur', JSON.stringify(joueur)); } catch (e) {}
+      try { lsSet('comete-joueur', JSON.stringify(joueur)); } catch (e) {}
       renderRankJoin(); beep(880, .15, 'triangle', .1);
       loadRanking();
     } catch (e) { $('rankMsg').textContent = e.message; }
@@ -12186,22 +12239,26 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   function saveRecord() {
     if (duo) return; // une partie à deux ne compte pas pour le record (ni pour le classement mondial)
-    if (score > best) { best = score; try { localStorage.setItem('comete-best', best); } catch (e) {} $('best').textContent = best; }
+    if (score > best) { best = score; try { lsSet('comete-best', best); } catch (e) {} $('best').textContent = best; }
   }
-  let loadingSave = false;
   function saveNow() {
-    // pendant le chargement d'un code, on ne réécrit surtout pas l'ancienne partie par-dessus
-    if (loadingSave) return;
+    // pendant le chargement d'un code, ou si un autre onglet a sauvegardé plus récent, on ne réécrit surtout pas l'ancienne partie par-dessus
+    if (saveLocked || tabBehind) return;
     if (!cineReplay && ['play', 'pause', 'talk', 'film', 'choice', 'launch', 'dying'].includes(state)) { creditRun(); saveRecord(); }
-    saveStats(); saveCfg(); saveShop();
+    saveStats(); saveCfg(); saveShop(); saveDefi();
+    writeSaveCopy();
   }
-  // quand on ferme l'onglet, change d'appli ou de page, et toutes les 10 secondes pendant une partie
+  // quand on ferme l'onglet ou le navigateur, change d'appli ou de page, quand le téléphone met le jeu en veille,
+  // toutes les 3 secondes pendant une partie (si l'appli est coupée d'un coup) et toutes les 30 secondes une copie de secours
   addEventListener('pagehide', saveNow);
+  addEventListener('beforeunload', saveNow);
+  document.addEventListener('freeze', saveNow);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
-  setInterval(() => { if (state === 'play') { creditRun(); saveRecord(); } }, 10000);
+  setInterval(() => { if (state === 'play') { creditRun(); saveRecord(); } }, 3000);
+  setInterval(() => { if (!document.hidden) writeSaveCopy(); }, 30000);
 
   // code de sauvegarde à copier ou coller
-  const SAVE_KEYS = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('comete-')) k.push(n); } } catch (e) {} return k; };
+  const SAVE_KEYS = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('comete-') && n !== SAVE_COPY && n !== TAB_KEY) k.push(n); } } catch (e) {} return k; };
   function makeSaveCode() {
     saveNow();
     const data = {};
@@ -12234,8 +12291,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       const data = JSON.parse(decodeURIComponent(escape(atob(code.slice(4)))));
       const keys = Object.keys(data).filter(k => k.startsWith('comete-') && typeof data[k] === 'string');
       if (!keys.length) throw new Error();
-      loadingSave = true;
+      saveLocked = true;
       for (const k of SAVE_KEYS()) localStorage.removeItem(k);
+      localStorage.removeItem(SAVE_COPY);
       for (const k of keys) localStorage.setItem(k, data[k]);
       msg.textContent = 'Sauvegarde chargée ! Le jeu redémarre…';
       setTimeout(() => location.reload(), 900);
@@ -17402,7 +17460,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const base = [D_STYLE_KEYS[dCtl.style], D_J2_KEYS];
     for (let i = 0; i < 2; i++) { Object.assign(D_KEYS[i], base[i]); for (const k of ['fire', 's1', 's2']) if (dCtl.b[i][k]) D_KEYS[i][k] = [dCtl.b[i][k]]; }
   }
-  function dSaveCtl() { dApplyCtl(); try { localStorage.setItem('comete-duel-touches', JSON.stringify(dCtl)); } catch (e) {} }
+  function dSaveCtl() { dApplyCtl(); try { lsSet('comete-duel-touches', JSON.stringify(dCtl)); } catch (e) {} }
   dApplyCtl();
   const dMouse = () => dCtl.style === 'souris';
   const dKeyOf = (s, k) => s === 0 && k === 'fire' && !D_KEYS[0].fire.length ? 'Clic' : dKeyLabel(D_KEYS[s][k][0]);
@@ -18499,7 +18557,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       dDay.n++; shop.credits += gain; saveShop();
       txt = `<i class="coin"></i>+${gain} Astros <small>(duel récompensé ${dDay.n}/${D_DAY_MAX} aujourd'hui)</small>`;
     } else txt = `<small>Tu as déjà eu les Astros de ${D_DAY_MAX} duels aujourd'hui. Reviens demain !</small>`;
-    try { localStorage.setItem('comete-duel', JSON.stringify(dDay)); } catch (e) {}
+    try { lsSet('comete-duel', JSON.stringify(dDay)); } catch (e) {}
     if (win) checkTrophies();
     saveStats();
     return txt;
@@ -18660,7 +18718,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (dMode === 'online' && !dnet.role) dActive = 0;
     dCarShow = true; renderDuel();
   }
-  function dSaveChoice() { try { localStorage.setItem('comete-duel-choix', JSON.stringify({ p: dPick, m: dMode, l: dLvl })); } catch (e) {} }
+  function dSaveChoice() { try { lsSet('comete-duel-choix', JSON.stringify({ p: dPick, m: dMode, l: dLvl })); } catch (e) {} }
   function renderDuel() {
     const open = dOpen(), online = dMode === 'online', linked = online && dnetOpen();
     const pan = $('duelPanel'), cur = dBoss(dPick[dActive] || '') || null;
@@ -19221,12 +19279,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // dernière partie et meilleur score de chaque monde (pour l'affichage du menu)
   let mScores = { last: {}, best: {} };
   try { const v = JSON.parse(localStorage.getItem('comete-menu-scores') || 'null'); if (v && typeof v === 'object') mScores = { last: v.last || {}, best: v.best || {} }; else if (best > 0 && worldsOpen === 1) mScores.best[0] = best; } catch (e) {}
-  const saveMScores = () => { try { localStorage.setItem('comete-menu-scores', JSON.stringify(mScores)); } catch (e) {} };
+  const saveMScores = () => { try { lsSet('comete-menu-scores', JSON.stringify(mScores)); } catch (e) {} };
   // ce qui est « nouveau » : skins gagnés pas encore vus, trophées pas encore regardés
   let mSeen = null, mSeenTro = 0;
   try { const v = JSON.parse(localStorage.getItem('comete-menu-vus') || 'null'); if (v && Array.isArray(v.o)) { mSeen = v.o; mSeenTro = v.t | 0; } } catch (e) {}
   if (!mSeen) { mSeen = shop.owned.slice(); mSeenTro = stats.won.length; }
-  const saveMSeen = () => { try { localStorage.setItem('comete-menu-vus', JSON.stringify({ o: mSeen, t: mSeenTro })); } catch (e) {} };
+  const saveMSeen = () => { try { lsSet('comete-menu-vus', JSON.stringify({ o: mSeen, t: mSeenTro })); } catch (e) {} };
   const newSkins = () => shop.owned.filter(k => !mSeen.includes(k) && !k.startsWith('pet:')).length;
   const newTro = () => Math.max(0, stats.won.length - mSeenTro);
   const seeSkins = () => { mSeen = shop.owned.slice(); saveMSeen(); };
