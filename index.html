@@ -13454,7 +13454,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   ];
   SCENE_SETS.forEach((st, i) => Object.assign(st, SCENE_EXTRA[i], { planets: st.planets.concat(SCENE_EXTRA[i].planets) }));
   const sceneSet = () => SCENE_SETS[world] || SCENE_SETS[0];
-  let scenery = [], planetT = 0, fightT = 4, cruiserT = 12, meteorT = 3, cometT = 3, swarmT = 9, driftT = 0, bigT = 20, astreT = 3;
+  let relicT = 6, scenery = [], planetT = 0, fightT = 4, cruiserT = 12, meteorT = 3, cometT = 3, swarmT = 9, driftT = 0, bigT = 20, astreT = 3;
 
   // une planète est dessinée une seule fois dans une image, puis réutilisée
 
@@ -13658,7 +13658,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     scenery = [];
     if (withEarth) addPlanet(HOME_PLANETS[startWorld] || EARTH, W * .65, W * .5, H + W * .2, 14);
     else randomPlanet(H * (.2 + Math.random() * .4));
-    planetT = withEarth ? 14 : 8; fightT = 3 + Math.random() * 3; cruiserT = withEarth ? 10 : 4; meteorT = 2; bigT = withEarth ? 22 : 9; astreT = withEarth ? 6 : 1;
+    relicT = withEarth ? 12 : 3; planetT = withEarth ? 14 : 8; fightT = 3 + Math.random() * 3; cruiserT = withEarth ? 10 : 4; meteorT = 2; bigT = withEarth ? 22 : 9; astreT = withEarth ? 6 : 1;
   }
 
   // hors partie, le fond montre le monde choisi sur la carte
@@ -13670,7 +13670,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function updateScenery(dt) {
     const k = state === 'play' ? speed : .6, m = reduce ? .3 : 1;
     // partie en équipe, chez le pote : le décor (planètes, vaisseaux, comètes…) vient de l'hôte, on ne l'invente pas ici
-    if (netRole === 'guest' && GAME_ST.includes(state) && state !== 'film') { planetT = fightT = cruiserT = meteorT = cometT = swarmT = bigT = astreT = 99; }
+    if (netRole === 'guest' && GAME_ST.includes(state) && state !== 'film') { planetT = fightT = cruiserT = meteorT = cometT = swarmT = bigT = astreT = relicT = 99; }
     planetT -= dt; fightT -= dt; cruiserT -= dt; meteorT -= dt;
     if (planetT <= 0) { if (scenery.filter(o => o.type === 'planet').length < 2) randomPlanet(); planetT = 10 + Math.random() * 14; }
     if (!reduce && fightT <= 0) { addFight(); fightT = 4 + Math.random() * 5; }
@@ -13697,6 +13697,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       bigT = busy ? 6 : 24 - fleetTier() * 6 + Math.random() * 14;
     }
     if (astreT <= 0) { if (scenery.filter(o => o.type === 'astre').length < 2) addAstre(); astreT = 12 + Math.random() * 12; }
+    // un grand élément de décor du monde à la fois (satellite, iceberg, îlot de lave, méduse géante, ruine…)
+    relicT -= dt;
+    if (relicT <= 0) { if (!scenery.some(o => o.type === 'relic')) addRelic(); relicT = 14 + Math.random() * 12; }
     // particules du monde : neige, braises, feuilles ou pixels qui bugguent
     driftT -= dt;
     const dk = sceneSet().drift;
@@ -13713,7 +13716,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (!reduce && meteorT <= 0) { scenery.push({ type: 'meteor', col: sceneSet().meteor, x: Math.random() * W, y: -10, vx: -120 - Math.random() * 120, vy: 260 + Math.random() * 120, life: 1.4 }); meteorT = 1.2 + Math.random() * 3; }
     sceneryReact(dt);
     for (const o of scenery) {
-      if (o.type === 'planet' || o.type === 'astre') { o.y += o.vy * k * m * dt; if (o.moon) o.moon.a += o.moon.sp * dt; if (o.glint > 0) o.glint = Math.max(0, o.glint - dt * 1.2); }
+      if (o.type === 'planet' || o.type === 'astre' || o.type === 'relic') { o.y += o.vy * k * m * dt; if (o.moon) o.moon.a += o.moon.sp * dt; if (o.glint > 0) o.glint = Math.max(0, o.glint - dt * 1.2); }
       else if (o.type === 'cruiser') { o.x += o.vx * m * dt; o.y += 4 * k * dt; }
       else if (o.type === 'bigship') { o.x += o.vx * m * dt; o.y += 3 * k * dt; o.hitT = Math.max(0, o.hitT - dt); o.beamT = Math.max(0, o.beamT - dt); bigShipTick(o, dt); }
       else {
@@ -13741,6 +13744,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       if (o.life !== undefined && o.life <= 0) return false;
       if (o.type === 'planet') return o.y - o.r * 2 < H + 20;
       if (o.type === 'astre') return o.y - o.sz * 2 < H + 20;
+      if (o.type === 'relic') return o.y - o.sz < H + 20;
       if (o.type === 'bigship') return o.dir > 0 ? o.x - o.len * .6 < W + 40 : o.x + o.len * .6 > -40;
       if (o.type === 'cruiser') return o.dir > 0 ? o.x - o.len < W + 40 : o.x + o.len > -40;
       return o.x > -100 && o.x < W + 100 && o.y < H + 60;
@@ -13939,6 +13943,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       case 'meteor': case 'debris': return dx * dx + dy * dy < 200;
       case 'comet': return dx * dx + dy * dy < 260;
       case 'astre': { const r = Math.max(13, o.k === 'amas' ? o.sz * .7 : o.sz * 1.1); return dx * dx + dy * dy < r * r; }
+      case 'relic': { const ex = dx / (o.sz * .4), ey = dy / (o.sz * .3); return ex * ex + ey * ey < 1; }
     }
     return false;
   }
@@ -13963,6 +13968,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     else if (o.type === 'meteor') { o.life = 0; bgSparks(o.x, o.y, o.col || '#ffffff', 10, 120); }
     else if (o.type === 'comet') bgSparks(o.x, o.y, '#bfe4ff', 8, 110);
     else if (o.type === 'astre') { o.glint = 1; bgSparks(s.x, s.y, o.c0, 4, 60); }
+    else if (o.type === 'relic') { o.glint = .8; bgSparks(s.x, s.y, DRESS_GLOW[(o.w | 0) % 5], 4, 60); }
     else if (o.type === 'debris') { o.vr += (Math.random() - .5) * 5; bgSparks(s.x, s.y, '#ffd86b', 4); }
   }
   function sceneryReact(dt) {
@@ -14278,17 +14284,215 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     remorqueur: { Lq: 240, hr: .26, H: 2.2, eng: [[.12, -.3], [.12, .3]], nav: [.44, -.42, .42], paint: paintRemorqueur },
     voilier: { Lq: 260, hr: .1, H: 6, eng: [[-.5, 0]], nav: [.1, -2.6, 2.6], paint: paintVoilier },
   };
+  // ===== Habillage des gros vaisseaux du fond : plus de détails, et la marque de chaque monde =====
+  // Peint une seule fois par maquette, par-dessus le dessin de base : joints de tôle et rivets, traînées d'usure,
+  // liseré de lumière sur le dessus, reflet de la couleur du monde dessous, emblème et numéro de coque,
+  // puis ce que le monde laisse sur la coque : neige et stalactites, suie et coulures de lave, mousse et lianes, runes du Néant.
+  const DRESS_GLOW = ['#9fb8ff', '#9fe8ff', '#ff7b2a', '#7dffb0', '#c86bff'];
+  function hullEdges(k, Q) {
+    // pour chaque colonne de l'image : le haut et le bas de la coque (en unités de la maquette)
+    const cv = k.canvas, CW = cv.width, CH = cv.height, d = k.getImageData(0, 0, CW, CH).data, tr = k.getTransform();
+    const step = Math.max(2, Math.round(Q * 1.5)), raw = [];
+    for (let x = 0; x < CW; x += step) {
+      let top = -1, bot = -1;
+      for (let y = 0; y < CH; y++) if (d[(y * CW + x) * 4 + 3] > 170) { top = y; break; }
+      if (top < 0) { raw.push(null); continue; }
+      for (let y = CH - 1; y > top; y--) if (d[(y * CW + x) * 4 + 3] > 170) { bot = y; break; }
+      raw.push([(x - tr.e) / tr.a, (top - tr.f) / tr.d, ((bot < 0 ? top : bot) - tr.f) / tr.d]);
+    }
+    // on lisse un peu (une antenne fine ne compte pas comme le dessus de la coque)
+    return raw.map((c, i) => {
+      if (!c) return null;
+      const near = raw.slice(Math.max(0, i - 2), i + 3).filter(Boolean);
+      if (near.length < 3) return null;
+      const tops = near.map(n => n[1]).sort((a, b) => a - b), bots = near.map(n => n[2]).sort((a, b) => a - b);
+      return [c[0], tops[tops.length >> 1], bots[bots.length >> 1]];
+    }).filter(Boolean);
+  }
+  const EMBLEMS = [
+    // Voie lactée : étoile à 4 branches
+    (k, r) => { k.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, rr = i % 2 ? r * .32 : r; k.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } k.closePath(); k.fill(); },
+    // Givre : flocon
+    (k, r) => { k.lineWidth = r * .22; k.beginPath(); for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; k.moveTo(-Math.cos(a) * r, -Math.sin(a) * r); k.lineTo(Math.cos(a) * r, Math.sin(a) * r); } k.stroke(); },
+    // Forge : flamme
+    (k, r) => { k.beginPath(); k.moveTo(0, -r); k.quadraticCurveTo(r * .9, -r * .1, r * .55, r * .6); k.quadraticCurveTo(0, r * 1.05, -r * .55, r * .6); k.quadraticCurveTo(-r * .9, -r * .1, 0, -r); k.fill(); },
+    // Jungle : feuille
+    (k, r) => { k.beginPath(); k.moveTo(-r, r * .3); k.quadraticCurveTo(-r * .2, -r * 1.1, r, -r * .3); k.quadraticCurveTo(r * .2, r * 1.1, -r, r * .3); k.fill(); },
+    // Néant : œil
+    (k, r) => { k.lineWidth = r * .2; k.beginPath(); k.moveTo(-r, 0); k.quadraticCurveTo(0, -r * .9, r, 0); k.quadraticCurveTo(0, r * .9, -r, 0); k.stroke(); k.beginPath(); k.arc(0, 0, r * .3, 0, 7); k.fill(); },
+  ];
+  function dressShip(k, R, w, Q, P) {
+    const E = hullEdges(k, Q);
+    if (E.length < 6) return;
+    const x0 = E[0][0], x1 = E[E.length - 1][0], yTop = Math.min(...E.map(e => e[1])), yBot = Math.max(...E.map(e => e[2])), L = x1 - x0;
+    const glow = DRESS_GLOW[w] || DRESS_GLOW[0];
+    k.save(); k.globalCompositeOperation = 'source-atop';
+    // joints de tôle en quinconce, avec un fil de lumière sous chaque joint, et des rivets
+    const row = Math.max(3.2, (yBot - yTop) / 7);
+    k.lineWidth = .35;
+    for (let y = yTop + row, j = 0; y < yBot; y += row, j++) {
+      k.strokeStyle = 'rgba(0, 0, 0, .2)'; k.beginPath(); k.moveTo(x0, y); k.lineTo(x1, y); k.stroke();
+      k.strokeStyle = 'rgba(255, 255, 255, .07)'; k.beginPath(); k.moveTo(x0, y + .4); k.lineTo(x1, y + .4); k.stroke();
+      const col = row * 1.9;
+      for (let x = x0 + (j % 2 ? col / 2 : 0); x < x1; x += col) {
+        k.strokeStyle = 'rgba(0, 0, 0, .16)'; k.beginPath(); k.moveTo(x, y - row); k.lineTo(x, y); k.stroke();
+        k.fillStyle = 'rgba(255, 255, 255, .16)'; k.fillRect(x + .6, y - row + .7, .45, .45); k.fillRect(x + col - .9, y - row + .7, .45, .45);
+      }
+    }
+    // traînées d'usure qui coulent des joints
+    for (let i = 0; i < 26; i++) {
+      const x = x0 + R() * L, y = yTop + R() * (yBot - yTop), ln = 2 + R() * 7, g = k.createLinearGradient(0, y, 0, y + ln);
+      g.addColorStop(0, `rgba(0, 0, 0, ${.1 + R() * .12})`); g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      k.fillStyle = g; k.fillRect(x, y, .6 + R() * 1.2, ln);
+    }
+    // reflet de la couleur du monde sous la coque
+    k.globalAlpha = .35; k.strokeStyle = glow; k.lineWidth = 1.2; k.beginPath();
+    E.forEach((e, i) => i ? k.lineTo(e[0], e[2] - .5) : k.moveTo(e[0], e[2] - .5)); k.stroke();
+    // liseré de lumière sur le dessus
+    k.globalAlpha = .45; k.strokeStyle = '#ffffff'; k.lineWidth = .7; k.beginPath();
+    E.forEach((e, i) => i ? k.lineTo(e[0], e[1] + .35) : k.moveTo(e[0], e[1] + .35)); k.stroke();
+    k.globalAlpha = 1;
+    // emblème du monde et numéro de coque, là où la coque est la plus épaisse
+    const mid = E.filter(e => e[0] > x0 + L * .2 && e[0] < x0 + L * .65);
+    if (mid.length) {
+      const best = mid.reduce((a, b) => (b[2] - b[1] > a[2] - a[1] ? b : a)), th = best[2] - best[1];
+      if (th > 7) {
+        const r = Math.min(6, th * .2), cx = best[0], cy = best[1] + th * .4;
+        k.globalAlpha = .55; k.fillStyle = 'rgba(0, 0, 0, .5)'; k.beginPath(); k.arc(cx, cy, r * 1.45, 0, 7); k.fill();
+        k.globalAlpha = .8; k.strokeStyle = glow; k.lineWidth = .5; k.beginPath(); k.arc(cx, cy, r * 1.45, 0, 7); k.stroke();
+        k.save(); k.translate(cx, cy); k.fillStyle = glow; k.strokeStyle = glow; k.globalAlpha = .85; EMBLEMS[w](k, r); k.restore();
+        k.globalAlpha = .5; k.fillStyle = 'rgba(255, 255, 255, .9)'; k.font = `700 ${Math.max(3, r * 1.15).toFixed(1)}px Outfit, system-ui, sans-serif`; k.textBaseline = 'middle';
+        k.fillText(['VL', 'GV', 'FV', 'JC', 'NT'][w] + '-' + (10 + Math.floor(R() * 89)), cx + r * 2, cy);
+      }
+    }
+    k.globalAlpha = 1;
+    if (w === 2) {
+      // Forge : suie autour des réacteurs et fissures chaudes sur la coque
+      for (let i = 0; i < 7; i++) {
+        const x = x0 + R() * L, y = yTop + R() * (yBot - yTop), r = 4 + R() * 10, g = k.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(10, 4, 2, .35)'); g.addColorStop(1, 'rgba(10, 4, 2, 0)'); k.fillStyle = g; k.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      k.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        let x = x0 + L * (.15 + R() * .65), y = yBot - (yBot - yTop) * (.15 + R() * .3);
+        const pts = [[x, y]]; for (let j = 0; j < 4; j++) { x += 2 + R() * 5; y += (R() - .5) * 3; pts.push([x, y]); }
+        for (const [lw, col, a] of [[1.6, '#ff4f1a', .35], [.6, '#ffb040', .8]]) { k.globalAlpha = a; k.strokeStyle = col; k.lineWidth = lw; k.beginPath(); pts.forEach((p, j) => j ? k.lineTo(...p) : k.moveTo(...p)); k.stroke(); }
+      }
+    } else if (w === 4) {
+      // Néant : runes violettes gravées sur la coque
+      k.strokeStyle = '#d9a6ff'; k.lineWidth = .5; k.lineCap = 'round';
+      for (let i = 0; i < 9; i++) {
+        const e = E[Math.floor(R() * E.length)], x = e[0], y = e[1] + (e[2] - e[1]) * (.3 + R() * .4), s = 1.6 + R() * 1.4;
+        k.globalAlpha = .55 + R() * .35; k.beginPath();
+        const n = 2 + Math.floor(R() * 3); k.moveTo(x, y - s);
+        for (let j = 0; j < n; j++) k.lineTo(x + (R() - .5) * s * 2, y + (R() - .5) * s * 2);
+        k.stroke();
+      }
+    } else if (w === 1) {
+      // Givre : plaques de givre sur la coque
+      for (let i = 0; i < 60; i++) { const e = E[Math.floor(R() * E.length)]; k.globalAlpha = .12 + R() * .2; k.fillStyle = '#ffffff'; k.fillRect(e[0] + R() * 2, e[1] + R() * (e[2] - e[1]) * .5, .5 + R() * 1.6, .4 + R()); }
+    }
+    k.restore();
+    // ce qui dépasse de la coque (dessiné par-dessus, hors de la forme)
+    k.save(); k.lineCap = 'round';
+    if (w === 1) {
+      // neige accumulée sur le dessus, stalactites de glace dessous
+      k.fillStyle = '#f4fbff'; k.globalAlpha = .9;
+      for (let i = 0; i < E.length; i += 2) { const e = E[i], s = .9 + R() * 1.4; k.beginPath(); k.ellipse(e[0], e[1] + .2, s * 1.6, s, 0, Math.PI, 0); k.fill(); }
+      for (let i = 1; i < E.length - 1; i += 3) {
+        if (R() < .35) continue;
+        const e = E[i], ln = 2 + R() ** 2 * 9, wd = .8 + R() * 1.6, g = k.createLinearGradient(0, e[2], 0, e[2] + ln);
+        g.addColorStop(0, '#e8f8ff'); g.addColorStop(1, 'rgba(159, 232, 255, .1)'); k.globalAlpha = .85; k.fillStyle = g;
+        k.beginPath(); k.moveTo(e[0] - wd, e[2] - .5); k.lineTo(e[0] + wd, e[2] - .5); k.lineTo(e[0] + .1, e[2] + ln); k.closePath(); k.fill();
+      }
+    } else if (w === 2) {
+      // gouttes de lave figées qui pendent sous la coque
+      for (let i = 1; i < E.length - 1; i += 4) {
+        if (R() < .55) continue;
+        const e = E[i], ln = 1.5 + R() * 4;
+        k.globalAlpha = .9; k.strokeStyle = '#ff7b2a'; k.lineWidth = 1.1; k.beginPath(); k.moveTo(e[0], e[2] - .4); k.lineTo(e[0], e[2] + ln); k.stroke();
+        k.fillStyle = '#ffd08a'; k.beginPath(); k.arc(e[0], e[2] + ln, .7, 0, 7); k.fill();
+      }
+    } else if (w === 3) {
+      // mousse sur le dessus, lianes et petites fleurs qui pendent dessous
+      for (let i = 0; i < E.length; i++) { const e = E[i], s = .7 + R() * 1.3; k.globalAlpha = .85; k.fillStyle = R() < .5 ? '#2f9a3a' : '#5ad86b'; k.beginPath(); k.arc(e[0], e[1] + .3, s, 0, 7); k.fill(); }
+      for (let i = 2; i < E.length - 2; i += 5) {
+        if (R() < .4) continue;
+        const e = E[i], ln = 5 + R() * 14;
+        k.globalAlpha = .85; k.strokeStyle = '#1d6a2a'; k.lineWidth = .7; k.beginPath(); k.moveTo(e[0], e[2] - .5);
+        k.quadraticCurveTo(e[0] + (R() - .5) * 6, e[2] + ln * .5, e[0] + (R() - .5) * 3, e[2] + ln); k.stroke();
+        k.fillStyle = '#3ac85a'; for (let j = 1; j < 4; j++) { k.beginPath(); k.ellipse(e[0] + (j % 2 ? 1 : -1), e[2] + ln * j / 4, 1.3, .55, j % 2 ? .5 : -.5, 0, 7); k.fill(); }
+        k.fillStyle = ['#ff7aa8', '#c86bff', '#7ad8ff'][i % 3]; k.beginPath(); k.arc(e[0], e[2] + ln, .9, 0, 7); k.fill();
+      }
+    } else if (w === 4) {
+      // filaments d'ombre qui flottent sous la coque
+      for (let i = 1; i < E.length - 1; i += 4) {
+        if (R() < .5) continue;
+        const e = E[i], ln = 4 + R() * 10, g = k.createLinearGradient(0, e[2], 0, e[2] + ln);
+        g.addColorStop(0, 'rgba(200, 107, 255, .55)'); g.addColorStop(1, 'rgba(200, 107, 255, 0)');
+        k.strokeStyle = g; k.lineWidth = .8; k.beginPath(); k.moveTo(e[0], e[2] - .4); k.bezierCurveTo(e[0] - 3, e[2] + ln * .3, e[0] + 3, e[2] + ln * .6, e[0] - 1, e[2] + ln); k.stroke();
+      }
+    } else {
+      // Voie lactée : petites paraboles et antennes sur le dessus
+      for (let i = 0; i < 3; i++) {
+        const e = E[Math.floor(E.length * (.2 + i * .25 + R() * .1))];
+        if (!e) continue;
+        const hh = 2 + R() * 3;
+        k.globalAlpha = .9; k.strokeStyle = P.tower; k.lineWidth = .6; k.beginPath(); k.moveTo(e[0], e[1] + .5); k.lineTo(e[0], e[1] - hh); k.stroke();
+        k.fillStyle = metal(k, e[1] - hh - 2, e[1] - hh + 1, ['#e8e6f2', '#9894ac', '#3a384a']);
+        k.beginPath(); k.ellipse(e[0], e[1] - hh, 2.4, 1.1, -.5, 0, Math.PI); k.fill();
+        k.fillStyle = '#ff4f6d'; k.fillRect(e[0] - .3, e[1] - hh - .3, .6, .6);
+      }
+    }
+    k.restore();
+  }
+  // traînée derrière les réacteurs, propre à chaque monde (rien n'est gardé en mémoire : tout dépend de l'heure)
+  function worldTrail(w, ex, ey, sz, T, ga, seed) {
+    if (reduce) return;
+    ctx.save();
+    for (let i = 0; i < 7; i++) {
+      const q = (T / 1000 * .55 + i / 7 + seed) % 1, x = ex - q * sz * 5, y = ey + Math.sin(q * 6 + i * 2 + seed * 9) * sz * (.2 + q * .5);
+      if (w === 2) {
+        // fumée grise qui s'élargit, et une braise
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = ga * (1 - q) * .35;
+        const r = sz * (.4 + q * 1.4); ctx.drawImage(softSprite('#2a1a16'), x - r, y - r - q * sz, r * 2, r * 2);
+        if (i % 3 === 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (1 - q); ctx.fillStyle = '#ff9a3c'; ctx.fillRect(x, y - q * sz * 1.5, 1.4, 1.4); }
+      } else {
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (1 - q) * (w === 4 ? .5 : .7);
+        const c = ['#9fd8ff', '#e6f9ff', '#ff9a3c', '#b6ff6b', '#c86bff'][w], r = sz * (w === 4 ? .5 + q : .18 + q * .2);
+        ctx.drawImage(softSprite(c), x - r, y - r, r * 2, r * 2);
+        if (w === 1) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - .6, y - .6, 1.2, 1.2); }
+      }
+    }
+    ctx.restore();
+  }
+  // petits drones d'entretien qui tournent autour des gros vaisseaux
+  const droneSprite = () => shipSprite('drone', 8, 6, k => {
+    k.fillStyle = metal(k, -2, 2, ['#e8e6f2', '#8a86a0', '#2a2838']); k.fillRect(-2.2, -1.6, 4.4, 3.2);
+    k.fillStyle = '#3a5a9a'; k.fillRect(-3.8, -.6, 1.4, 1.2); k.fillRect(2.4, -.6, 1.4, 1.2);
+    k.fillStyle = '#bfefff'; k.fillRect(.6, -1, 1, .8);
+  }, 4);
+  function shipDrones(L, hh, T, ga, ph, w) {
+    if (reduce) return;
+    for (let i = 0; i < 2; i++) {
+      const a = T / (2600 + i * 900) + ph * 3 + i * 3.1, x = Math.cos(a) * L * (.42 + i * .08), y = Math.sin(a) * hh * (1.1 + i * .3) - hh * .2;
+      ctx.globalAlpha = ga * (Math.sin(a) > 0 ? .95 : .5); blit(droneSprite(), x, y, 1.1);
+      if (Math.floor(T / 300 + i * 2) % 3 === 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga; ctx.drawImage(softSprite(DRESS_GLOW[w]), x - 3, y - 3, 6, 6); ctx.restore(); }
+    }
+  }
   // une seule image par vaisseau, pour le monde en cours : celles des autres mondes sont oubliées en changeant de monde (la mémoire ne grossit pas)
   function newShipSprite(w, m) {
     const N = NEW_SHIPS[m], C = CRUISERS[w] || CRUISERS[0], h = N.Lq * N.hr;
     // dans le Néant, la coque est un peu plus claire que les anciens vaisseaux : sinon elle disparaît dans le noir
     const P = w === 4 ? { ...C, hull: ['#5a4080', '#2e1a52', '#0e0620'], tower: '#3a2460' } : C;
     // un liseré de lumière sur les arêtes ; dans le Néant, il prend la couleur du monde pour qu'on voie la coque sombre
-    return shipSprite(`nv-${m}${w}`, N.Lq * 1.1, h * N.H, (k, R) => { nvRim = w === 4 ? P.line + 'aa' : 'rgba(255, 255, 255, .2)'; N.paint(k, R, N.Lq, h, P); }, 2);
+    return shipSprite(`nv-${m}${w}`, N.Lq * 1.1, h * N.H, (k, R) => { nvRim = w === 4 ? P.line + 'aa' : 'rgba(255, 255, 255, .2)'; N.paint(k, R, N.Lq, h, P); dressShip(k, R, w, 2, P); }, 2);
   }
   function drawNewShip(o, N, w, P, ga, jc, fl, T) {
     const L = o.len, Lq = N.Lq, sc = L / Lq, h = Lq * N.hr;
-    ctx.save(); ctx.scale(sc, sc); blit(newShipSprite(w, o.m));
+    ctx.save(); ctx.scale(sc, sc);
+    N.eng.forEach(([ex, ey], i) => worldTrail(w, ex * Lq - h * .3, ey * h, h * .3, T, ga, o.ph + i * .37));
+    blit(newShipSprite(w, o.m));
     ctx.globalCompositeOperation = 'lighter';
     for (const [ex, ey] of N.eng) {
       ctx.globalAlpha = ga * .85 * fl; ctx.drawImage(softSprite(jc), ex * Lq - h * .55, ey * h - h * .13, h * .55, h * .26);
@@ -14298,6 +14502,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (Math.floor(T / 700 + o.ph) % 2 === 0) { ctx.globalAlpha = ga * .9; ctx.drawImage(softSprite('#e05a6a'), N.nav[0] * Lq - 4, N.nav[1] * h - 4, 8, 8); ctx.drawImage(softSprite('#5ac47a'), N.nav[0] * Lq - 4, N.nav[2] * h - 4, 8, 8); }
     if (Math.floor(T / 140 + o.ph * 3) % 12 === 0) { ctx.globalAlpha = ga; ctx.drawImage(softSprite('#ffffff'), Lq * .4 - 5, -5, 10, 10); }
     ctx.restore();
+    shipDrones(L, L * N.hr, T, ga, o.ph, w);
     shieldFx(L * .55, L * N.hr * .9, jc, o.hitT);
     ctx.restore();
   }
@@ -14306,10 +14511,10 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const bigLq = m => m === 'mere' ? 220 : 320;
   function bigSprite(w, m) {
     const P = CRUISERS[w] || CRUISERS[0], Lq = bigLq(m);
-    if (m === 'mere') return shipSprite(`mere${w}`, Lq * 1.05, Lq * .5, (k, R) => paintMother(k, R, Lq, P), 2);
+    if (m === 'mere') return shipSprite(`mere${w}`, Lq * 1.05, Lq * .5, (k, R) => { paintMother(k, R, Lq, P); dressShip(k, R, w, 2, P); }, 2);
     const h = Lq * (m === 'porte' ? .22 : .2);
-    return m === 'porte' ? shipSprite(`porte${w}`, Lq * 1.08, h * 1.9, (k, R) => paintCarrier(k, R, Lq, h, P), 2)
-      : shipSprite(`cargo${w}`, Lq * 1.08, h * 1.4, (k, R) => paintCargo(k, R, Lq, h, P), 2);
+    return m === 'porte' ? shipSprite(`porte${w}`, Lq * 1.08, h * 1.9, (k, R) => { paintCarrier(k, R, Lq, h, P); dressShip(k, R, w, 2, P); }, 2)
+      : shipSprite(`cargo${w}`, Lq * 1.08, h * 1.4, (k, R) => { paintCargo(k, R, Lq, h, P); dressShip(k, R, w, 2, P); }, 2);
   }
   // les images des gros vaisseaux du monde sont préparées en avance, une par une, quand le navigateur a du temps libre
   // (sinon, l'apparition d'un vaisseau ferait sauter une image et la souris accrocherait)
@@ -14321,6 +14526,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     for (const m in NEW_SHIPS) for (let i = 0; i < 5; i++) if (i !== w) delete shipCache[`nv-${m}${i}`];
     const jobs = ['cargo', 'porte', 'mere'].map(m => () => bigSprite(w, m));
     for (const m in NEW_SHIPS) jobs.push(() => newShipSprite(w, m));
+    for (const kd of new Set(RELIC_OF[w])) jobs.push(() => relicSprite(kd));
     const Lq = bigLq('cargo');
     for (let i = 0; i < 5; i++) jobs.push(() => { const [, , cw, ch] = cargoSlot(i, Lq); containerSprite(SCENE_SETS[w].cargo[(i * 3 + 1) % 5], cw, ch); });
     const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
@@ -14427,12 +14633,15 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       ctx.globalAlpha = ga * Math.min(1, pu); ctx.drawImage(softSprite(P.win), -D * .09, D * .03, D * .18, D * .12); ctx.drawImage(softSprite('#ffffff'), -D * .03, D * .06, D * .06, D * .05);
       ctx.globalAlpha = ga * .35; ctx.drawImage(softSprite(P.win), -D * .1, -D * .2, D * .2, D * .13);
       ctx.restore();
+      shipDrones(D * .9, D * .12, T, ga, o.ph, w);
       shieldFx(D * .56, D * .2, jc, o.hitT);
       ctx.restore(); return;
     }
     const h = Lq * (o.m === 'porte' ? .22 : .2);
     const sp = bigSprite(w, o.m);
-    ctx.save(); ctx.scale(sc, sc); blit(sp);
+    ctx.save(); ctx.scale(sc, sc);
+    (o.m === 'porte' ? [-h * .1, h * .2] : [-h * .2, h * .2]).forEach((yy, i) => worldTrail(w, -Lq * .6, yy, h * .3, T, ga, o.ph + i * .41));
+    blit(sp);
     if (o.m === 'cargo') for (let i = 0; i < 10; i++) {
       if (o.lost.includes(i)) continue;
       const [x, y, cw, ch] = cargoSlot(i, Lq); blit(containerSprite(SCENE_SETS[w].cargo[(i * 3 + 1) % 5], cw, ch), x, y);
@@ -14456,6 +14665,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (Math.floor(T / 700) % 2 === 0) { ctx.globalAlpha = ga; ctx.drawImage(softSprite('#ff4f6d'), Lq * .1 - 4, -h * .3 - 4, 8, 8); ctx.drawImage(softSprite('#7dff8a'), Lq * .1 - 4, h * .26 - 4, 8, 8); }
     if (Math.floor(T / 140) % 10 === 0) { ctx.globalAlpha = ga; ctx.drawImage(softSprite('#ffffff'), (o.m === 'porte' ? -Lq * .12 : Lq * .36) - 5, -h * (o.m === 'porte' ? .86 : .52) - 5, 10, 10); }
     ctx.restore();
+    shipDrones(L, L * .2, T, ga, o.ph, w);
     shieldFx(L * .55, L * .14, jc, o.hitT);
     ctx.restore();
   }
@@ -14465,6 +14675,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const sp = shipSprite(`cr${w}-${Lq}`, Lq * 1.15, Lq * .28 * 2, (k, R) => {
       const hq = Lq * .28;
       if (w === 3) paintPod(k, R, Lq, hq, P); else if (w === 4) paintMonolith(k, R, Lq, hq, P); else paintHull(k, R, Lq, hq, P, w);
+      dressShip(k, R, w, 3, P);
     });
     ctx.save(); ctx.translate(o.x, o.y); ctx.scale(o.dir, 1);
     const sc = L / Lq, ga = ctx.globalAlpha;
@@ -14668,6 +14879,335 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     }
     ctx.restore();
   }
+  // ===== Grands éléments de décor propres à chaque monde =====
+  // Ils passent lentement sur les côtés, loin derrière le jeu : satellites et chantiers dans la Voie lactée, icebergs,
+  // phare et épave gelée au Givre, îlots de basalte et fonderies dans la Forge, méduses géantes et arbres flottants dans la Jungle,
+  // ruines et morceaux de monde brisé dans le Néant. Chacun est peint une seule fois ; seul ce qui bouge est redessiné.
+  // Ils ne rapportent rien : un tir les fait seulement briller.
+  const rlRock = (k, R, cx, cy, rx, top, depth, cols, n = 14) => {
+    // îlot flottant : dessus presque plat, dessous en pointe irrégulière
+    const pts = [];
+    for (let i = 0; i <= n; i++) { const u = i / n; pts.push([cx - rx + u * rx * 2, cy - top * (.6 + R() * .4) * Math.sin(u * Math.PI) ** .3]); }
+    for (let i = n; i >= 0; i--) { const u = i / n, d = Math.sin(u * Math.PI) ** 1.4; pts.push([cx - rx + u * rx * 2 + (R() - .5) * rx * .12, cy + depth * d * (.75 + R() * .25)]); }
+    k.fillStyle = metal(k, cy - top, cy + depth, cols); nvPath(k, pts); k.fill();
+    return pts;
+  };
+  const RELICS = {
+    // ----- Voie lactée -----
+    satellite: { w: 170, h: 90, paint(k, R) {
+      for (const s of [-1, 1]) {
+        k.fillStyle = '#8a86a0'; k.fillRect(s < 0 ? -24 : 14, -1, 10, 2);
+        const x = s < 0 ? -80 : 24, g = k.createLinearGradient(0, -15, 0, 15); g.addColorStop(0, '#2a4a8a'); g.addColorStop(.5, '#3a64b0'); g.addColorStop(1, '#101c3a');
+        k.fillStyle = g; k.fillRect(x, -15, 56, 30);
+        k.strokeStyle = 'rgba(190, 215, 255, .35)'; k.lineWidth = .5; k.beginPath();
+        for (let i = 1; i < 8; i++) { k.moveTo(x + i * 7, -15); k.lineTo(x + i * 7, 15); }
+        for (let j = 1; j < 4; j++) { k.moveTo(x, -15 + j * 7.5); k.lineTo(x + 56, -15 + j * 7.5); }
+        k.stroke(); k.strokeStyle = '#c8c4d8'; k.lineWidth = 1; k.strokeRect(x, -15, 56, 30);
+        lightOn(k, x, -15, x + 56, 15, .3, .4);
+      }
+      k.fillStyle = metal(k, -14, 14, ['#e8e6f2', '#9894ac', '#3a384a']); k.fillRect(-14, -14, 28, 28);
+      plates(k, R, -14, -14, 28, 28, 14, 3);
+      // couverture isolante froissée, argentée et bleutée
+      for (let i = 0; i < 20; i++) { k.fillStyle = R() < .5 ? 'rgba(255, 255, 255, .18)' : 'rgba(120, 160, 230, .18)'; nvPath(k, [[-12 + R() * 24, -12 + R() * 24], [-12 + R() * 24, -12 + R() * 24], [-12 + R() * 24, -12 + R() * 24]]); k.fill(); }
+      k.strokeStyle = '#c8c4d8'; k.lineWidth = .8; k.beginPath(); k.moveTo(0, -14); k.lineTo(0, -26); k.stroke();
+      k.fillStyle = metal(k, -36, -24, ['#f4f2fa', '#a8a4b8', '#4a4658']); k.beginPath(); k.ellipse(0, -28, 11, 5, 0, Math.PI, 0); k.fill();
+      k.strokeStyle = '#ffffff'; k.globalAlpha = .5; k.lineWidth = .5; k.beginPath(); k.ellipse(0, -28, 11, 5, 0, Math.PI, 0); k.stroke(); k.globalAlpha = 1;
+      k.strokeStyle = '#c8c4d8'; k.beginPath(); k.moveTo(0, 14); k.lineTo(4, 28); k.moveTo(-6, 14); k.lineTo(-10, 24); k.stroke();
+    }, live(o, T, ga) {
+      // les panneaux scintillent quand la lumière passe dessus, un feu clignote
+      const p = Math.max(0, Math.sin(T / 1400 + o.ph)) ** 6;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = ga * p * .7; ctx.drawImage(softSprite('#cfe4ff'), -70, -14, 40, 28); ctx.drawImage(softSprite('#cfe4ff'), 34, -14, 40, 28);
+      if (Math.floor(T / 600 + o.ph) % 3 === 0) { ctx.globalAlpha = ga; ctx.drawImage(softSprite('#ff4f6d'), -4, -38, 8, 8); }
+    } },
+    telescope: { w: 180, h: 100, paint(k, R) {
+      // pare-soleil en écailles derrière le tube
+      const g0 = k.createLinearGradient(0, -40, 0, 40); g0.addColorStop(0, '#c8b8e8'); g0.addColorStop(1, '#4a3a6a');
+      k.fillStyle = g0; nvPath(k, [[-70, 30], [-40, -38], [20, -34], [-10, 34]]); k.fill();
+      k.strokeStyle = 'rgba(255, 255, 255, .3)'; k.lineWidth = .5; for (let i = 1; i < 5; i++) { k.beginPath(); k.moveTo(-70 + i * 12, 30 - i * 1); k.lineTo(-40 + i * 12, -38 + i); k.stroke(); }
+      // tube
+      k.fillStyle = metal(k, -18, 18, ['#f4f2fa', '#a8a4b8', '#3a384a']); k.fillRect(-50, -18, 100, 36);
+      plates(k, R, -50, -18, 100, 36, 24, 5);
+      for (const x of [-40, -10, 20, 40]) { k.fillStyle = 'rgba(0, 0, 0, .25)'; k.fillRect(x, -18, 1.2, 36); k.fillStyle = 'rgba(255, 255, 255, .25)'; k.fillRect(x + 1.2, -18, .6, 36); }
+      // ouverture et miroir
+      k.fillStyle = metal(k, -20, 20, ['#d8d4e8', '#7a7690', '#2a2838']); k.beginPath(); k.ellipse(50, 0, 7, 20, 0, 0, 7); k.fill();
+      const mg = k.createRadialGradient(52, -4, 1, 50, 0, 16); mg.addColorStop(0, '#e6f9ff'); mg.addColorStop(.4, '#4f8fc8'); mg.addColorStop(1, '#0a1428');
+      k.fillStyle = mg; k.beginPath(); k.ellipse(51, 0, 5, 16, 0, 0, 7); k.fill();
+      k.fillStyle = metal(k, -24, -18, ['#e8e6f2', '#9894ac', '#3a384a']); k.beginPath(); k.ellipse(46, -18, 16, 4, -.35, Math.PI, 0); k.fill();
+      // panneaux solaires
+      for (const s of [-1, 1]) { const g = k.createLinearGradient(0, s * 20, 0, s * 44); g.addColorStop(0, '#3a64b0'); g.addColorStop(1, '#101c3a'); k.fillStyle = g; k.fillRect(-30, s < 0 ? -44 : 20, 34, 24); k.strokeStyle = 'rgba(190, 215, 255, .35)'; k.lineWidth = .5; for (let i = 1; i < 5; i++) { k.beginPath(); k.moveTo(-30 + i * 6.8, s < 0 ? -44 : 20); k.lineTo(-30 + i * 6.8, s < 0 ? -20 : 44); k.stroke(); } }
+      lightOn(k, 0, -44, 0, 44, .3, .45);
+    }, live(o, T, ga) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = ga * (.25 + .2 * Math.sin(T / 900 + o.ph)); ctx.drawImage(softSprite('#9fd8ff'), 40, -18, 24, 36);
+      if (Math.floor(T / 800 + o.ph) % 2 === 0) { ctx.globalAlpha = ga; ctx.drawImage(softSprite('#7dff8a'), -54, -22, 8, 8); }
+    } },
+    chantier: { w: 200, h: 110, paint(k, R) {
+      // échafaudage en treillis autour d'un vaisseau à moitié construit
+      const P = CRUISERS[0];
+      // moitié avant déjà couverte de tôles
+      nvRim = 'rgba(255, 255, 255, .2)';
+      nvHull(k, R, [[0, -22], [50, -18], [72, 0], [50, 20], [0, 24]], 0, -22, 72, 24, P.hull, 24, 8);
+      nvWindows(k, R, 6, 50, -2, P, 3.5);
+      // moitié arrière : seulement les côtes de la structure
+      k.strokeStyle = '#7a7298'; k.lineWidth = 1.4;
+      for (let x = -60; x <= 0; x += 8) { k.beginPath(); k.ellipse(x, 1, 2.5, 22, 0, 0, 7); k.stroke(); }
+      k.lineWidth = 1; k.beginPath(); k.moveTo(-60, -21); k.lineTo(0, -22); k.moveTo(-60, 23); k.lineTo(0, 24); k.moveTo(-60, 1); k.lineTo(0, 1); k.stroke();
+      // portique du chantier
+      k.strokeStyle = '#a8a2c4'; k.lineWidth = 1.2; k.strokeRect(-80, -42, 165, 84);
+      k.lineWidth = .5; k.beginPath();
+      for (let x = -80; x < 85; x += 11) { k.moveTo(x, -42); k.lineTo(x + 11, -34); k.moveTo(x, -34); k.lineTo(x + 11, -42); k.moveTo(x, 42); k.lineTo(x + 11, 34); k.moveTo(x, 34); k.lineTo(x + 11, 42); }
+      k.moveTo(-80, -34); k.lineTo(85, -34); k.moveTo(-80, 34); k.lineTo(85, 34); k.stroke();
+      // grues et bras
+      k.lineWidth = 1; k.beginPath(); k.moveTo(-30, -42); k.lineTo(-20, -24); k.moveTo(20, 42); k.lineTo(26, 22); k.moveTo(-50, 42); k.lineTo(-44, 24); k.stroke();
+      // modules d'habitation
+      for (const [x, y] of [[-88, -48], [80, 38]]) { k.fillStyle = metal(k, y, y + 12, ['#d8d4e8', '#7a7690', '#2a2838']); k.fillRect(x, y, 14, 10); nvWindows(k, R, x + 2, x + 12, y + 5, P, 3, 1); }
+    }, live(o, T, ga) {
+      // éclats de soudure qui crépitent sur la structure
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [x, y, s] of [[-20, -24, 0], [26, 22, 1.3], [-44, 24, 2.1]]) {
+        const f = Math.max(0, Math.sin(T / 90 + s * 7) * Math.sin(T / 410 + s + o.ph));
+        if (f <= 0) continue;
+        ctx.globalAlpha = ga * f; ctx.drawImage(softSprite('#bfe4ff'), x - 6, y - 6, 12, 12); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1, y - 1, 2, 2);
+      }
+      if (Math.floor(T / 700 + o.ph) % 2 === 0) { ctx.globalAlpha = ga; ctx.drawImage(softSprite('#ff4f6d'), -84, -46, 8, 8); ctx.drawImage(softSprite('#7dff8a'), 81, 38, 8, 8); }
+    } },
+    // ----- Royaume de Givre -----
+    iceberg: { w: 190, h: 150, paint(k, R) {
+      // bloc de glace en facettes, dessus enneigé, stalactites et une petite base abandonnée
+      const pts = [[-85, -20], [-60, -28], [-20, -24], [20, -30], [60, -24], [86, -18], [70, 8], [50, 30], [30, 52], [8, 70], [-14, 50], [-40, 34], [-66, 10]];
+      k.fillStyle = metal(k, -30, 70, ['#d8f4ff', '#6aa8d8', '#1a3a68']); nvPath(k, pts); k.fill();
+      k.save(); nvPath(k, pts); k.clip();
+      for (let i = 0; i < 18; i++) { const x = -80 + R() * 160, y = -20 + R() * 80; k.fillStyle = R() < .5 ? `rgba(255, 255, 255, ${.08 + R() * .15})` : `rgba(10, 40, 90, ${.1 + R() * .2})`; nvPath(k, [[x, y], [x + 10 + R() * 20, y + R() * 20], [x + R() * 10, y + 15 + R() * 20]]); k.fill(); }
+      const cave = k.createRadialGradient(-6, 20, 2, -6, 20, 30); cave.addColorStop(0, 'rgba(159, 232, 255, .6)'); cave.addColorStop(1, 'rgba(159, 232, 255, 0)'); k.fillStyle = cave; k.fillRect(-40, -10, 70, 60);
+      k.restore();
+      k.strokeStyle = 'rgba(255, 255, 255, .55)'; k.lineWidth = .7; nvPath(k, pts); k.stroke();
+      // neige sur le dessus
+      k.fillStyle = '#f4fbff'; k.beginPath(); k.moveTo(-86, -18); for (let x = -86; x <= 86; x += 6) k.lineTo(x, -27 - Math.sin(x / 13) * 3 - R() * 3); k.lineTo(86, -16); k.quadraticCurveTo(0, -14, -86, -18); k.fill();
+      // stalactites
+      for (let i = 0; i < 12; i++) { const x = -62 + i * 10 + R() * 4, y = 10 + 50 * Math.sin((i + .5) / 12 * Math.PI) ** 1.4 - 6, ln = 6 + R() * 14; const g = k.createLinearGradient(0, y, 0, y + ln); g.addColorStop(0, '#d8f4ff'); g.addColorStop(1, 'rgba(159, 232, 255, 0)'); k.fillStyle = g; nvPath(k, [[x - 2, y], [x + 2, y], [x, y + ln]]); k.fill(); }
+      // petite base polaire
+      k.fillStyle = metal(k, -46, -28, ['#ffffff', '#9fd8f0', '#4f8fc8']); k.beginPath(); k.ellipse(36, -28, 12, 9, 0, Math.PI, 0); k.fill();
+      k.fillStyle = '#9fd8f0'; k.fillRect(24, -29, 24, 2); k.fillStyle = '#ffffff'; k.fillRect(30, -34, 4, 3);
+      k.strokeStyle = '#cfefff'; k.lineWidth = .6; k.beginPath(); k.moveTo(46, -36); k.lineTo(46, -50); k.stroke();
+    }, live(o, T, ga) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 5; i++) { const f = Math.max(0, Math.sin(T / 700 + i * 2.3 + o.ph)) ** 8; if (f < .02) continue; const x = -60 + i * 30, y = -10 + (i % 2) * 24; ctx.globalAlpha = ga * f; ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 5, y - .5, 10, 1); ctx.fillRect(x - .5, y - 5, 1, 10); }
+      ctx.globalAlpha = ga * (.5 + .4 * Math.sin(T / 500)); ctx.drawImage(softSprite('#bfefff'), 28, -40, 12, 10);
+      if (Math.floor(T / 900 + o.ph) % 2 === 0) { ctx.globalAlpha = ga; ctx.drawImage(softSprite('#ff4f6d'), 43, -54, 7, 7); }
+    } },
+    phare: { w: 140, h: 190, paint(k, R) {
+      // phare de glace sur son rocher gelé
+      rlRock(k, R, 0, 50, 50, 8, 40, ['#cfefff', '#5a8ab8', '#16305a'], 10);
+      k.fillStyle = '#f4fbff'; k.beginPath(); k.ellipse(0, 46, 50, 6, 0, Math.PI, 0); k.fill();
+      const tower = [[-12, 46], [-8, -40], [8, -40], [12, 46]];
+      k.fillStyle = metal(k, -40, 46, ['#ffffff', '#cfefff', '#7ab8e0']); nvPath(k, tower); k.fill();
+      k.save(); nvPath(k, tower); k.clip();
+      for (let y = -32; y < 46; y += 18) { k.fillStyle = '#4f8fc8'; k.globalAlpha = .7; k.fillRect(-14, y, 28, 8); }
+      k.globalAlpha = 1; lightOn(k, -12, 0, 12, 0, .3, .5); k.restore();
+      for (const y of [-20, 10, 34]) { k.fillStyle = '#ffffff'; k.globalAlpha = .9; k.fillRect(-2, y, 4, 5); }
+      k.globalAlpha = 1;
+      k.fillStyle = '#7ab8e0'; k.fillRect(-12, -42, 24, 3);
+      k.fillStyle = 'rgba(230, 249, 255, .5)'; k.fillRect(-7, -54, 14, 12);
+      k.strokeStyle = '#cfefff'; k.lineWidth = .7; k.strokeRect(-7, -54, 14, 12); k.beginPath(); k.moveTo(0, -54); k.lineTo(0, -42); k.stroke();
+      k.fillStyle = metal(k, -64, -54, ['#ffffff', '#9fd8f0', '#4f8fc8']); nvPath(k, [[-10, -54], [0, -64], [10, -54]]); k.fill();
+      for (let i = 0; i < 8; i++) { const x = -40 + i * 11, ln = 4 + R() * 10; k.fillStyle = 'rgba(216, 244, 255, .8)'; nvPath(k, [[x - 1.5, 52 + R() * 6], [x + 1.5, 52 + R() * 6], [x, 60 + ln]]); k.fill(); }
+    }, live(o, T, ga) {
+      // deux faisceaux doux qui tournent autour de la lanterne
+      const a = T / 1600 + o.ph;
+      ctx.globalCompositeOperation = 'lighter';
+      for (const s of [0, Math.PI]) {
+        const c = Math.cos(a + s), len = 110 * Math.abs(c), dir = Math.sign(c) || 1;
+        if (len < 6) continue;
+        const g = ctx.createLinearGradient(0, -48, dir * len, -48); g.addColorStop(0, 'rgba(230, 249, 255, .45)'); g.addColorStop(1, 'rgba(230, 249, 255, 0)');
+        ctx.globalAlpha = ga * (.4 + .6 * Math.abs(c)) * (Math.sin(a + s) > 0 ? 1 : .5); ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(0, -50); ctx.lineTo(dir * len, -48 - len * .18); ctx.lineTo(dir * len, -48 + len * .18); ctx.lineTo(0, -46); ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = ga * (.7 + .3 * Math.sin(T / 200)); ctx.drawImage(softSprite('#e6f9ff'), -12, -60, 24, 24);
+    } },
+    epave: { w: 200, h: 120, paint(k, R) {
+      // vieux vaisseau pris dans un bloc de glace
+      const P = { hull: ['#7a7690', '#3a384a', '#16141f'], tower: '#5a5670', win: '#3a4a5a', line: '#2a2838' };
+      nvRim = 'rgba(255, 255, 255, .15)';
+      nvHull(k, R, [[-70, -14], [30, -18], [66, -2], [40, 16], [-70, 14]], -70, -18, 66, 16, P.hull, 30, 10);
+      k.fillStyle = P.hull[2]; nvPath(k, [[-50, -14], [-36, -34], [-26, -34], [-30, -14]]); k.fill();
+      k.strokeStyle = '#16141f'; k.lineWidth = 1.2; k.beginPath(); k.moveTo(-10, -18); k.lineTo(-4, -6); k.lineTo(4, -12); k.stroke();
+      // bloc de glace transparent par-dessus
+      const pts = [[-92, -30], [-40, -48], [30, -44], [92, -22], [86, 24], [30, 44], [-50, 40], [-94, 16]];
+      const g = k.createLinearGradient(-90, -50, 90, 50); g.addColorStop(0, 'rgba(230, 249, 255, .55)'); g.addColorStop(.5, 'rgba(122, 184, 224, .35)'); g.addColorStop(1, 'rgba(40, 90, 150, .55)');
+      k.fillStyle = g; nvPath(k, pts); k.fill();
+      k.save(); nvPath(k, pts); k.clip();
+      for (let i = 0; i < 10; i++) { k.strokeStyle = `rgba(255, 255, 255, ${.15 + R() * .25})`; k.lineWidth = .6; k.beginPath(); const x = -80 + R() * 160, y = -40 + R() * 80; k.moveTo(x, y); k.lineTo(x + (R() - .5) * 40, y + (R() - .5) * 30); k.stroke(); }
+      k.restore();
+      k.strokeStyle = 'rgba(255, 255, 255, .6)'; k.lineWidth = .8; nvPath(k, pts); k.stroke();
+      k.fillStyle = '#f4fbff'; k.beginPath(); k.moveTo(-92, -30); k.lineTo(-40, -48); k.lineTo(30, -44); k.lineTo(92, -22); k.lineTo(80, -20); k.lineTo(30, -38); k.lineTo(-40, -42); k.closePath(); k.fill();
+      for (let i = 0; i < 9; i++) { const x = -40 + i * 12, y = 40 + Math.sin(i) * 3, ln = 5 + R() * 12; k.fillStyle = 'rgba(216, 244, 255, .8)'; nvPath(k, [[x - 1.6, y], [x + 1.6, y], [x, y + ln]]); k.fill(); }
+    }, live(o, T, ga) {
+      // un dernier hublot qui clignote encore faiblement
+      ctx.globalCompositeOperation = 'lighter';
+      const f = Math.floor(T / 180 + o.ph) % 11 < 2 ? 1 : .25;
+      ctx.globalAlpha = ga * f; ctx.drawImage(softSprite('#9fe8ff'), 30, -14, 14, 14);
+    } },
+    // ----- Forge Volcanique -----
+    ilot: { w: 200, h: 170, paint(k, R) {
+      rlRock(k, R, 0, 0, 90, 14, 80, ['#4a2418', '#2a1008', '#0c0402'], 16);
+      // fissures de lave sous l'îlot
+      k.lineCap = 'round';
+      for (let i = 0; i < 5; i++) {
+        let x = -60 + i * 30 + R() * 10, y = 6; const pts = [[x, y]];
+        for (let j = 0; j < 5; j++) { x += (R() - .5) * 14; y += 8 + R() * 8; pts.push([x, y]); }
+        for (const [lw, col, a] of [[3, '#ff4f1a', .4], [1.1, '#ffb040', .9]]) { k.globalAlpha = a; k.strokeStyle = col; k.lineWidth = lw; k.beginPath(); pts.forEach((p, j) => j ? k.lineTo(...p) : k.moveTo(...p)); k.stroke(); }
+      }
+      k.globalAlpha = 1;
+      // flèches de basalte et lac de lave sur le dessus
+      for (const [x, hh] of [[-60, 26], [-44, 40], [52, 30], [66, 18]]) { k.fillStyle = metal(k, -hh, 0, ['#5a3a30', '#2a1610', '#0a0604']); nvPath(k, [[x - 7, -6], [x - 2, -hh], [x + 3, -hh + 4], [x + 7, -6]]); k.fill(); }
+      const lg = k.createRadialGradient(0, -8, 2, 0, -8, 34); lg.addColorStop(0, '#fff0a0'); lg.addColorStop(.4, '#ff9a3c'); lg.addColorStop(1, '#a8300a');
+      k.fillStyle = lg; k.beginPath(); k.ellipse(0, -8, 34, 5, 0, 0, 7); k.fill();
+      lightOn(k, 0, -40, 0, 80, .15, .5);
+    }, live(o, T, ga) {
+      // deux chutes de lave qui tombent du bord, et le lac qui respire
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = ga * (.5 + .3 * Math.sin(T / 600 + o.ph)); ctx.drawImage(softSprite('#ff7b2a'), -40, -24, 80, 32);
+      for (const x of [-34, 30]) {
+        const g = ctx.createLinearGradient(0, -6, 0, 90); g.addColorStop(0, 'rgba(255, 176, 64, .9)'); g.addColorStop(1, 'rgba(255, 79, 26, 0)');
+        ctx.globalAlpha = ga * .8; ctx.fillStyle = g; ctx.fillRect(x - 1.5, -6, 3, 96);
+        for (let i = 0; i < 5; i++) { const q = (T / 1400 + i / 5 + o.ph) % 1; ctx.globalAlpha = ga * (1 - q); ctx.fillStyle = '#ffd08a'; ctx.fillRect(x - 1 + Math.sin(i * 3) * 2, -6 + q * 110, 2, 3); }
+      }
+    } },
+    fonderie: { w: 200, h: 180, paint(k, R) {
+      rlRock(k, R, 0, 30, 84, 6, 50, ['#3a1a10', '#1a0804', '#080202'], 12);
+      const P = CRUISERS[2];
+      nvRim = 'rgba(255, 170, 90, .25)';
+      // halle, cheminées, creuset
+      nvHull(k, R, [[-64, 28], [-64, -10], [-20, -26], [30, -26], [60, -6], [60, 28]], -64, -26, 60, 28, P.hull, 30, 10);
+      for (const [x, hh] of [[-44, 62], [-22, 76], [12, 56]]) {
+        k.fillStyle = metal(k, -hh, -10, ['#5a3a30', '#2a1610', '#0a0604']); k.fillRect(x - 5, -hh, 10, hh - 10);
+        k.fillStyle = '#1a0804'; k.fillRect(x - 6, -hh - 2, 12, 3);
+        for (let y = -hh + 8; y < -14; y += 10) { k.fillStyle = 'rgba(255, 123, 42, .35)'; k.fillRect(x - 5, y, 10, 1); }
+      }
+      // fenêtres de four rougeoyantes
+      for (let i = 0; i < 6; i++) { const x = -54 + i * 16; k.fillStyle = '#ff7b2a'; k.globalAlpha = .85; k.fillRect(x, 4, 8, 12); k.fillStyle = '#ffd08a'; k.globalAlpha = .9; k.fillRect(x + 2, 8, 4, 6); }
+      k.globalAlpha = 1;
+      // creuset penché qui verse
+      k.fillStyle = metal(k, -36, -10, ['#7a5a4a', '#3a2418', '#140604']); nvPath(k, [[44, -30], [70, -34], [72, -14], [50, -12]]); k.fill();
+      lightOn(k, 0, -80, 0, 80, .15, .45);
+    }, live(o, T, ga) {
+      // fumée qui monte des cheminées, lueur au sommet, coulée du creuset
+      for (const [x, hh, s] of [[-44, 62, 0], [-22, 76, .33], [12, 56, .66]]) {
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (.5 + .3 * Math.sin(T / 300 + s * 9)); ctx.drawImage(softSprite('#ff7b2a'), x - 8, -hh - 8, 16, 14);
+        ctx.globalCompositeOperation = 'source-over';
+        if (reduce) continue;
+        for (let i = 0; i < 5; i++) { const q = (T / 3000 + i / 5 + s + o.ph) % 1, r = 6 + q * 22; ctx.globalAlpha = ga * (1 - q) * .45; ctx.drawImage(softSprite('#2a1a16'), x - r + q * 20, -hh - q * 70 - r, r * 2, r * 2); }
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createLinearGradient(0, -14, 0, 40); g.addColorStop(0, 'rgba(255, 216, 140, .9)'); g.addColorStop(1, 'rgba(255, 79, 26, 0)');
+      ctx.globalAlpha = ga * (.7 + .3 * Math.sin(T / 250)); ctx.fillStyle = g; ctx.fillRect(70, -16, 3, 56);
+      ctx.globalAlpha = ga * (.35 + .15 * Math.sin(T / 400 + o.ph)); ctx.drawImage(softSprite('#ff4f1a'), -60, 0, 120, 24);
+    } },
+    // ----- Jungle Cosmique -----
+    meduse: { w: 150, h: 200, paint(k, R) {
+      // ombrelle translucide, motifs lumineux, bord festonné
+      const g = k.createRadialGradient(-10, -60, 4, 0, -40, 70); g.addColorStop(0, 'rgba(216, 255, 236, .85)'); g.addColorStop(.5, 'rgba(79, 224, 200, .5)'); g.addColorStop(1, 'rgba(20, 90, 80, .35)');
+      k.fillStyle = g; k.beginPath(); k.moveTo(-62, -28);
+      k.bezierCurveTo(-62, -100, 62, -100, 62, -28);
+      for (let i = 0; i < 8; i++) { const x = 62 - (i + .5) * 15.5; k.quadraticCurveTo(x, -18, x - 7.75, -28); }
+      k.closePath(); k.fill();
+      k.strokeStyle = 'rgba(230, 255, 245, .6)'; k.lineWidth = .8; k.beginPath(); k.moveTo(-62, -28); k.bezierCurveTo(-62, -100, 62, -100, 62, -28); k.stroke();
+      k.strokeStyle = 'rgba(182, 255, 107, .55)'; k.lineWidth = .7;
+      for (let i = -3; i <= 3; i++) { k.beginPath(); k.moveTo(i * 7, -78 + Math.abs(i) * 2); k.quadraticCurveTo(i * 14, -56, i * 18, -30); k.stroke(); }
+      for (let i = 0; i < 4; i++) { const x = -24 + i * 16; const og = k.createRadialGradient(x, -52, 0, x, -52, 8); og.addColorStop(0, 'rgba(255, 122, 168, .9)'); og.addColorStop(1, 'rgba(255, 122, 168, 0)'); k.fillStyle = og; k.fillRect(x - 8, -60, 16, 16); }
+      k.fillStyle = 'rgba(255, 255, 255, .35)'; k.beginPath(); k.ellipse(-24, -70, 14, 5, -.5, 0, 7); k.fill();
+    }, live(o, T, ga) {
+      // les tentacules ondulent, l'ombrelle respire
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 9; i++) {
+        const x0 = -52 + i * 13, ln = 70 + (i % 3) * 22;
+        ctx.globalAlpha = ga * .55; ctx.strokeStyle = i % 2 ? '#7dffb0' : '#4fe0c8'; ctx.lineWidth = i % 3 ? 1.2 : 2.2; ctx.beginPath(); ctx.moveTo(x0, -26);
+        for (let s = 1; s <= 8; s++) { const q = s / 8; ctx.lineTo(x0 + Math.sin(T / 700 + q * 4 + i + o.ph) * 8 * q, -26 + q * ln); }
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (.25 + .15 * Math.sin(T / 900 + o.ph)); ctx.drawImage(softSprite('#4fe0c8'), -70, -100, 140, 90);
+    } },
+    arbre: { w: 200, h: 220, paint(k, R) {
+      // îlot de terre et de mousse, racines qui pendent, grand arbre lumineux
+      rlRock(k, R, 0, 40, 76, 6, 50, ['#3a5a2a', '#1a2a10', '#0a1408'], 12);
+      k.fillStyle = '#2f9a3a'; k.beginPath(); k.ellipse(0, 36, 76, 7, 0, Math.PI, 0); k.fill();
+      k.strokeStyle = '#3a2a14'; k.lineWidth = 1.2;
+      for (let i = 0; i < 9; i++) { const x = -54 + i * 13; k.beginPath(); k.moveTo(x, 50); k.bezierCurveTo(x + (R() - .5) * 20, 80, x + (R() - .5) * 20, 96, x + (R() - .5) * 10, 104 + R() * 20); k.stroke(); }
+      const tg = k.createLinearGradient(-10, 0, 10, 0); tg.addColorStop(0, '#5a3a20'); tg.addColorStop(1, '#1f140a'); k.fillStyle = tg;
+      nvPath(k, [[-12, 36], [-6, -30], [-20, -54], [-4, -40], [0, -70], [6, -40], [22, -58], [8, -28], [12, 36]]); k.fill();
+      for (let i = 0; i < 16; i++) {
+        const a = R() * Math.PI, r = 30 + R() * 34, x = Math.cos(a) * r * 1.2, y = -60 - Math.sin(a) * r * .7, rr = 14 + R() * 12;
+        const cg = k.createRadialGradient(x - rr * .3, y - rr * .4, 1, x, y, rr); cg.addColorStop(0, '#9dff8a'); cg.addColorStop(.5, '#2f9a3a'); cg.addColorStop(1, 'rgba(15, 58, 26, .9)');
+        k.fillStyle = cg; k.beginPath(); k.arc(x, y, rr, 0, 7); k.fill();
+      }
+    }, live(o, T, ga) {
+      // fruits lumineux qui palpitent
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 7; i++) { const x = -60 + i * 20, y = -62 + Math.sin(i * 2.7) * 26, f = .5 + .5 * Math.sin(T / 600 + i * 1.3 + o.ph); ctx.globalAlpha = ga * f; ctx.drawImage(softSprite(['#ff7aa8', '#7ad8ff', '#c86bff'][i % 3]), x - 6, y - 6, 12, 12); }
+      ctx.globalAlpha = ga * .2; ctx.drawImage(softSprite('#7dffb0'), -90, -120, 180, 120);
+    } },
+    // ----- Le Néant -----
+    ruine: { w: 200, h: 160, paint(k, R) {
+      // arche brisée et colonnes de pierre noire, gravées de runes violettes
+      const stone = ['#5a4480', '#2a1a44', '#0c0618'];
+      for (const [x, hh, tilt] of [[-60, 90, -.06], [60, 70, .1], [-10, 40, 0]]) {
+        k.save(); k.translate(x, 40); k.rotate(tilt);
+        k.fillStyle = metal(k, -hh, 0, stone); k.fillRect(-9, -hh, 18, hh);
+        k.fillStyle = 'rgba(0, 0, 0, .35)'; for (let y = -hh + 10; y < 0; y += 12) k.fillRect(-9, y, 18, .8);
+        k.fillStyle = metal(k, -hh - 6, -hh, stone); k.fillRect(-12, -hh - 6, 24, 6);
+        k.strokeStyle = '#c86bff'; k.globalAlpha = .7; k.lineWidth = .7; k.beginPath();
+        for (let y = -hh + 6; y < -6; y += 9) { k.moveTo(-3, y); k.lineTo(3, y + 3); k.lineTo(-2, y + 6); }
+        k.stroke(); k.globalAlpha = 1; k.restore();
+      }
+      k.fillStyle = metal(k, -60, -40, stone); nvPath(k, [[-74, -52], [10, -58], [16, -46], [-72, -42]]); k.fill();
+      k.fillStyle = metal(k, 30, 60, stone); nvPath(k, [[-90, 40], [90, 40], [70, 56], [-70, 58]]); k.fill();
+      k.strokeStyle = 'rgba(200, 107, 255, .45)'; k.lineWidth = .6; k.strokeRect(-90, 40, 180, .5);
+    }, live(o, T, ga) {
+      // morceaux de pierre qui flottent autour, runes qui s'allument
+      for (let i = 0; i < 3; i++) {
+        const a = T / 3000 + i * 2.1 + o.ph, x = Math.cos(a) * 80, y = Math.sin(a) * 30 - 10;
+        ctx.globalAlpha = ga * .9; ctx.fillStyle = '#2a1a40'; ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillRect(-5, -3, 10, 6); ctx.restore();
+      }
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (.25 + .25 * Math.sin(T / 800 + o.ph)); ctx.drawImage(softSprite('#c86bff'), -100, -80, 200, 150);
+    } },
+    faille: { w: 170, h: 170, paint(k, R) {
+      // morceau de planète arraché, avec une fissure violette lumineuse
+      const g = k.createRadialGradient(-20, -24, 6, 0, 0, 80); g.addColorStop(0, '#6a5490'); g.addColorStop(.6, '#2a1a44'); g.addColorStop(1, '#0c0618');
+      k.fillStyle = g; k.beginPath(); k.arc(0, 0, 72, Math.PI * .15, Math.PI * 1.35); k.lineTo(-10, -20); k.lineTo(10, -4); k.lineTo(4, 14); k.closePath(); k.fill();
+      k.strokeStyle = 'rgba(217, 166, 255, .45)'; k.lineWidth = .8; k.beginPath(); k.arc(0, 0, 72, Math.PI * .6, Math.PI * 1.3); k.stroke();
+      for (let i = 0; i < 10; i++) { const a = Math.PI * (.3 + R()), r = 20 + R() * 45; k.fillStyle = 'rgba(0, 0, 0, .3)'; k.beginPath(); k.arc(Math.cos(a) * r, Math.sin(a) * r, 3 + R() * 6, 0, 7); k.fill(); }
+      k.lineCap = 'round';
+      for (const [lw, col, a] of [[5, '#c86bff', .45], [1.6, '#e9dcff', .9]]) { k.globalAlpha = a; k.strokeStyle = col; k.lineWidth = lw; k.beginPath(); k.moveTo(-10, -20); k.lineTo(10, -4); k.lineTo(4, 14); k.lineTo(60, 32); k.stroke(); }
+      k.globalAlpha = 1;
+    }, live(o, T, ga) {
+      // poussières aspirées dans la faille, qui pulse
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = ga * (.4 + .3 * Math.sin(T / 500 + o.ph)); ctx.drawImage(softSprite('#c86bff'), -20, -30, 50, 56);
+      for (let i = 0; i < 10; i++) { const q = (T / 2500 + i / 10 + o.ph) % 1, a = i * 2.4, d = (1 - q) * 90; ctx.globalAlpha = ga * q * .8; ctx.fillStyle = i % 3 ? '#c86bff' : '#ffffff'; ctx.fillRect(4 + Math.cos(a) * d, Math.sin(a) * d * .7, 1.6, 1.6); }
+    } },
+  };
+  const RELIC_OF = [['satellite', 'telescope', 'chantier'], ['iceberg', 'phare', 'epave'], ['ilot', 'fonderie', 'ilot'], ['meduse', 'arbre', 'meduse'], ['ruine', 'faille']];
+  const relicSprite = kd => { const D = RELICS[kd]; return shipSprite('rl-' + kd, D.w, D.h, (k, R) => D.paint(k, R), 2); };
+  function addRelic() {
+    const pool = RELIC_OF[world % 5], kd = pool[Math.floor(Math.random() * pool.length)], D = RELICS[kd];
+    const S = Math.min(W, H), sz = Math.min(330, S * (.3 + Math.random() * .12));
+    // sur un côté, à l'opposé d'une planète encore visible ; le milieu reste libre pour jouer
+    const other = scenery.find(o => o.type === 'planet' && o.y < H * .7), left = other ? other.x > W / 2 : Math.random() < .5;
+    const x = W * (.04 + Math.random() * .1);
+    scenery.push({ type: 'relic', kd, w: world % 5, sz, x: left ? x : W - x, y: -sz * D.h / D.w, vy: 6 + Math.random() * 4, ph: Math.random() * 6.28, dir: Math.random() < .5 ? 1 : -1, glint: 0 });
+  }
+  function drawRelic(o) {
+    const D = RELICS[o.kd];
+    if (!D) return;
+    const T = performance.now(), sc = o.sz / D.w, ga = ctx.globalAlpha;
+    ctx.save(); ctx.translate(o.x, o.y + Math.sin(T / 2200 + o.ph) * 4); ctx.scale(sc * o.dir, sc); ctx.rotate(Math.sin(T / 5000 + o.ph) * .04);
+    if (o.kd !== 'meduse') { ctx.globalAlpha = ga; blit(relicSprite(o.kd)); }
+    else { ctx.save(); D.live(o, T, ga); ctx.restore(); ctx.globalAlpha = ga; ctx.save(); ctx.scale(1, 1 + .05 * Math.sin(T / 900 + o.ph)); blit(relicSprite(o.kd)); ctx.restore(); }
+    if (o.kd !== 'meduse') { ctx.save(); D.live(o, T, ga); ctx.restore(); }
+    if (o.glint > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = o.glint * .5; ctx.drawImage(softSprite(DRESS_GLOW[o.w] || '#ffffff'), -D.w * .55, -D.h * .5, D.w * 1.1, D.h); }
+    ctx.restore();
+  }
   function drawScenery(t, neb) {
     // nébuleuses du niveau
     const [n1, n2] = neb, R = Math.max(W, H) * .55;
@@ -14690,6 +15230,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (mi && Math.sin(mo.a) >= 0) ctx.drawImage(mi, mx, my);
       }
       else if (o.type === 'astre') drawAstre(o, t);
+      else if (o.type === 'relic' && o.w !== 4) { ctx.globalAlpha = .8; drawRelic(o); }
       else if (o.type === 'bigship') { ctx.globalAlpha = .82; drawBigShip(o); }
       else if (o.type === 'spark') {
         ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, o.life * 2.5);
@@ -16416,6 +16957,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // planètes et vaisseaux lointains, puis devant eux le décor propre au monde en cours : glace, volcans, lianes, vide…
     drawScenery(t, th.neb);
     drawWorldDecor(t, inGame);
+    // dans le Néant, le voile noir couvre tout : ses ruines passent devant, sinon on ne les verrait pas
+    for (const o of scenery) if (o.type === 'relic' && o.w === 4) { ctx.globalAlpha = .62; drawRelic(o); }
+    ctx.globalAlpha = 1;
     if (toned) {
       // couche 2 prête : voilée de brume, posée sur le ciel ; puis la brume basse et les particules proches
       midTone(bgDim);
