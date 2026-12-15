@@ -1665,6 +1665,33 @@ body.dfight #game { cursor: none; }
 .lvshot { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .lvshot i { width: 7px; height: 30px; border-radius: 4px; background: linear-gradient(180deg, var(--s0), var(--s1) 50%, transparent); box-shadow: 0 0 12px var(--s1); }
 .lvshot i:last-child { transform: translateY(12px); }
+.mph small { font-family: var(--body); font-size: 12px; color: var(--muted); margin-left: 6px; }
+.avcar { position: relative; width: 100%; height: 150px; display: flex; align-items: center; justify-content: space-between; }
+.avtrack { position: absolute; inset: 0; overflow: hidden; touch-action: pan-y; -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.avitem { position: absolute; left: 50%; top: 50%; width: 132px; height: 132px; padding: 0; border: 0; background: none; border-radius: 50%; cursor: var(--cur-clic);
+  transition: transform .45s cubic-bezier(.25, 1.2, .4, 1), opacity .35s; -webkit-tap-highlight-color: transparent; }
+.avitem .avimg { width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .55)); }
+.avitem.on .avimg { filter: drop-shadow(0 0 18px rgba(255, 216, 107, .45)) drop-shadow(0 8px 14px rgba(0, 0, 0, .55)); }
+.avitem.ultra.on .avimg { filter: drop-shadow(0 0 22px rgba(255, 122, 217, .6)) drop-shadow(0 8px 14px rgba(0, 0, 0, .55)); }
+.avitem.locked .avimg { filter: saturate(.5) brightness(.6) drop-shadow(0 8px 14px rgba(0, 0, 0, .55)); }
+.avitem.locked.on .avimg { filter: saturate(.75) brightness(.8) drop-shadow(0 8px 14px rgba(0, 0, 0, .55)); }
+.avlock { position: absolute; right: 6%; bottom: 6%; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #140e33; border: 2px solid var(--star); }
+.avlock .ic { width: 18px; height: 18px; }
+.avitem.worn::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2.5px solid var(--star); box-shadow: 0 0 12px rgba(255, 216, 107, .6); }
+.avarrow { position: relative; z-index: 20; width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; padding: 0; font: inherit; color: var(--star); cursor: var(--cur-clic);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .02)), rgba(20, 14, 48, .9); border: 1.5px solid rgba(255, 216, 107, .55); box-shadow: 0 4px 10px rgba(0, 0, 0, .45); }
+.avarrow .ic { width: 18px; height: 18px; }
+.avarrow.prev .ic { transform: scaleX(-1); }
+.avarrow:active { transform: scale(.92); }
+.avcarinfo { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.avcarinfo b { font-family: var(--display); font-weight: 400; font-size: 19px; color: #fff; }
+.avcarinfo small { font-size: 12.5px; color: var(--muted); }
+.avcarinfo small.ultra { color: #ffb020; font-weight: 700; }
+.avcarinfo .play, .avcarinfo .ghost { margin-top: 8px; min-width: 190px; font-size: 15px; padding: 10px 18px; }
+.avdots { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 100%; }
+.avdots button { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: 0; background: rgba(180, 170, 225, .3); cursor: var(--cur-clic); transition: transform .2s, background .2s; }
+.avdots button.own { background: rgba(255, 255, 255, .6); }
+.avdots button.on { background: var(--star); transform: scale(1.5); }
 .avgrid { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; }
 .avbtn { font: inherit; color: var(--ink); cursor: var(--cur-clic); -webkit-tap-highlight-color: transparent; position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 5px; border-radius: 14px; background: rgba(12, 8, 32, .5); border: 1.5px solid rgba(180, 170, 225, .25); transition: transform .15s; }
 .avbtn:hover { transform: translateY(-2px); }
@@ -19992,14 +20019,14 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     $('mSheet').hidden = false;
     setTimeout(() => $('mSheetX').focus(), 30);
   }
-  const mSheetClose = () => { $('mSheet').hidden = true; mSheetPart = ''; mProfMsg = ''; avSel = ''; };
+  const mSheetClose = () => { $('mSheet').hidden = true; mSheetPart = ''; mProfMsg = ''; avIdx = -1; };
   $('mSheetX').onclick = mSheetClose;
   $('mSheet').onclick = e => { if (e.target === $('mSheet')) mSheetClose(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mSheet').hidden) mSheetClose(); });
   // les boutons des paramètres ouvrent d'autres pages : on referme la fenêtre d'abord
   for (const id of ['cinemaBtn', 'storyBtn', 'helpBtn', 'saveBtn']) $(id).addEventListener('click', mSheetClose);
   // fenêtre Profil : la tête de profil, le niveau et ses récompenses, les statistiques
-  let mProfMsg = '', avSel = '';
+  let mProfMsg = '', avIdx = -1;
   const LV_KIND = { color: 'Couleur du vaisseau', aura: 'Aura', shot: 'Couleur des tirs' };
   function renderProfil() {
     const lv = pilotLevel(), todo = lvlToClaim();
@@ -20011,32 +20038,58 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       for (let l = stats.lvl + 1; l <= lv.L; l++) { sum += lvlGift(l); for (const [k, id] of lvlDesigns(l)) des.push(byId(CATS.find(c => c.key === k).list, id).name); }
       h += `<div class="lvclaim"><div><b>${todo > 1 ? `${todo} niveaux gagnés !` : `Niveau ${lv.L} atteint !`}</b><small>+${mFmt(sum)} ✦${des.length ? ' + nouveau design : ' + des.join(', ') : ''}</small></div><button type="button" class="play" id="mLvlClaim">Récolter</button></div>`;
     } else if (mProfMsg) h += `<p class="lvgot">${mProfMsg}</p>`;
-    // les têtes de profil
-    h += `<h3 class="mph">Ta tête de profil</h3><div class="avgrid" role="group" aria-label="Têtes de profil">` + AVATARS.map(a => {
-      const own = owns('avatar', a.id), on = cfg.avatar === a.id, box = boxOnly('avatar', a.id);
-      const lab = on ? 'Choisie' : own ? a.name : box ? 'Ultra rare' : mFmt(price('avatar', a.id)) + ' ✦';
-      return `<button type="button" class="avbtn${on ? ' on' : ''}${own ? '' : ' locked'}${box ? ' ultra' : ''}${avSel === a.id ? ' sel' : ''}" data-av="${a.id}" aria-pressed="${on}" aria-label="${a.name}${own ? '' : ' · ' + (box ? 'ultra rare, dans les coffres' : astros(price('avatar', a.id)))}" title="${a.name}">${avatarTag(a.id)}${own ? '' : ICO('lock', 'flat')}<small>${lab}</small></button>`;
-    }).join('') + `</div>`;
-    const sel = avSel && !owns('avatar', avSel) ? byId(AVATARS, avSel) : null;
-    if (sel) {
-      if (boxOnly('avatar', sel.id)) h += `<div class="avinfo ultra">${avatarTag(sel.id)}<div><b>${sel.name}</b><small>Ultra rare (légendaire) : elle se trouve seulement dans les coffres de la Boutique.</small></div></div>`;
-      else { const p = price('avatar', sel.id), miss = p - shop.credits; h += `<div class="avinfo">${avatarTag(sel.id)}<div><b>${sel.name}</b><small>Tu as ${astros(shop.credits)}</small></div><button type="button" class="play" id="mAvBuy"${miss > 0 ? ' disabled' : ''}>${miss > 0 ? `Il manque ${astros(miss)}` : `Acheter · ${astros(p)}`}</button></div>`; }
-    }
+    // les têtes de profil, en carrousel : la tête regardée au centre, ses voisines sur les côtés
+    if (avIdx < 0) avIdx = Math.max(0, AVATARS.findIndex(a => a.id === cfg.avatar));
+    h += `<h3 class="mph">Ta tête de profil <small>${AVATARS.filter(a => owns('avatar', a.id)).length}/${AVATARS.length}</small></h3>`
+      + `<div class="avcar" role="group" aria-roledescription="carrousel" aria-label="Têtes de profil">`
+      + `<button type="button" class="avarrow prev" data-avgo="-1" aria-label="Tête précédente">${ICO('chev', 'flat')}</button>`
+      + `<div class="avtrack" id="avTrack">` + AVATARS.map((a, i) => `<button type="button" class="avitem${owns('avatar', a.id) ? '' : ' locked'}${boxOnly('avatar', a.id) ? ' ultra' : ''}" data-i="${i}" tabindex="-1" aria-hidden="true">${avatarTag(a.id)}${owns('avatar', a.id) ? '' : `<span class="avlock">${ICO('lock', 'flat')}</span>`}</button>`).join('') + `</div>`
+      + `<button type="button" class="avarrow next" data-avgo="1" aria-label="Tête suivante">${ICO('chev', 'flat')}</button></div>`
+      + `<div class="avcarinfo" aria-live="polite"><b id="avName"></b><small id="avTag"></small><button type="button" class="play" id="avAct"></button></div>`
+      + `<div class="avdots" id="avDots">` + AVATARS.map((a, i) => `<button type="button" data-i="${i}" aria-label="${a.name}"></button>`).join('') + `</div>`;
     h += `<dl><dt>Points marqués</dt><dd>${mFmt(stats.points || 0)}</dd><dt>Parties jouées</dt><dd>${mFmt(stats.parties)}</dd><dt>Gardiens vaincus</dt><dd>${beaten.length}/${ALL_BOSSES.length}</dd><dt>Mondes ouverts</dt><dd>${worldsOpen}/${WORLDS.length}</dd><dt>Trophées</dt><dd>${stats.won.length}/${TROPHIES.length}</dd><dt>Record</dt><dd>${mFmt(best)}</dd></dl>`
       + `<button type="button" class="ghost" id="mProfHangar">${ICO('hangar')} Changer de nom au Hangar</button>`;
     $('mProfil').innerHTML = h;
     $('mProfHangar').onclick = () => { mSheetClose(); mTab('hangar'); };
-    if (sel) $('mProfil').querySelector('.avinfo').scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    avLayout();
   }
+  // place les têtes du carrousel autour de celle qu'on regarde (le plus court chemin, en boucle)
+  function avLayout() {
+    const n = AVATARS.length, a = AVATARS[avIdx];
+    $('mProfil').querySelectorAll('.avitem').forEach(el => {
+      let d = +el.dataset.i - avIdx; if (d > n / 2) d -= n; if (d < -n / 2) d += n;
+      const ad = Math.abs(d), far = ad > 2;
+      el.style.transform = `translate(-50%, -50%) translateX(${d * 74}%) scale(${ad === 0 ? 1 : ad === 1 ? .66 : .46})`;
+      el.style.opacity = far ? 0 : ad === 0 ? 1 : ad === 1 ? .72 : .35;
+      el.style.zIndex = 10 - ad; el.style.pointerEvents = far ? 'none' : '';
+      el.classList.toggle('on', ad === 0); el.classList.toggle('worn', AVATARS[+el.dataset.i].id === cfg.avatar);
+    });
+    $('mProfil').querySelectorAll('#avDots button').forEach((b, i) => { b.className = (i === avIdx ? 'on ' : '') + (owns('avatar', AVATARS[i].id) ? 'own' : ''); });
+    const own = owns('avatar', a.id), on = cfg.avatar === a.id, box = boxOnly('avatar', a.id), p = price('avatar', a.id), miss = p - shop.credits, btn = $('avAct');
+    $('avName').textContent = a.name;
+    $('avTag').textContent = on ? 'Ta tête de profil actuelle' : own ? (p ? 'Achetée' : 'Gratuite') : box ? 'Ultra rare · seulement dans les coffres' : `${astros(p)} · tu as ${astros(shop.credits)}`;
+    $('avTag').className = box ? 'ultra' : '';
+    btn.textContent = on ? 'Choisie' : own ? 'Choisir' : box ? 'Dans les coffres' : miss > 0 ? `Il manque ${astros(miss)}` : `Acheter · ${astros(p)}`;
+    btn.disabled = on || (!own && (box || miss > 0));
+    btn.className = on ? 'ghost' : 'play';
+  }
+  function avGo(d) { const n = AVATARS.length; avIdx = ((avIdx + d) % n + n) % n; beep(560 + (avIdx % 5) * 40, .05, 'triangle', .05); avLayout(); }
   $('mProfil').addEventListener('click', e => {
     if (e.target.closest('#mLvlClaim')) { claimLevels(); return; }
-    if (e.target.closest('#mAvBuy')) { if (avSel && buyItem('avatar', avSel)) { avSel = ''; renderProfil(); renderHome(); } return; }
-    const b = e.target.closest('button[data-av]'); if (!b) return;
-    const id = b.dataset.av;
-    if (owns('avatar', id)) { cfg.avatar = id; avSel = ''; saveCfg(); beep(700, .06, 'triangle', .08); renderHome(); }
-    else { avSel = avSel === id ? '' : id; beep(400, .06, 'triangle', .06); }
-    renderProfil();
+    const go = e.target.closest('[data-avgo]'); if (go) { avGo(+go.dataset.avgo); return; }
+    const it = e.target.closest('.avitem, #avDots button'); if (it) { if (+it.dataset.i !== avIdx) { avIdx = +it.dataset.i; beep(600, .05, 'triangle', .05); avLayout(); } return; }
+    if (e.target.closest('#avAct')) {
+      const id = AVATARS[avIdx].id;
+      if (owns('avatar', id)) { cfg.avatar = id; saveCfg(); beep(700, .06, 'triangle', .08); }
+      else if (!buyItem('avatar', id)) return;
+      renderProfil(); renderHome();
+    }
   });
+  // glisser le doigt ou la souris sur le carrousel, ou les flèches du clavier
+  let avDrag = null;
+  $('mProfil').addEventListener('pointerdown', e => { if (e.target.closest('#avTrack')) avDrag = e.clientX; });
+  addEventListener('pointerup', e => { if (avDrag === null) return; const dx = e.clientX - avDrag; avDrag = null; if (Math.abs(dx) > 30) avGo(dx < 0 ? 1 : -1); });
+  addEventListener('keydown', e => { if (mSheetPart !== 'profil' || e.target.tagName === 'INPUT') return; if (e.key === 'ArrowLeft') avGo(-1); if (e.key === 'ArrowRight') avGo(1); });
   $('mProfile').onclick = () => mSheet('profil');
   $('mGear').onclick = () => mSheet('reglages');
   $('mQuick').onclick = e => {
