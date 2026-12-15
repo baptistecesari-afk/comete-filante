@@ -2459,6 +2459,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     <div class="opt">
       <span>Mon code de sauvegarde</span>
       <p class="wallet">Pour retrouver ta partie sur un autre appareil ou un autre lien du jeu : copie ce code, puis colle-le là-bas dans « Charger un code ».</p>
+      <p class="wallet"><strong>Garde-le pour toi :</strong> ce code contient aussi la clé de ton nom dans le classement mondial. Ne le montre à personne et ne le poste jamais en ligne.</p>
       <textarea id="saveCode" readonly rows="3"></textarea>
       <button type="button" class="ghost small" id="copySave">Copier le code</button>
     </div>
@@ -12247,8 +12248,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     try { ch.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch (e) {}
   }
   const teamLink = code => (/^https?:$/.test(location.protocol) && !/^localhost$|^127\./.test(location.hostname) ? location.origin + location.pathname : 'https://comete-filante.vercel.app/') + '?equipe=' + code;
-  async function teamCall(method, body, code) {
-    const r = await fetch(TEAM_API + (code ? '?code=' + encodeURIComponent(code) : ''), method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  async function teamCall(method, body, code, cle) {
+    const r = await fetch(TEAM_API + (code ? '?code=' + encodeURIComponent(code) + (cle ? '&cle=' + encodeURIComponent(cle) : '') : ''), method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Le serveur d\'équipe ne répond pas.');
     return j;
@@ -12293,11 +12294,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       const j = await teamCall('POST', { action: 'create', offer: pc.localDescription.sdp });
       if (ask !== netAsk) return;
       netCode = j.code; netStatus = 'waiting'; renderTeam();
+      const cle = j.cle; // clé secrète de l'hôte : lui seul peut lire la réponse de son pote
       // on regarde toutes les 1,5 seconde si le pote a répondu (pendant 30 minutes au plus)
       for (let i = 0; i < 1200 && ask === netAsk; i++) {
         await new Promise(r => setTimeout(r, 1500));
         if (ask !== netAsk) return;
-        const g = await teamCall('GET', null, netCode).catch(() => null);
+        const g = await teamCall('GET', null, netCode, cle).catch(() => null);
         if (g && g.answer) { netStatus = 'linking'; renderTeam(); await pc.setRemoteDescription({ type: 'answer', sdp: g.answer }); linkTimeout(ask); return; }
       }
     } catch (e) { teamError(e.message); }
@@ -19851,10 +19853,11 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       const j = await teamCall('POST', { action: 'create', offer: pc.localDescription.sdp });
       if (ask !== dnet.ask) return;
       dnet.code = j.code; dnet.status = 'waiting'; renderDuel();
+      const cle = j.cle; // clé secrète de l'hôte : lui seul peut lire la réponse de son adversaire
       for (let i = 0; i < 1200 && ask === dnet.ask; i++) {
         await new Promise(r => setTimeout(r, 1500));
         if (ask !== dnet.ask) return;
-        const g = await teamCall('GET', null, dnet.code).catch(() => null);
+        const g = await teamCall('GET', null, dnet.code, cle).catch(() => null);
         if (g && g.answer) { dnet.status = 'linking'; renderDuel(); await pc.setRemoteDescription({ type: 'answer', sdp: g.answer }); dLinkTimeout(ask); return; }
       }
     } catch (e) { dError(e.message); }

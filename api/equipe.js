@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 // Équipe en ligne de Comète Filante (fonction Vercel)
 // Ce serveur sert juste à se trouver : l'hôte dépose son « invitation » sous un code de 5 lettres,
 // le pote qui tape le code (ou ouvre le lien) dépose sa réponse. Ensuite les deux ordinateurs
@@ -51,9 +52,12 @@ module.exports = async (req, res) => {
       // on lit l'invitation (pour le pote) ou la réponse (pour l'hôte)
       const code = cleanCode(req.query && req.query.code);
       if (code.length !== 5) return res.status(400).json({ error: 'Code invalide.' });
-      const raw = await redis(['HMGET', key(code), 'offer', 'answer']);
+      const raw = await redis(['HMGET', key(code), 'offer', 'answer', 'cle']);
       if (!raw || !raw[0]) return res.status(404).json({ error: 'Aucune équipe avec ce code. Vérifie les lettres, ou demande un nouveau code.' });
-      return res.status(200).json({ offer: raw[0], answer: raw[1] || null });
+      // sécurité : la réponse du pote (qui contient l'adresse de son appareil) n'est donnée qu'à l'hôte, grâce à sa clé secrète
+      const host = raw[2] && String(req.query.cle || '') === raw[2];
+      if (host && raw[1]) await redis(['EXPIRE', key(code), 60]); // les deux appareils sont reliés : l'équipe s'efface vite
+      return res.status(200).json({ offer: raw[0], answer: host ? raw[1] || null : null });
     }
 
     if (req.method === 'POST') {
@@ -68,8 +72,10 @@ module.exports = async (req, res) => {
           for (let j = 0; j < 5; j++) code += LETTERS[Math.floor(Math.random() * LETTERS.length)];
           // HSETNX : on ne prend jamais le code d'une autre équipe
           if (await redis(['HSETNX', key(code), 'offer', body.offer])) {
+            const cle = crypto.randomBytes(16).toString('hex');
+            await redis(['HSET', key(code), 'cle', cle]);
             await redis(['EXPIRE', key(code), TTL]);
-            return res.status(200).json({ code });
+            return res.status(200).json({ code, cle });
           }
         }
         return res.status(503).json({ error: 'Réessaie dans un instant.' });
