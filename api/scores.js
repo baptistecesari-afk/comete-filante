@@ -19,6 +19,16 @@ async function redis(cmd) {
   return j.result;
 }
 
+// sécurité : une même adresse ne peut pas envoyer des centaines de demandes par minute (robots, triche, spam)
+const ipOf = req => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || 'inconnu').trim().slice(0, 64);
+async function tooMany(req, what, max, secs = 60) {
+  const k = `cf:limite:${what}:${ipOf(req)}:${Math.floor(Date.now() / (secs * 1000))}`;
+  const n = await redis(['INCR', k]);
+  if (n === 1) await redis(['EXPIRE', k, secs + 30]);
+  return n > max;
+}
+const slowDown = res => { res.setHeader('Retry-After', '60'); return res.status(429).json({ error: 'Trop de demandes d\'un coup. Réessaie dans une minute.' }); };
+
 // lettres, chiffres, espaces, tirets et points, 16 caractères au plus
 const clean = name => String(name || '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
@@ -35,13 +45,12 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (!DB_URL || !DB_TOKEN) {
-    // aide pour brancher la base : seulement les NOMS des variables, jamais leur valeur
-    const seen = Object.keys(process.env).filter(n => /KV|REDIS|UPSTASH/i.test(n));
-    return res.status(503).json({ error: 'Le classement mondial n\'est pas encore branché.', variables: seen });
+    return res.status(503).json({ error: 'Le classement mondial n\'est pas encore branché.' });
   }
 
   try {
     if (req.method === 'GET') {
+      if (await tooMany(req, 'classement', 120)) return slowDown(res);
       // les 50 meilleurs, et la place du joueur qui demande
       const raw = await redis(['ZREVRANGE', SCORES, 0, 49, 'WITHSCORES']);
       const keys = raw.filter((_, i) => i % 2 === 0);
@@ -54,6 +63,7 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === 'POST') {
+      if (await tooMany(req, 'score', 40)) return slowDown(res);
       let body = req.body;
       if (typeof body === 'string') body = JSON.parse(body || '{}');
       body = body || {};
@@ -63,6 +73,8 @@ module.exports = async (req, res) => {
       if (token.length < 16) return res.status(400).json({ error: 'Code joueur invalide.' });
       if (!Number.isFinite(score) || score < 0 || score > 5000000) return res.status(400).json({ error: 'Score invalide.' });
       // le premier joueur qui prend un nom le garde, grâce à son code secret
+      // pas plus de 10 nouveaux noms par jour depuis la même adresse (sinon quelqu'un pourrait réserver tous les noms)
+      if (!(await redis(['HEXISTS', OWNERS, key])) && await tooMany(req, 'nom', 10, 86400)) return res.status(429).json({ error: 'Trop de nouveaux noms aujourd\'hui. Réessaie demain.' });
       await redis(['HSETNX', OWNERS, key, token]);
       if (await redis(['HGET', OWNERS, key]) !== token) return res.status(409).json({ error: 'Ce nom est déjà pris par un autre joueur. Choisis-en un autre.' });
       await redis(['HSET', NAMES, key, name]);

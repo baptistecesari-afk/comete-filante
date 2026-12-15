@@ -8416,15 +8416,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     startWorld = m.pick | 0;
   } catch (e) {}
   WORLDS.forEach((w, i) => { if (i < WORLDS.length - 1 && beaten.includes(w.bosses[9].id)) worldsOpen = Math.max(worldsOpen, i + 2); });
-  // lien de sauvegarde : ?sauvegarde=tous-les-mondes ouvre les 5 mondes d'un coup
-  try {
-    const q = new URLSearchParams(location.search);
-    if (q.get('sauvegarde') === 'tous-les-mondes') {
-      worldsOpen = WORLDS.length;
-      lsSet('comete-mondes', JSON.stringify({ open: worldsOpen, pick: startWorld }));
-      q.delete('sauvegarde'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-    }
-  } catch (e) {}
+  // (l'ancien lien ?sauvegarde=tous-les-mondes, qui ouvrait les 5 mondes à n'importe qui, a été retiré avant la mise en ligne publique)
   startWorld = Math.max(0, Math.min(worldsOpen - 1, startWorld));
   function saveWorlds() { try { lsSet('comete-mondes', JSON.stringify({ open: worldsOpen, pick: startWorld })); } catch (e) {} }
   // carte des 5 mondes : un chemin qui serpente de monde en monde ; les mondes fermés restent visibles, avec ce qu'il faut faire pour les ouvrir
@@ -12513,11 +12505,24 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       if (op > worldsOpen) { worldsOpen = op; saveWorlds(); }
       renderWorldPick();
     } else if (m.t === 'film' && Array.isArray(m.scenes)) {
+      // sécurité : la cinématique envoyée par l'hôte est remise au propre (du texte seulement, pas de code caché dedans)
+      const scenes = netScenes(m.scenes);
+      if (!scenes.length) return;
       for (const id of ['team', 'menu', 'over']) $(id).hidden = true;
-      const o = m.opt || {};
-      playFilm(m.scenes, { w: +o.w || 0, next: o.next, clac: o.clac, note: o.note, duo: !!o.duo, go: 'OK', end: () => { showBanner('On attend ton équipe', 'La suite arrive…'); } });
+      const o = m.opt && typeof m.opt === 'object' ? m.opt : {};
+      playFilm(scenes, { w: netWorld(o.w), next: o.next == null ? undefined : netWorld(o.next), clac: o.clac === undefined ? undefined : !!o.clac, note: o.note ? netText(o.note) : '', duo: !!o.duo, go: 'OK', end: () => { showBanner('On attend ton équipe', 'La suite arrive…'); } });
     }
   }
+  // sécurité : ce qui arrive de l'autre appareil n'est jamais du code. Le texte est affiché tel quel (seul le gras <b> est gardé)
+  const netText = t => String(t == null ? '' : t).slice(0, 800).split(/(<\/?b>)/).map((x, i) => i % 2 ? x : x.replace(/</g, '‹').replace(/>/g, '›').replace(/&/g, '＆')).join('');
+  const netWorld = v => Math.max(0, Math.min(WORLDS.length - 1, Math.floor(Number(v)) || 0));
+  const netScenes = list => list.slice(0, 80).filter(sc => sc && typeof sc === 'object').map(sc => {
+    const o = { p: typeof sc.p === 'string' && Object.prototype.hasOwnProperty.call(PLANS, sc.p) ? sc.p : 'decor', v: typeof sc.v === 'string' ? sc.v.slice(0, 40) : '',
+      l: (Array.isArray(sc.l) ? sc.l : []).slice(0, 30).map(x => Array.isArray(x) ? [netText(x[0]).slice(0, 40), netText(x[1])] : netText(x)) };
+    if (typeof sc.at === 'string') o.at = sc.at.slice(0, 60); else if (sc.at != null) o.at = netWorld(sc.at);
+    if (sc.clac !== undefined) o.clac = !!sc.clac;
+    return o;
+  });
   function netCloseFilm() {
     if (!film && state !== 'film') return;
     film = null; $('proCine').hidden = true;
@@ -12536,6 +12541,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     netFit(m.W, m.H);
     if (m.level !== level) setTheme(m.level);
     ({ score, lives, level, world, bossInWorld, combo, shield, infinite, flash, flashColor, shake, cineT, speed } = m);
+    // sécurité : le score reçu reste un vrai score (il devient des Astros dans le Hangar du pote)
+    score = Math.max(0, Math.min(5000000, Math.floor(Number(score)) || 0));
     if (m.sayLeft > 0 && sayLeft <= 0) sayLeft = m.sayLeft;
     if (m.lfx && (!levelFx || levelFx.lv !== m.lfx)) { const th = themeOf(m.lfx); levelFx = { t: performance.now(), name: th.name, col: th.neb[0], col2: th.neb[1], lv: m.lfx }; }
     power = { def: byId(POWERS, m.pw[0]), cd: m.pw[1], active: m.pw[2], maxCd: m.pw[3] };

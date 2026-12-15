@@ -22,6 +22,16 @@ async function redis(cmd) {
   return j.result;
 }
 
+// sécurité : une même adresse ne peut pas envoyer des centaines de demandes par minute (robots, triche, spam)
+const ipOf = req => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || 'inconnu').trim().slice(0, 64);
+async function tooMany(req, what, max, secs = 60) {
+  const k = `cf:limite:${what}:${ipOf(req)}:${Math.floor(Date.now() / (secs * 1000))}`;
+  const n = await redis(['INCR', k]);
+  if (n === 1) await redis(['EXPIRE', k, secs + 30]);
+  return n > max;
+}
+const slowDown = res => { res.setHeader('Retry-After', '60'); return res.status(429).json({ error: 'Trop de demandes d\'un coup. Réessaie dans une minute.' }); };
+
 const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 const key = code => `cf:equipe:${code}`;
 const okSdp = s => typeof s === 'string' && s.length > 10 && s.length < MAX_SDP;
@@ -36,6 +46,8 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method === 'GET') {
+      // l'hôte regarde toutes les 1,5 seconde si son pote a répondu : 40 fois par minute, on laisse de la marge
+      if (await tooMany(req, 'lire', 150)) return slowDown(res);
       // on lit l'invitation (pour le pote) ou la réponse (pour l'hôte)
       const code = cleanCode(req.query && req.query.code);
       if (code.length !== 5) return res.status(400).json({ error: 'Code invalide.' });
@@ -48,6 +60,7 @@ module.exports = async (req, res) => {
       let body = req.body;
       if (typeof body === 'string') body = JSON.parse(body || '{}');
       body = body || {};
+      if (await tooMany(req, 'equipe', 20)) return slowDown(res);
       if (body.action === 'create') {
         if (!okSdp(body.offer)) return res.status(400).json({ error: 'Invitation invalide.' });
         for (let i = 0; i < 8; i++) {
