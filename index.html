@@ -2479,7 +2479,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       <span>Recharge</span><span>R, ou touche ta jauge de munitions. Appuie une 2e fois quand l'aiguille passe dans la zone dorée : recharge parfaite, balles dorées qui font double dégâts. Rate-la et tu recharges plus lentement.</span>
       <span>Style</span><span>Abats un ennemi avec la dernière balle du chargeur : +25 points.</span>
       <span>Astros ✦</span><span>La monnaie de l'espace : chaque point marqué en partie te rapporte 1 Astro, à dépenser dans le Hangar pour débloquer des objets et acheter des améliorations. Les Astros sont des éclats de lumière trop petits pour rallumer une étoile, mais assez pour améliorer ta fusée.</span>
-      <span>Aliens</span><span>60 espèces, 12 dans chaque monde (pingouins, glaçons, diablotins, guêpes, glitchs…), avec 7 façons d'attaquer qui arrivent au fil des niveaux : bestioles vertes qui te poursuivent, soucoupes qui tirent, fonceurs rouges qui chargent (bouge quand ils tremblent !), gélatines violettes qui se divisent, fantômes qui se téléportent, tireurs d'élite qui visent (sors de la ligne rouge !) et poseurs de mines qui explosent en étoile. Chaque monde a aussi son pouvoir à lui : phares qui tirent un rayon tout droit (Voie lactée), souffleurs de givre qui gèlent ta fusée (Givre), cracheurs de lave en cloche (Forge), plantes à spores qui te suivent (Jungle) et siphons qui t'aspirent (Néant).</span>
+      <span>Aliens</span><span>80 espèces, 16 dans chaque monde (pingouins, glaçons, diablotins, guêpes, glitchs…), avec 7 façons d'attaquer qui arrivent au fil des niveaux : bestioles vertes qui te poursuivent, soucoupes qui tirent, fonceurs rouges qui chargent (bouge quand ils tremblent !), gélatines violettes qui se divisent, fantômes qui se téléportent, tireurs d'élite qui visent (sors de la ligne rouge !) et poseurs de mines qui explosent en étoile. Chaque monde a aussi son pouvoir à lui : phares qui tirent un rayon tout droit (Voie lactée), souffleurs de givre qui gèlent ta fusée (Givre), cracheurs de lave en cloche (Forge), plantes à spores qui te suivent (Jungle) et siphons qui t'aspirent (Néant). Et deux nouveaux pouvoirs par monde : rebondisseurs dont les tirs rebondissent et couveuses qui pondent des bestioles (Voie lactée), stalactites qui tombent au-dessus de toi et tortues à carapace qu'il faut toucher quand elle s'ouvre (Givre), comètes de feu qui plongent en laissant un mur de flammes et forgerons qui soignent les autres aliens (Forge), araignées dont les toiles collent ta fusée et hérissons qui lancent des épines quand on les touche (Jungle), toupies qui tirent en spirale et éteigneurs qui plongent l'espace dans le noir (Néant).</span>
       <span>Trophées</span><span>5 collections (bronze, argent, or, diamant) débloquent des objets exclusifs qu'on ne peut pas acheter : super-pouvoirs ultimes, couleurs spéciales, couleurs de tirs, flammes et vaisseaux de légende.</span>
       <span>Boss</span><span>Tous les 3 niveaux, un boss arrive, chacun avec ses propres attaques. Détruis-le pour gagner une vie.</span>
       <span>Mondes</span><span>5 mondes de 10 boss : Voie lactée, Royaume de Givre, Forge Volcanique, Jungle Cosmique et Néant. Bats le 10e boss d'un monde pour passer au suivant et le débloquer : tu pourras ensuite le choisir comme départ dans le menu.</span>
@@ -7465,7 +7465,31 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { type: 'lava', from: 14, w: 1.8, world: 2 },
     { type: 'spore', from: 20, w: 1.8, world: 3 },
     { type: 'vortex', from: 26, w: 1.4, world: 4 },
+    // deux nouveaux pouvoirs par monde (un au niveau 2, l'autre au niveau 3 de ce monde)
+    { type: 'ricochet', from: 2, w: 1.4, world: 0 },
+    { type: 'nest', from: 3, w: 1.3, world: 0 },
+    { type: 'stalactite', from: 8, w: 1.4, world: 1 },
+    { type: 'shell', from: 9, w: 1.3, world: 1 },
+    { type: 'flame', from: 14, w: 1.4, world: 2 },
+    { type: 'healer', from: 15, w: 1.1, world: 2 },
+    { type: 'web', from: 20, w: 1.4, world: 3 },
+    { type: 'thorn', from: 21, w: 1.3, world: 3 },
+    { type: 'spiral', from: 26, w: 1.3, world: 4 },
+    { type: 'dark', from: 27, w: .9, world: 4 },
   ];
+  // la première fois qu'un de ces nouveaux aliens arrive dans la partie, un bandeau dit ce qu'il fait
+  const NEW_POWERS = {
+    ricochet: 'Ses tirs rebondissent sur les bords',
+    nest: 'Elle pond des petites bestioles',
+    stalactite: 'Des glaçons tombent au-dessus de toi',
+    shell: 'Tire quand sa carapace s\'ouvre',
+    flame: 'Elle plonge en laissant un mur de feu',
+    healer: 'Il soigne les aliens : abats-le en premier',
+    web: 'Ses toiles collent ta fusée',
+    thorn: 'Chaque coup lui fait lancer des épines',
+    spiral: 'Elle tourne et lâche une spirale de tirs',
+    dark: 'Il éteint la lumière autour de toi',
+  };
 
   const BOSSES = [
     { id: 'mere', place: 'Orbite terrestre', quote: 'Retourne sur ta petite planète, minuscule fusée !', name: 'Vaisseau-mère', col: '#ff7aa8', r: 44, flat: true, desc: 'Tirs en éventail et tirs visés.' },
@@ -10305,10 +10329,24 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     else if (kind === 'lava') items.push({ ...base, r: 19, hp: 4 + lvHp, pts: 60, hoverY: 90 + Math.random() * 80, fireT: 1, stay: 9 });
     else if (kind === 'spore') items.push({ ...base, r: 19, hp: 4 + lvHp, pts: 60, vy: 38 + Math.random() * 15, fireT: 1.2 });
     else if (kind === 'vortex') items.push({ ...base, r: 20, hp: 5 + lvHp, pts: 80, hoverY: 120 + Math.random() * H * .15, fireT: 2, stay: 8 });
+    else if (kind === 'ricochet') items.push({ ...base, r: 17, hp: 3 + lvHp, pts: 50, hoverY: 90 + Math.random() * H * .2, fireT: 1.2, stay: 9 });
+    else if (kind === 'nest') items.push({ ...base, r: 20, hp: 4 + lvHp, pts: 60, vy: 40 + Math.random() * 15, fireT: 1.2, eggs: 3 });
+    else if (kind === 'stalactite') items.push({ ...base, r: 18, hp: 3 + lvHp, pts: 60, hoverY: 80 + Math.random() * 60, fireT: 1.4, stay: 9 });
+    else if (kind === 'shell') items.push({ ...base, r: 19, hp: 3 + lvHp, pts: 70, hoverY: 100 + Math.random() * H * .2, fireT: 1.6, stay: 10, open: false, invuln: true });
+    else if (kind === 'flame') items.push({ ...base, r: 17, hp: 3 + lvHp, pts: 60, hoverY: 70 + Math.random() * 60, wait: 1.2, dash: false, trailT: 0 });
+    else if (kind === 'healer') items.push({ ...base, r: 19, hp: 4 + lvHp, pts: 80, hoverY: 70 + Math.random() * 50, fireT: 1.5, stay: 11, healFx: 0 });
+    else if (kind === 'web') items.push({ ...base, r: 18, hp: 3 + lvHp, pts: 60, hoverY: 90 + Math.random() * H * .2, fireT: 1.4, stay: 9 });
+    else if (kind === 'thorn') items.push({ ...base, r: 19, hp: 5 + lvHp, pts: 60, vy: 45 + Math.random() * 20, thornT: 0 });
+    else if (kind === 'spiral') items.push({ ...base, r: 19, hp: 4 + lvHp, pts: 70, hoverY: 100 + Math.random() * H * .15, fireT: 1.6, stay: 9, spin: 0, ang: 0, shotT: 0 });
+    else if (kind === 'dark') items.push({ ...base, r: 18, hp: 4 + lvHp, pts: 70, hoverY: 70 + Math.random() * 50, fireT: 1.8, stay: 8 });
     else {
       const left = Math.random() < .5;
       items.push({ ...base, x: left ? -30 : W + 30, y: 100 + Math.random() * 60, dir: left ? 1 : -1, r: 20, hp: 5 + lvHp, pts: 70, fireT: .8 });
     }
+    // sa vie de départ (le forgeron soigneur ne remonte jamais un alien au-dessus)
+    const made = items[items.length - 1];
+    if (made && made.hp0 === undefined) made.hp0 = made.hp;
+    if (NEW_POWERS[kind] && !(run.seenPow || (run.seenPow = [])).includes(kind)) { run.seenPow.push(kind); showBanner(`Nouvel alien : ${base.sp.name}`, NEW_POWERS[kind]); }
   }
 
   const CINE_DUR = reduce ? 2.4 : 3.4;
@@ -10475,6 +10513,124 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.y < it.hoverY) it.y += 100 * sp;
         it.fireT -= sp;
         if (it.fireT <= 0 && it.y > 40) { ring(it.x, it.y, 8, 120, it.t, '#c86bff', 5); it.fireT = 2.8; beep(160, .4, 'sine', .06, -60); }
+        break;
+      case 'ricochet':
+        // rebondisseur (Voie lactée) : deux tirs en biais qui rebondissent deux fois sur les bords de l'écran
+        if (it.t > it.stay) { it.y -= 180 * sp; if (it.y < -60) it.dead = true; break; }
+        if (it.y < it.hoverY) it.y += 120 * sp;
+        it.x = Math.max(30, Math.min(W - 30, it.x + Math.sin(it.t * 1.1) * 70 * sp));
+        it.fireT -= sp;
+        if (it.fireT <= 0 && it.y > 40 && it.y < player.y - 80) {
+          for (const s of [-1, 1]) shot(it.x, it.y + 12, s * 230, 200, '#4fd8ff', 6, { bounce: 2 });
+          it.fireT = 2.2; beep(820, .12, 'triangle', .05, 300);
+        }
+        break;
+      case 'nest':
+        // couveuse (Voie lactée) : descend doucement et pond trois fois deux petites bestioles
+        it.y += it.vy * speed * sp;
+        it.x += Math.sin(it.t * 1.4) * 30 * sp;
+        it.fireT -= sp;
+        if (it.fireT <= 0 && it.eggs > 0 && it.y > 30 && it.y < player.y - 140) {
+          minions(it, 2, 30); it.eggs--; it.fireT = 2.6;
+          burst(it.x, it.y + 14, it.sp.acc, 8, 120, 3); beep(520, .15, 'sine', .05, 200);
+        }
+        break;
+      case 'stalactite':
+        // lanceur de glaçons (Givre) : trois stalactites apparaissent au-dessus de la fusée, attendent un instant, puis tombent
+        if (it.t > it.stay) { it.y -= 180 * sp; if (it.y < -60) it.dead = true; break; }
+        if (it.y < it.hoverY) it.y += 120 * sp;
+        it.x = Math.max(30, Math.min(W - 30, it.x + Math.cos(it.t * .9) * 50 * sp));
+        it.fireT -= sp;
+        if (it.fireT <= 0 && it.y > 40) {
+          const px = nearest(it.x, it.y).x;
+          for (const s of [-1, 0, 1]) shot(Math.max(16, Math.min(W - 16, px + s * 70)), 66, 0, 520, '#bfefff', 8, { wait: .9 + Math.abs(s) * .25, ice: true });
+          it.fireT = 2.8; beep(1300, .2, 'triangle', .04, -400);
+        }
+        break;
+      case 'shell':
+        // carapace de glace (Givre) : fermée, les tirs ricochent dessus ; elle s'ouvre pour tirer, c'est le moment de la toucher
+        if (it.t > it.stay) { it.open = true; it.invuln = false; it.y -= 170 * sp; if (it.y < -60) it.dead = true; break; }
+        if (it.y < it.hoverY) it.y += 110 * sp;
+        it.x = Math.max(30, Math.min(W - 30, it.x + Math.sin(it.t * .9) * 50 * sp));
+        it.fireT -= sp;
+        if (it.fireT <= 0) {
+          it.open = !it.open; it.invuln = !it.open;
+          if (it.open) { if (it.y > 40 && it.y < player.y - 80) fan(it.x, it.y + 12, 3, .6, 210 + level * 6, '#7ad8ff', 6); it.fireT = 1.9; beep(900, .15, 'triangle', .05, 300); }
+          else { it.fireT = 2.1; beep(400, .12, 'square', .04, -100); }
+        }
+        break;
+      case 'flame':
+        // comète de feu (Forge) : se place au-dessus de la fusée, s'embrase, puis plonge tout droit en laissant un mur de flammes
+        if (!it.dash) {
+          if (it.y < it.hoverY) it.y += 150 * sp;
+          else {
+            const dx = nearest(it.x, it.y).x - it.x;
+            if (it.wait > .45) it.x += Math.sign(dx) * Math.min(Math.abs(dx), 120 * sp);
+            it.wait -= sp;
+            if (it.wait <= 0) { it.dash = true; beep(160, .5, 'sawtooth', .07, -60); }
+          }
+        } else {
+          it.y += 400 * sp;
+          it.trailT -= sp;
+          if (it.trailT <= 0 && it.y < H) { it.trailT = .045; shot(it.x + (Math.random() - .5) * 8, it.y - 12, 0, 0, '#ff7b2a', 7, { life: 1.3, fire: true }); }
+        }
+        break;
+      case 'healer':
+        // forgeron soigneur (Forge) : répare les aliens autour de lui ; quand personne n'est blessé, il lance du métal fondu
+        if (it.t > it.stay) { it.y -= 160 * sp; if (it.y < -60) it.dead = true; break; }
+        if (it.y < it.hoverY) it.y += 110 * sp;
+        it.x = Math.max(30, Math.min(W - 30, it.x + Math.sin(it.t * .7) * 40 * sp));
+        if (it.healFx > 0) it.healFx -= sp;
+        it.fireT -= sp;
+        if (it.fireT <= 0 && it.y > 20) {
+          it.fireT = 2.2; let n = 0;
+          for (const o of items) if (o !== it && o.kind === 'alien' && !o.boss && !o.dead && o.hp0 && Math.hypot(o.x - it.x, o.y - it.y) < 180) {
+            const top = o.hp0 * (o.duoHp ? DUO_HP : 1);
+            if (o.hp < top) { o.hp = Math.min(top, o.hp + 2); n++; pop(o.x, o.y - 18, '+2', '#7dff8a'); }
+          }
+          if (n) { it.healFx = .5; beep(660, .2, 'sine', .05, 400); }
+          else if (it.y < player.y - 100) { aimShot(it.x, it.y + 12, 200 + level * 6, '#ffb020', 6); beep(300, .15, 'square', .04, -100); }
+        }
+        break;
+      case 'web':
+        // araignée (Jungle) : se balance au bout de son fil et lance des toiles qui collent la fusée sur place
+        if (it.t > it.stay) { it.y -= 160 * sp; if (it.y < -60) it.dead = true; break; }
+        if (it.y < it.hoverY) it.y += 100 * sp;
+        it.x = Math.max(30, Math.min(W - 30, it.x + Math.sin(it.t * 1.2) * 40 * sp));
+        it.fireT -= sp;
+        if (it.fireT <= 0 && it.y > 40 && it.y < player.y - 80) {
+          const pl = nearest(it.x, it.y), dx = pl.x - it.x, dy = pl.y - it.y, d = Math.hypot(dx, dy) || 1;
+          shot(it.x, it.y + 12, dx / d * 230, dy / d * 230, '#e6ffd0', 8, { glue: 1.3, web: true });
+          it.fireT = 2.6; beep(240, .25, 'triangle', .05, -120);
+        }
+        break;
+      case 'thorn':
+        // hérisson (Jungle) : descend en roulant ; chaque coup reçu lui fait lancer des épines (voir damage)
+        it.y += it.vy * speed * sp;
+        it.x += Math.sin(it.t * 1.8) * 35 * sp;
+        if (it.thornT > 0) it.thornT -= sp;
+        break;
+      case 'spiral':
+        // toupie (Néant) : tourne sur elle-même et lâche une spirale de tirs à deux bras
+        if (it.t > it.stay && !(it.spin > 0)) { it.y -= 170 * sp; if (it.y < -60) it.dead = true; break; }
+        if (it.y < it.hoverY) it.y += 110 * sp;
+        if (it.spin > 0) {
+          it.spin -= sp; it.shotT -= sp; it.ang += sp * 4.2;
+          if (it.shotT <= 0) { it.shotT = .1; for (const s of [0, Math.PI]) eshot(it.x, it.y, Math.cos(it.ang + s) * 150, Math.sin(it.ang + s) * 150, '#ff4fd8', 5); }
+          if (it.spin <= 0) it.fireT = 2.6;
+        } else {
+          it.x = Math.max(30, Math.min(W - 30, it.x + Math.sin(it.t * .8) * 40 * sp));
+          it.fireT -= sp;
+          if (it.fireT <= 0 && it.y > 40 && it.y < player.y - 120) { it.spin = 1.2; it.shotT = 0; it.ang = Math.random() * 7; beep(300, .6, 'sawtooth', .05, 600); }
+        }
+        break;
+      case 'dark':
+        // éteigneur (Néant) : tant qu'il est là, l'espace s'assombrit, sauf autour des fusées et de lui
+        if (it.t > it.stay) { it.y -= 150 * sp; if (it.y < -60) it.dead = true; break; }
+        if (it.y < it.hoverY) it.y += 100 * sp;
+        it.x = Math.max(30, Math.min(W - 30, it.x + Math.sin(it.t * .6) * 50 * sp));
+        it.fireT -= sp;
+        if (it.fireT <= 0 && it.y > 40 && it.y < player.y - 100) { aimShot(it.x, it.y + 12, 180 + level * 5, '#4fe0f0', 6); it.fireT = 2.2; beep(200, .3, 'sine', .05, -80); }
         break;
       default: updateBoss(it, dt, slow);
     }
@@ -10645,7 +10801,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ctx.restore();
   }
 
-  // ===== 60 espèces d'aliens : 12 par monde =====
+  // ===== 80 espèces d'aliens : 16 par monde =====
   // chaque espèce garde un des comportements (type) et a son propre look
   // [id, nom, type, monde, couleur, accent, corps, yeux, dessus, dessous, côtés, bouche, motif]
   const SPECIES = [
@@ -10715,6 +10871,27 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ['carnivore', 'Plante carnivore', 'spore', 3, '#2f9a3a', '#ff4f6d', 'flower', 1, 'leaves', 'tentacles', 'none', 'fangs', 'none'],
     ['siphon', 'Siphon du vide', 'vortex', 4, '#4a2a7a', '#c86bff', 'star', 1, 'halo', 'none', 'none', 'none', 'glow'],
     ['gouffre', 'Gouffre vivant', 'vortex', 4, '#2a1a40', '#4fe0f0', 'blob', 3, 'tentacles', 'tentacles', 'none', 'teeth', 'glow'],
+    // deux nouveaux pouvoirs par monde : 2 espèces pour chacun
+    ['rebond', 'Rebondisseur', 'ricochet', 0, '#4fd8ff', '#ffd86b', 'round', 2, 'antennae', 'none', 'arms', 'smile', 'stripes'],
+    ['bille', 'Bille de comète', 'ricochet', 0, '#f3eefe', '#4f7dff', 'diamond', 1, 'halo', 'jet', 'none', 'o', 'glow'],
+    ['couveuse', 'Couveuse verte', 'nest', 0, '#7dff8a', '#ff7ad9', 'blob', 3, 'none', 'drip', 'none', 'o', 'spots'],
+    ['mamanbestiole', 'Maman bestiole', 'nest', 0, '#b6ff6b', '#ffd86b', 'fluffy', 3, 'antennae', 'legs', 'none', 'smile', 'none'],
+    ['stalactor', 'Stalactor', 'stalactite', 1, '#9fe8ff', '#ffffff', 'crystal', 1, 'ice', 'none', 'none', 'teeth', 'glow'],
+    ['givrier', 'Lanceur de glaçons', 'stalactite', 1, '#5aa0d8', '#e6f9ff', 'oval', 2, 'spikes', 'tail', 'fins', 'o', 'belly'],
+    ['tortue', 'Tortue de glace', 'shell', 1, '#4fd2a0', '#bfefff', 'round', 2, 'ice', 'legs', 'fins', 'beak', 'cracks'],
+    ['coquille', 'Coquille polaire', 'shell', 1, '#e6f9ff', '#7ad8ff', 'squid', 2, 'spikes', 'tentacles', 'none', 'o', 'spots'],
+    ['cometefeu', 'Comète de feu', 'flame', 2, '#ff7b2a', '#ffd86b', 'star', 2, 'flame', 'jet', 'none', 'fangs', 'glow'],
+    ['fuseemagma', 'Fusée de magma', 'flame', 2, '#e8303a', '#ffb020', 'oval', 2, 'flame', 'jet', 'fins', 'teeth', 'cracks'],
+    ['forgeron', 'Forgeron soigneur', 'healer', 2, '#8a5a40', '#7dff8a', 'round', 2, 'horns', 'legs', 'arms', 'smile', 'belly'],
+    ['golem', 'Golem réparateur', 'healer', 2, '#5a4a48', '#ffd86b', 'crystal', 2, 'flame', 'legs', 'arms', 'teeth', 'cracks'],
+    ['araignee', 'Araignée des lianes', 'web', 3, '#3a4a1a', '#9dff6b', 'round', 4, 'antennae', 'legs', 'arms', 'fangs', 'spots'],
+    ['tisseuse', 'Tisseuse de toile', 'web', 3, '#ffd86b', '#2a1a08', 'oval', 3, 'none', 'claws', 'arms', 'fangs', 'stripes'],
+    ['herisson', 'Hérisson à épines', 'thorn', 3, '#8a6a3a', '#ffd86b', 'round', 2, 'spikes', 'legs', 'none', 'smile', 'none'],
+    ['cactus', 'Cactus grincheux', 'thorn', 3, '#3fbf5a', '#ff7ad9', 'oval', 2, 'spikes', 'none', 'arms', 'teeth', 'stripes'],
+    ['toupie', 'Toupie du Néant', 'spiral', 4, '#ff4fd8', '#4fe0f0', 'star', 3, 'none', 'none', 'none', 'none', 'glitch'],
+    ['spirale', 'Spirale vivante', 'spiral', 4, '#7a3ab8', '#ffd86b', 'pixel', 2, 'halo', 'none', 'none', 'smile', 'glitch'],
+    ['eteigneur', 'Éteigneur', 'dark', 4, '#140a24', '#ffd86b', 'ghost', 2, 'halo', 'none', 'none', 'o', 'glow'],
+    ['mangelumiere', 'Mange-lumière', 'dark', 4, '#1a1030', '#4fe0f0', 'blob', 1, 'tentacles', 'tentacles', 'none', 'fangs', 'glow'],
   ].map(([id, name, type, world, col, acc, body, eyes = 2, top = 'none', bottom = 'none', side = 'none', mouth = 'none', pattern = 'none']) =>
     ({ id, name, type, world, col, acc, body, eyes, top, bottom, side, mouth, pattern }));
   // une espèce du monde en cours qui a ce comportement
@@ -10741,6 +10918,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       if (warn) { ctx.shadowColor = '#ff4f6d'; ctx.shadowBlur = 26; }
     }
     if (it.type === 'ghost') ctx.globalAlpha *= .45 + .4 * Math.abs(Math.sin(T * 3));
+    if (it.type === 'spiral' && it.spin > 0) ctx.rotate(it.ang);
+    if (it.type === 'flame' && !it.dash && it.y >= it.hoverY && !reduce) ctx.translate((Math.random() - .5) * 3, 0);
     // l'alien respire : il gonfle et se tasse doucement
     const br = Math.sin(T * 3) * .035 * wob;
     ctx.scale(k * (1 + br), k * (1 - br));
@@ -11016,13 +11195,70 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     main.restore();
   }
 
+  // ce qui se voit autour des nouveaux aliens : fil de l'araignée, carapace, rayons de soin, alerte de la comète de feu
+  function drawAlienExtra(it, t, front) {
+    ctx.save();
+    if (!front && it.type === 'web') {
+      ctx.strokeStyle = 'rgba(230, 255, 208, .55)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(it.x, 0); ctx.lineTo(it.x, it.y - it.r); ctx.stroke();
+    }
+    if (!front && it.type === 'healer' && it.healFx > 0) {
+      ctx.globalAlpha = Math.min(1, it.healFx * 2.5); ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+      for (const o of items) if (o !== it && o.kind === 'alien' && !o.boss && !o.dead && Math.hypot(o.x - it.x, o.y - it.y) < 180) { ctx.beginPath(); ctx.moveTo(it.x, it.y); ctx.lineTo(o.x, o.y); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
+    if (!front && it.type === 'healer') {
+      // un halo vert qui montre jusqu'où il soigne
+      ctx.globalAlpha = .18 + .08 * Math.sin(t / 200); ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(it.x, it.y, 180, 0, 7); ctx.stroke();
+    }
+    if (!front && it.type === 'flame' && !it.dash && it.y >= it.hoverY) {
+      // ligne d'alerte : il va plonger tout droit
+      ctx.strokeStyle = `rgba(255, 123, 42, ${.3 + .4 * Math.abs(Math.sin(t / 80))})`; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.moveTo(it.x, it.y + it.r); ctx.lineTo(it.x, H); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (front && it.type === 'shell' && it.invuln) {
+      // carapace de glace fermée : une bulle facettée
+      ctx.globalAlpha = .75; ctx.fillStyle = 'rgba(191, 239, 255, .28)'; ctx.strokeStyle = '#e6f9ff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + t / 900; ctx.lineTo(it.x + Math.cos(a) * it.r * 1.45, it.y + Math.sin(a) * it.r * 1.45); } ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 1; ctx.globalAlpha = .5;
+      ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + t / 900; ctx.moveTo(it.x, it.y); ctx.lineTo(it.x + Math.cos(a) * it.r * 1.45, it.y + Math.sin(a) * it.r * 1.45); } ctx.stroke();
+    }
+    if (front && it.type === 'spiral' && it.spin > 0) {
+      ctx.strokeStyle = '#ff4fd8'; ctx.lineWidth = 2.5; ctx.globalAlpha = .7;
+      for (const s of [0, Math.PI]) { ctx.beginPath(); ctx.arc(it.x, it.y, it.r * 1.5, it.ang + s, it.ang + s + 1.2); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  // éteigneur : l'espace s'assombrit, sauf un cercle de lumière autour des fusées et de l'éteigneur lui-même
+  let darkCv = null;
+  function drawDarkness() {
+    let k = 0;
+    for (const it of items) if (it.type === 'dark' && !it.dead && it.y > -20) k = Math.max(k, Math.min(1, it.t / .8, it.t > it.stay ? Math.max(0, 1 - (it.t - it.stay) * 1.5) : 1));
+    if (k <= 0) return;
+    const w = Math.max(1, Math.ceil(W / 2)), h = Math.max(1, Math.ceil(H / 2));
+    if (!darkCv) darkCv = document.createElement('canvas');
+    if (darkCv.width !== w || darkCv.height !== h) { darkCv.width = w; darkCv.height = h; }
+    const d = darkCv.getContext('2d');
+    d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, w, h);
+    d.fillStyle = `rgba(3, 1, 10, ${.72 * k})`; d.fillRect(0, 0, w, h);
+    d.globalCompositeOperation = 'destination-out'; d.scale(.5, .5);
+    const hole = (x, y, r) => { const g = d.createRadialGradient(x, y, r * .35, x, y, r); g.addColorStop(0, 'rgba(0, 0, 0, 1)'); g.addColorStop(1, 'rgba(0, 0, 0, 0)'); d.fillStyle = g; d.fillRect(x - r, y - r, r * 2, r * 2); };
+    for (const pl of rockets()) hole(pl.x, pl.y, 200);
+    for (const it of items) if (it.type === 'dark' && !it.dead) hole(it.x, it.y, 80);
+    ctx.drawImage(darkCv, 0, 0, W, H);
+  }
+
   function drawAlien(it, t) {
     if (it.type === 'beam') drawBeam(it);
+    if (NEW_POWERS[it.type]) drawAlienExtra(it, t, false);
     const sp = it.sp, col = sp ? sp.col : { chaser: '#7dff8a', saucer: '#7dff8a', kamikaze: '#ff4f6d', splitter: '#c86bff', ghost: '#d9d0ff', sniper: '#4fe0c8', bomber: '#ff9a3c' }[it.type] || '#7dff8a';
     const warn = it.type === 'kamikaze' && !it.dash && it.y >= it.hoverY;
     const m = it.r * (it.type === 'vortex' ? 3.3 : 2.1) + 8;
     shadeAt(it.x, it.y, it.r * 1.45 + 4, .28);
-    drawLit(() => drawAlienFlat(it, t), it.x, it.y, it.r * (sp && sp.body === 'saucer' ? 1.3 : 1), warn ? '#ff4f6d' : col, warn ? 26 : sp && sp.pattern === 'glow' ? 20 : 12, [it.x - m, it.y - m, it.x + m, it.y + m], { fade: true });
+    const burn = it.type === 'flame' && (it.dash || it.y >= it.hoverY);
+    drawLit(() => drawAlienFlat(it, t), it.x, it.y, it.r * (sp && sp.body === 'saucer' ? 1.3 : 1), warn ? '#ff4f6d' : burn ? '#ff7b2a' : col, warn || burn ? 26 : sp && sp.pattern === 'glow' ? 20 : 12, [it.x - m, it.y - m, it.x + m, it.y + m], { fade: true });
+    if (NEW_POWERS[it.type]) drawAlienExtra(it, t, true);
     drawAim(it);
   }
   // le cadre d'un boss : son corps, mais aussi sa traînée, son reflet (Glacia) et sa ligne de visée
@@ -11518,7 +11754,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     it.hp -= dmg; it.hitT = .08;
     // sous la moitié de sa vie, le boss lance sa réplique (le jeu continue)
     if (it.boss && !it.midSaid && it.hp > 0 && it.hp < it.maxHp / 2) { it.midSaid = true; const tk = TALK[it.def.id]; if (it.def.id === 'devoreur') clacAt = time + .4; else if (tk && tk.mid) bossSay(it.def, tk.mid); }
-    if (it.hp > 0) { if (dmg >= 1) burst(it.x, it.y, it.kind === 'rock' ? '#8f86b8' : it.boss ? it.def.col : '#7dff8a', 4, 120, 3); return; }
+    if (it.hp > 0) {
+      if (dmg >= 1) burst(it.x, it.y, it.kind === 'rock' ? '#8f86b8' : it.boss ? it.def.col : '#7dff8a', 4, 120, 3);
+      // le hérisson répond à chaque coup par une couronne d'épines
+      if (it.type === 'thorn' && !(it.thornT > 0) && it.y > 20 && it.y < player.y - 60) { it.thornT = .6; ring(it.x, it.y, 8, 170, Math.random(), '#ffd86b', 4); beep(900, .08, 'square', .04, 300); }
+      return;
+    }
     // le Phénix renaît une fois
     if (it.boss && it.def.revive && !it.revived) {
       it.revived = true; it.hp = it.maxHp * .5;
@@ -12972,8 +13213,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const bx = ni ? ni.k[0] : (keys['arrowright'] ? 1 : 0) - (keys['arrowleft'] ? 1 : 0), by = ni ? ni.k[1] : (keys['arrowdown'] ? 1 : 0) - (keys['arrowup'] ? 1 : 0);
     if (ni) target2 = ni.tg ? { x: ni.tg[0], y: ni.tg[1] } : (bx || by ? null : target2);
     if (p2.chill > 0) p2.chill -= dt;
+    if (p2.glue > 0) p2.glue -= dt;
     if (p2.hurt > 0) p2.hurt -= dt;
-    const cold = bossPw('freeze') || p2.chill > 0;
+    const cold = bossPw('freeze') || p2.chill > 0, stuck = p2.glue > 0;
     if (ni && ni.p && performance.now() - ni.at < 400) {
       // en ligne : le pote pilote sa fusée chez lui, on reprend sa position (sans attendre l'aller-retour)
       const k = Math.min(1, dt * 25), ox = p2.x;
@@ -12981,9 +13223,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       p2.vx = (p2.x - ox) / Math.max(dt, .001); p2.vy = 0;
     } else if (bx || by) {
       target2 = null;
-      const th = (hyper ? 3600 : 2600) * (cold ? .45 : 1);
+      const th = (hyper ? 3600 : 2600) * (stuck ? .12 : cold ? .45 : 1);
       p2.vx += bx * th * dt; p2.vy += by * th * dt; p2.vx *= .86; p2.vy *= .86;
-    } else if (target2) { const fz = cold ? .4 : 1; p2.vx = (target2.x - p2.x) * 10 * fz; p2.vy = (target2.y - p2.y) * 10 * fz; }
+    } else if (target2) { const fz = stuck ? .1 : cold ? .4 : 1; p2.vx = (target2.x - p2.x) * 10 * fz; p2.vy = (target2.y - p2.y) * 10 * fz; }
     else { p2.vx *= .86; p2.vy *= .86; }
     if (bossPw('gravity')) { const dx = boss.x - p2.x, dy = boss.y - p2.y, dd = Math.hypot(dx, dy) || 1; p2.x += dx / dd * (90 + boss.pw.tier * 40) * dt; p2.y += dy / dd * (90 + boss.pw.tier * 40) * dt; }
     if (!(ni && ni.p && performance.now() - ni.at < 400)) {
@@ -13078,8 +13320,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const ax = ((arrows && keys['arrowright']) || keys['d'] ? 1 : 0) - ((arrows && keys['arrowleft']) || keys['q'] || keys['a'] ? 1 : 0);
     const ay = ((arrows && keys['arrowdown']) || keys['s'] ? 1 : 0) - ((arrows && keys['arrowup']) || keys['z'] || keys['w'] ? 1 : 0);
     if (player.chill > 0) player.chill -= dt;
-    const chilled = player.chill > 0;
-    const thrust = (hyper ? 3600 : 2600) * (bossPw('freeze') || chilled ? .45 : 1);
+    if (player.glue > 0) player.glue -= dt;
+    const chilled = player.chill > 0, glued = player.glue > 0;
+    const thrust = (hyper ? 3600 : 2600) * (glued ? .12 : bossPw('freeze') || chilled ? .45 : 1);
     // siphons du Néant : la fusée est aspirée vers eux
     if (!player.ko) {
     for (const it of items) if (it.type === 'vortex' && !it.dead && it.y > 0 && it.t <= it.stay) {
@@ -13092,7 +13335,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       player.vx += ax * thrust * dt; player.vy += ay * thrust * dt;
       player.vx *= .86; player.vy *= .86;
     } else if (target) {
-      const fz = bossPw('freeze') || chilled ? .4 : 1;
+      const fz = glued ? .1 : bossPw('freeze') || chilled ? .4 : 1;
       player.vx = (target.x - player.x) * 10 * fz; player.vy = (target.y - player.y) * 10 * fz;
     } else { player.vx *= .86; player.vy *= .86; }
     player.x = Math.max(player.r, Math.min(W - player.r, player.x + player.vx * dt));
@@ -13392,6 +13635,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         b.fuse -= slow * dt;
         if (b.fuse <= 0) { const fc = b.fc || '#ff9a3c'; b.dead = true; ring(b.x, b.y, b.fn || 8, b.fs || 170, Math.random(), fc, 5); burst(b.x, b.y, fc, 10, 160, 3); beep(180, .15, 'square', .05, -80); continue; }
       }
+      // les flammes de la comète de feu restent un moment sur place, puis s'éteignent
+      if (b.life !== undefined) { b.life -= slow * dt; if (b.life <= 0) { b.dead = true; continue; } }
       if (b.y > H + 20 || b.y < -40 || b.x < -20 || b.x > W + 20) { b.dead = true; continue; }
       let blocked = false;
       for (const [rp, pw] of pwLive) {
@@ -13410,6 +13655,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       if (b.chill && Math.hypot(b.x - pl.x, b.y - pl.y) < pl.r + b.s - 1) {
         b.dead = true; burst(b.x, b.y, '#e6f9ff', 8, 120, 3);
         if (!invOf(pl)) { if (!(pl.chill > 0)) pop(pl.x, pl.y - 34, 'Gelée !', '#bfefff'); pl.chill = b.chill; beep(1600, .15, 'triangle', .05, -800); }
+        continue;
+      }
+      // toile d'araignée : ne fait pas perdre de vie, mais colle la fusée presque sur place
+      if (b.glue && Math.hypot(b.x - pl.x, b.y - pl.y) < pl.r + b.s - 1) {
+        b.dead = true; burst(b.x, b.y, '#e6ffd0', 8, 120, 3);
+        if (!invOf(pl)) { if (!(pl.glue > 0)) pop(pl.x, pl.y - 34, 'Collée !', '#e6ffd0'); pl.glue = b.glue; pl.chill = Math.max(pl.chill || 0, b.glue); beep(200, .2, 'triangle', .05, -60); }
         continue;
       }
       if (Math.hypot(b.x - pl.x, b.y - pl.y) < pl.r + (b.s || 5) - 1) {
@@ -13756,6 +14007,24 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath();
       for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3 + t / 300; ctx.moveTo(b.x - Math.cos(a) * sz, b.y - Math.sin(a) * sz); ctx.lineTo(b.x + Math.cos(a) * sz, b.y + Math.sin(a) * sz); }
       ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = .8; ctx.stroke(); ctx.lineCap = 'butt'; return;
+    }
+    if (b.ice) {
+      // stalactite : une pointe de glace vers le bas (elle clignote tant qu'elle attend)
+      if (b.wait > 0 && Math.floor(t / 90) % 2) ctx.globalAlpha = .55;
+      ctx.fillStyle = '#e6f9ff'; ctx.beginPath(); ctx.moveTo(b.x - sz, b.y - sz * 2.2); ctx.lineTo(b.x + sz, b.y - sz * 2.2); ctx.lineTo(b.x, b.y + sz * 1.6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#7ad8ff'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.globalAlpha = 1; return;
+    }
+    if (b.web) {
+      // toile : des fils en étoile et deux anneaux
+      ctx.strokeStyle = '#f2ffe6'; ctx.lineWidth = 1.3; ctx.beginPath();
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + t / 500; ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(a) * sz, b.y + Math.sin(a) * sz); }
+      ctx.moveTo(b.x + sz * .55, b.y); ctx.arc(b.x, b.y, sz * .55, 0, 7); ctx.moveTo(b.x + sz, b.y); ctx.arc(b.x, b.y, sz, 0, 7); ctx.stroke(); return;
+    }
+    if (b.fire) {
+      // flamme qui reste : elle danse et rapetisse en s'éteignant
+      const k = Math.min(1, (b.life || 0) / .4), f = reduce ? 0 : Math.sin(t / 50 + b.x) * 2;
+      ctx.fillStyle = '#ff4f1a'; ctx.beginPath(); ctx.moveTo(b.x - sz * k, b.y + sz * k); ctx.quadraticCurveTo(b.x - sz * k, b.y - sz * k, b.x + f, b.y - sz * 2.2 * k); ctx.quadraticCurveTo(b.x + sz * k, b.y - sz * k, b.x + sz * k, b.y + sz * k); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd86b'; ctx.beginPath(); ctx.ellipse(b.x, b.y, sz * .5 * k, sz * .8 * k, 0, 0, 7); ctx.fill(); return;
     }
     if (b.sq) { ctx.fillRect(b.x - sz, b.y - sz, sz * 2, sz * 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(b.x - sz * .4, b.y - sz * .4, sz * .8, sz * .8); return; }
     const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, sz);
@@ -17710,12 +17979,21 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       ctx.shadowBlur = 0;
 
       drawSig(t);
+      // éteigneur du Néant : tout s'assombrit sauf autour des fusées (les tirs ennemis restent bien visibles par-dessus)
+      drawDarkness();
       // tirs ennemis
       for (const b of ebullets) drawEBullet(b, t);
 
       // particules
       for (const p of parts) drawPart(p);
       ctx.globalAlpha = 1;
+      // fusée collée par une toile d'araignée
+      for (const pl of rockets()) if (pl.glue > 0 && state === 'play') {
+        ctx.save(); ctx.globalAlpha = Math.min(1, pl.glue * 2) * .85; ctx.strokeStyle = '#f2ffe6'; ctx.lineWidth = 1.4; ctx.beginPath();
+        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.moveTo(pl.x, pl.y); ctx.lineTo(pl.x + Math.cos(a) * 32, pl.y + Math.sin(a) * 32); }
+        for (const rr of [14, 24, 32]) { ctx.moveTo(pl.x + rr, pl.y); ctx.arc(pl.x, pl.y, rr, 0, 7); }
+        ctx.stroke(); ctx.restore();
+      }
 
       // fusée gelée par un souffleur de givre
       if (player.chill > 0 && state === 'play') {
