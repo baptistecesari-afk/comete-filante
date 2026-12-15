@@ -1625,20 +1625,46 @@ body.dfight #game { cursor: none; }
 .lvclaim small, .avinfo small { font-size: 12.5px; color: #efeaff; line-height: 1.3; }
 .lvclaim .play, .avinfo .play { flex: none; font-size: 14px; padding: 10px 14px; margin: 0; }
 .lvgot { margin: 0; font-size: 13.5px; color: #9dffd0; text-align: center; }
-.lvroad { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 88px; gap: 8px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
-.lvstep { scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 8px; border-radius: 14px; background: rgba(12, 8, 32, .5); border: 1px solid rgba(180, 170, 225, .25); text-align: center; }
-.lvstep > b { font-family: var(--display); font-weight: 400; font-size: 12px; color: var(--star); }
-.lvstep canvas, .lvshot { width: 58px; height: 58px; }
+.lvcine { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; overflow: hidden; cursor: var(--cur-clic);
+  background: radial-gradient(ellipse at 50% 42%, rgba(60, 36, 130, .95), rgba(10, 6, 30, .98) 70%); animation: lvcIn .5s ease-out both; }
+.lvcine[hidden] { display: none; }
+@keyframes lvcIn { from { opacity: 0; } }
+.lvcfx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lvcrays { position: absolute; left: 50%; top: 38%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax; pointer-events: none; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 216, 107, .11) 0deg 7deg, rgba(255, 216, 107, 0) 7deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 0, rgba(0, 0, 0, .6) 22%, transparent 55%); mask: radial-gradient(circle, #000 0, rgba(0, 0, 0, .6) 22%, transparent 55%);
+  animation: lvcRays 1s .5s ease-out forwards, lvcSpin 26s linear infinite; }
+@keyframes lvcRays { to { opacity: 1; } }
+@keyframes lvcSpin { to { transform: rotate(360deg); } }
+.lvcbox { position: relative; width: min(92vw, 25rem); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.lvcava { --xp: 0%; width: clamp(120px, 34vw, 160px); aspect-ratio: 1; border-radius: 50%; padding: 6px; box-sizing: border-box;
+  background: conic-gradient(from -90deg, #ffb35c, var(--star) var(--xp), rgba(255, 255, 255, .14) 0); box-shadow: 0 0 40px rgba(255, 216, 107, .45);
+  animation: lvcPop .7s .25s cubic-bezier(.3, 1.6, .5, 1) both; }
+.lvcava img { width: 100%; height: 100%; display: block; border-radius: 50%; background: #140e33; }
+@keyframes lvcPop { from { transform: scale(.2); opacity: 0; } }
+.lvckick { margin-top: 16px; font-family: var(--display); font-size: 15px; letter-spacing: .2em; text-transform: uppercase; color: #cfc6ff; animation: lvcUp .5s 1s both; }
+.lvcnum { font-family: var(--display); font-weight: 400; font-size: clamp(64px, 20vw, 96px); line-height: .95; color: var(--star);
+  text-shadow: 0 4px 0 #8a4a0a, 0 0 30px rgba(255, 216, 107, .8); animation: lvcUp .5s 1.1s both; }
+.lvcnum.bump { animation: lvcBump .55s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes lvcBump { 40% { transform: scale(1.35); } }
+@keyframes lvcUp { from { transform: translateY(18px); opacity: 0; } }
+.lvcname { margin: 0; font-size: 15px; color: #efeaff; animation: lvcUp .5s 1.2s both; }
+.lvcgifts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 14px 0 6px; min-height: 120px; }
+.lvcgift { width: 112px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 18px; box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03)), rgba(20, 14, 48, .85); border: 1.5px solid rgba(255, 216, 107, .6);
+  box-shadow: 0 0 22px rgba(255, 216, 107, .25); opacity: 0; transform: translateY(24px) scale(.8); transition: opacity .4s, transform .5s cubic-bezier(.3, 1.6, .5, 1); }
+.lvcgift.show { opacity: 1; transform: none; }
+.lvcgift.design { border-color: rgba(122, 216, 255, .75); box-shadow: 0 0 22px rgba(122, 216, 255, .35); }
+.lvcgift canvas, .lvcgift .lvshot, .lvcgift .coin { width: 64px; height: 64px; }
+.lvcgift .coin { margin: 0; }
+.lvcgift b { font-family: var(--display); font-weight: 400; font-size: 18px; color: var(--star); }
+.lvcgift.design b { font-size: 13px; color: #efeaff; }
+.lvcgift small { font-size: 11px; color: var(--muted); line-height: 1.2; }
+.lvcgo { margin-top: 8px; min-width: 210px; font-size: 20px; opacity: 0; transform: scale(.8); transition: opacity .35s, transform .4s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none; }
+.lvcgo.show { opacity: 1; transform: none; pointer-events: auto; }
 .lvshot { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .lvshot i { width: 7px; height: 30px; border-radius: 4px; background: linear-gradient(180deg, var(--s0), var(--s1) 50%, transparent); box-shadow: 0 0 12px var(--s1); }
 .lvshot i:last-child { transform: translateY(12px); }
-.lvstep small { font-size: 10px; color: var(--muted); line-height: 1.2; }
-.lvstep em { font-style: normal; font-size: 11.5px; font-weight: 700; line-height: 1.2; color: #efeaff; }
-.lvst { margin-top: 2px; font-style: normal; font-size: 10.5px; color: var(--muted); display: flex; align-items: center; gap: 3px; }
-.lvst .ic { width: 11px; height: 11px; }
-.lvstep:not(.got) canvas, .lvstep:not(.got) .lvshot { opacity: .6; }
-.lvstep.got { border-color: rgba(125, 255, 138, .55); background: rgba(40, 90, 60, .25); }
-.lvstep.got .lvst { color: #9dffd0; }
 .avgrid { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; }
 .avbtn { font: inherit; color: var(--ink); cursor: var(--cur-clic); -webkit-tap-highlight-color: transparent; position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 5px; border-radius: 14px; background: rgba(12, 8, 32, .5); border: 1.5px solid rgba(180, 170, 225, .25); transition: transform .15s; }
 .avbtn:hover { transform: translateY(-2px); }
@@ -2321,6 +2347,18 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   </div>
 </div>
 
+<div class="lvcine" id="lvCine" hidden role="dialog" aria-modal="true" aria-labelledby="lvcNum">
+  <canvas class="lvcfx" id="lvcFx" aria-hidden="true"></canvas>
+  <div class="lvcrays" aria-hidden="true"></div>
+  <div class="lvcbox">
+    <div class="lvcava" id="lvcAva"><img id="lvcImg" alt="" draggable="false"></div>
+    <small class="lvckick">Niveau supérieur</small>
+    <b class="lvcnum" id="lvcNum">2</b>
+    <p class="lvcname" id="lvcName"></p>
+    <div class="lvcgifts" id="lvcGifts"></div>
+    <button type="button" class="play lvcgo" id="lvcGo">Récolter</button>
+  </div>
+</div>
 <div class="chestfx" id="chestFx" hidden>
   <canvas id="chestCv" aria-hidden="true"></canvas>
   <div class="chestprize" id="chestPrize" hidden>
@@ -19731,7 +19769,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const lvlDesigns = L => Object.entries(LVL_ITEM).filter(([, l]) => l === L).map(([k]) => k.split(':'));
   const LVL_STEPS = [...new Set(Object.values(LVL_ITEM))].sort((a, b) => a - b);
   const lvlToClaim = () => Math.max(0, pilotLevel().L - stats.lvl);
-  function claimLevels() {
+  function claimLevels(fromCine) {
     const L = pilotLevel().L;
     if (L <= stats.lvl) return;
     let gain = 0; const got = [];
@@ -19742,6 +19780,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     stats.lvl = L; shop.credits += gain;
     saveShop(); saveStats();
     beep(523, .08, 'triangle', .1); setTimeout(() => beep(784, .1, 'triangle', .1), 80); setTimeout(() => beep(1046, .2, 'triangle', .1), 160);
+    if (fromCine) return;
     mProfMsg = `+${mFmt(gain)} ✦` + (got.length ? ` · nouveau design : ${got.join(', ')} (à équiper au Hangar)` : '');
     renderHome(); renderProfil();
   }
@@ -19763,6 +19802,87 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const hms = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min ${String(s % 60).padStart(2, '0')}`; };
   // monde affiché par les flèches (un monde fermé se montre grisé, avec un cadenas)
   let mWorld = startWorld;
+  // ----- cinématique de changement de niveau : elle se lance dès qu'on revient au menu avec un nouveau niveau -----
+  let lvc = null;
+  function maybeLvlCine() {
+    if (!lvlToClaim() || lvc) return;
+    setTimeout(() => { if (lvlToClaim() && !lvc && !$('menu').hidden && state === 'menu' && $('lvCine').hidden && $('chestFx').hidden && $('mSheet').hidden && $('naming').hidden && $('cine').hidden) openLvlCine(); }, 450);
+  }
+  function openLvlCine() {
+    initAudio();
+    const from = stats.lvl, to = pilotLevel().L;
+    let sum = 0; const des = [];
+    for (let l = from + 1; l <= to; l++) { sum += lvlGift(l); des.push(...lvlDesigns(l)); }
+    const el = $('lvCine'), cv = $('lvcFx');
+    const d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d);
+    $('lvcImg').src = avatarSrc(cfg.avatar);
+    $('lvcNum').textContent = from; $('lvcNum').classList.remove('bump');
+    $('lvcName').textContent = to - from > 1 ? `${cfg.name} gagne ${to - from} niveaux d'un coup !` : `Bravo ${cfg.name}, tu passes au niveau ${to} !`;
+    $('lvcGifts').innerHTML = `<div class="lvcgift"><i class="coin"></i><b>+${mFmt(sum)}</b><small>Astros</small></div>`
+      + des.map(([k, id]) => { const it = byId(CATS.find(c => c.key === k).list, id);
+        return `<div class="lvcgift design">${k === 'shot' ? `<span class="lvshot" style="--s0:${it.c[0]};--s1:${it.c[1]}"><i></i><i></i></span>` : `<canvas width="128" height="128" data-lv="${k}:${id}" aria-hidden="true"></canvas>`}<b>${it.name}</b><small>Nouveau design · ${LV_KIND[k]}</small></div>`; }).join('');
+    $('lvcGo').classList.remove('show');
+    $('lvcAva').style.setProperty('--xp', '0%');
+    el.hidden = false;
+    lvc = { t0: performance.now(), from, to, parts: [], step: 0, shown: false, num: from };
+    beep(392, .14, 'triangle', .08);
+    requestAnimationFrame(lvcLoop);
+  }
+  function lvcBurst(x, y, n, sp) {
+    const cols = ['#ffffff', '#ffd86b', '#fff2b0', '#ff9ec0', '#7ad8ff', '#c86bff'];
+    for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = sp * (.25 + Math.random() * .75); lvc.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * .2, life: 1.2 + Math.random(), max: 2.2, col: cols[i % cols.length], z: 1.5 + Math.random() * 3, star: Math.random() < .45 }); }
+  }
+  function lvcLoop(now) {
+    if (!lvc) return;
+    const T = now - lvc.t0, cv = $('lvcFx'), k = cv.getContext('2d'), d = cv.width / innerWidth;
+    const ar = $('lvcAva').getBoundingClientRect(), cx = (ar.left + ar.width / 2) * d, cy = (ar.top + ar.height / 2) * d;
+    // l'anneau se remplit, puis le chiffre du niveau monte
+    $('lvcAva').style.setProperty('--xp', `${Math.min(100, Math.max(0, (T - 500) / 7))}%`);
+    if (T > 1250 && !lvc.shown) {
+      const steps = lvc.to - lvc.from, every = Math.max(90, Math.min(260, 900 / steps));
+      const n = Math.min(lvc.to, lvc.from + Math.floor((T - 1250) / every) + 1);
+      if (n !== lvc.num) {
+        lvc.num = n; $('lvcNum').textContent = n; $('lvcNum').classList.remove('bump'); void $('lvcNum').offsetWidth; $('lvcNum').classList.add('bump');
+        beep(523 + (n - lvc.from) * 40, .1, 'triangle', .08);
+        if (n === lvc.to) {
+          lvc.shown = true; lvc.end = T;
+          if (!reduce) { lvcBurst(cx, cy, 140, 620 * d); lvcBurst(cx, cy, 60, 320 * d); }
+          [659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => beep(f, .25, 'triangle', .1), i * 90));
+          $('lvCine').querySelectorAll('.lvcgift').forEach((g, i) => setTimeout(() => { g.classList.add('show'); beep(880 + i * 120, .08, 'triangle', .06); }, 450 + i * 260));
+          setTimeout(() => { $('lvcGo').classList.add('show'); $('lvcGo').focus(); }, 650 + $('lvCine').querySelectorAll('.lvcgift').length * 260);
+        }
+      }
+    }
+    // étincelles qui tombent
+    k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, cv.width, cv.height);
+    if (!reduce && lvc.shown && Math.random() < .5) lvc.parts.push({ x: Math.random() * cv.width, y: -10, vx: (Math.random() - .5) * 40 * d, vy: (80 + Math.random() * 80) * d, life: 4, max: 4, col: ['#ffd86b', '#ffffff', '#ff9ec0', '#7ad8ff'][Math.floor(Math.random() * 4)], z: 1 + Math.random() * 2, star: true });
+    k.globalCompositeOperation = 'lighter';
+    lvc.parts = lvc.parts.filter(p => {
+      p.life -= 1 / 60; p.x += p.vx / 60; p.y += p.vy / 60; p.vy += 260 * d / 60; p.vx *= .985;
+      if (p.life <= 0) return false;
+      k.globalAlpha = Math.min(1, p.life / p.max * 1.6); k.fillStyle = p.col; const z = p.z * d;
+      if (p.star) { k.beginPath(); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4 + p.life * 3, r = j % 2 ? z * .4 : z * 1.6; k.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); } k.closePath(); k.fill(); }
+      else { k.beginPath(); k.arc(p.x, p.y, z, 0, 7); k.fill(); }
+      return true;
+    });
+    k.globalAlpha = 1; k.globalCompositeOperation = 'source-over';
+    // aperçu des nouveaux designs : la fusée qui flotte avec sa couleur ou son aura
+    for (const c of $('lvCine').querySelectorAll('canvas[data-lv]')) { const [key, id] = c.dataset.lv.split(':'); drawItemPv(c.getContext('2d'), c.width, c.height, key, id, now); }
+    requestAnimationFrame(lvcLoop);
+  }
+  // toucher l'écran pendant la cinématique la fait aller directement à la fin
+  $('lvCine').addEventListener('click', e => {
+    if (!lvc || e.target.closest('#lvcGo')) return;
+    if (!lvc.shown) lvc.t0 = performance.now() - 1250 - 2000;
+  });
+  $('lvcGo').onclick = () => {
+    if (!lvc) return;
+    claimLevels(true);
+    const r = $('lvcGo').getBoundingClientRect(), d = $('lvcFx').width / innerWidth;
+    if (!reduce) lvcBurst((r.left + r.width / 2) * d, r.top * d, 70, 420 * d);
+    $('lvcGo').classList.remove('show');
+    setTimeout(() => { $('lvCine').hidden = true; lvc = null; renderHome(); }, reduce ? 0 : 650);
+  };
   function renderHome() {
     if (!$('mHome')) return;
     // barre du haut
@@ -19774,6 +19894,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     $('mProfile').setAttribute('aria-label', `Profil : ${cfg.name}, niveau ${lv.L}` + (lvlToClaim() ? ', récompense de niveau à récolter' : ''));
     if ($('mAva').getAttribute('src') !== avatarSrc(cfg.avatar)) $('mAva').src = avatarSrc(cfg.avatar);
     $('mLvlDot').hidden = !lvlToClaim();
+    maybeLvlCine();
     $('mCredits').textContent = mFmt(shop.credits);
     // le monde
     const i = mWorld, w = WORLDS[i], open = i < worldsOpen, won = w.bosses.filter(d => beaten.includes(d.id)).length;
@@ -19890,12 +20011,6 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       for (let l = stats.lvl + 1; l <= lv.L; l++) { sum += lvlGift(l); for (const [k, id] of lvlDesigns(l)) des.push(byId(CATS.find(c => c.key === k).list, id).name); }
       h += `<div class="lvclaim"><div><b>${todo > 1 ? `${todo} niveaux gagnés !` : `Niveau ${lv.L} atteint !`}</b><small>+${mFmt(sum)} ✦${des.length ? ' + nouveau design : ' + des.join(', ') : ''}</small></div><button type="button" class="play" id="mLvlClaim">Récolter</button></div>`;
     } else if (mProfMsg) h += `<p class="lvgot">${mProfMsg}</p>`;
-    // les nouveaux designs des niveaux 5, 10, 15, 20, 30, 40 et 50
-    h += `<h3 class="mph">Designs de niveau</h3><div class="lvroad">` + LVL_STEPS.map(l => {
-      const [k, id] = lvlDesigns(l)[0], it = byId(CATS.find(c => c.key === k).list, id), got = shop.owned.includes(k + ':' + id);
-      const pv = k === 'shot' ? `<span class="lvshot" style="--s0:${it.c[0]};--s1:${it.c[1]}"><i></i><i></i></span>` : `<canvas width="128" height="128" data-lv="${k}:${id}" aria-hidden="true"></canvas>`;
-      return `<div class="lvstep${got ? ' got' : ''}"><b>Niveau ${l}</b>${pv}<small>${LV_KIND[k]}</small><em>${it.name}</em><i class="lvst">${got ? ICO('check', 'flat') + 'Gagné' : lv.L >= l ? 'À récolter' : ICO('lock', 'flat') + 'Niveau ' + l}</i></div>`;
-    }).join('') + `</div>`;
     // les têtes de profil
     h += `<h3 class="mph">Ta tête de profil</h3><div class="avgrid" role="group" aria-label="Têtes de profil">` + AVATARS.map(a => {
       const own = owns('avatar', a.id), on = cfg.avatar === a.id, box = boxOnly('avatar', a.id);
@@ -19911,9 +20026,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       + `<button type="button" class="ghost" id="mProfHangar">${ICO('hangar')} Changer de nom au Hangar</button>`;
     $('mProfil').innerHTML = h;
     $('mProfHangar').onclick = () => { mSheetClose(); mTab('hangar'); };
-    // aperçu des designs : la fusée avec la couleur ou l'aura
     if (sel) $('mProfil').querySelector('.avinfo').scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
-    for (const c of $('mProfil').querySelectorAll('canvas[data-lv]')) { const [k, id] = c.dataset.lv.split(':'); drawItemPv(c.getContext('2d'), c.width, c.height, k, id, 0); }
   }
   $('mProfil').addEventListener('click', e => {
     if (e.target.closest('#mLvlClaim')) { claimLevels(); return; }
