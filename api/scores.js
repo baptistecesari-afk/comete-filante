@@ -6,7 +6,7 @@
 const envEnding = ends => { for (const e of ends) { const k = Object.keys(process.env).find(n => n.endsWith(e) && !n.includes('READ_ONLY')); if (k) return process.env[k]; } };
 const DB_URL = envEnding(['KV_REST_API_URL', 'REDIS_REST_URL']);
 const DB_TOKEN = envEnding(['KV_REST_API_TOKEN', 'REDIS_REST_TOKEN']);
-const SCORES = 'cf:scores', OWNERS = 'cf:owners', NAMES = 'cf:names';
+const SCORES = 'cf:scores', OWNERS = 'cf:owners', NAMES = 'cf:names', LOOKS = 'cf:sosies';
 
 async function redis(cmd) {
   const r = await fetch(DB_URL, {
@@ -32,6 +32,32 @@ const slowDown = res => { res.setHeader('Retry-After', '60'); return res.status(
 // lettres, chiffres, espaces, tirets et points, 16 caractères au plus
 const clean = name => String(name || '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
+// noms interdits : des enfants jouent et le classement est public. On compare sans accents, sans chiffres déguisés (3 = e, 0 = o…)
+// et sans lettres répétées. Les mots longs sont cherchés partout dans le nom, les mots courts seulement comme mot entier
+// (pour ne pas bloquer « Constance », « calcul » ou « habite »).
+const BAD_ANY = ['connard', 'connasse', 'encule', 'salope', 'salaud', 'merde', 'batard', 'petasse', 'couille', 'branleur', 'suceur', 'trouduc',
+  'enfoire', 'niquetamere', 'niquetonpere', 'tamere', 'pouffiase', 'negre', 'bougnoul', 'youpin', 'gouine', 'violeur', 'pedophile', 'nazi', 'hitler',
+  'fuck', 'bitch', 'nigger', 'nigga', 'whore', 'pussy', 'asshole', 'motherfucker', 'cunt', 'porno', 'penis', 'vagin'];
+const BAD_WORD = ['con', 'cons', 'conne', 'cul', 'pute', 'putes', 'bite', 'pd', 'pede', 'fdp', 'ntm', 'nique', 'niquer', 'tapette', 'chatte', 'suce',
+  'zizi', 'viol', 'sexe', 'sex', 'porn', 'fag', 'dick', 'cock', 'shit', 'slut'];
+const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[0134578@$€!|]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', $: 's', '€': 'e', '!': 'i', '|': 'i' }[c]))
+  .replace(/(.)\1+/g, '$1');
+function badName(name) {
+  const words = plain(name).split(/[^a-z]+/).filter(Boolean), all = words.join('');
+  const sq = w => w.replace(/(.)\1+/g, '$1');
+  return BAD_ANY.some(b => all.includes(sq(b))) || words.some(w => BAD_WORD.includes(w)) || BAD_WORD.includes(all);
+}
+
+// un nom ne peut être pris qu'une fois, même écrit autrement : « Vibe », « VIBE », « Vibé », « V1be » ou « Vi-be » sont le même nom
+const lookOf = name => name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[013457]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' }[c])).replace(/[^a-z0-9]/g, '');
+// les noms enregistrés avant cette règle sont ajoutés une seule fois à la liste des sosies (le premier arrivé garde le nom)
+async function fillLooks() {
+  if (Number(await redis(['HLEN', LOOKS])) >= Number(await redis(['HLEN', OWNERS]))) return;
+  for (const k of await redis(['HKEYS', OWNERS])) await redis(['HSETNX', LOOKS, lookOf(k), k]);
+}
+
 async function rankOf(key) {
   const rank = await redis(['ZREVRANK', SCORES, key]);
   if (rank === null) return null;
@@ -55,7 +81,8 @@ module.exports = async (req, res) => {
       const raw = await redis(['ZREVRANGE', SCORES, 0, 49, 'WITHSCORES']);
       const keys = raw.filter((_, i) => i % 2 === 0);
       const shown = keys.length ? await redis(['HMGET', NAMES, ...keys]) : [];
-      const top = keys.map((k, i) => ({ name: shown[i] || k, score: Number(raw[i * 2 + 1]) }));
+      // un nom interdit déjà enregistré avant le filtre n'est plus montré
+      const top = keys.map((k, i) => ({ name: shown[i] || k, score: Number(raw[i * 2 + 1]) })).filter(x => !badName(x.name));
       const name = clean(req.query && req.query.name);
       const me = name ? await rankOf(name.toLowerCase()) : null;
       const total = await redis(['ZCARD', SCORES]);
@@ -71,10 +98,27 @@ module.exports = async (req, res) => {
       const token = String(body.token || '').slice(0, 64), score = Math.floor(Number(body.score));
       if (name.length < 2) return res.status(400).json({ error: 'Ton nom doit avoir au moins 2 lettres.' });
       if (token.length < 16) return res.status(400).json({ error: 'Code joueur invalide.' });
+      // droit à l'effacement (RGPD) : le joueur retire son nom et son score, avec son code secret
+      if (body.action === 'delete') {
+        if (await redis(['HGET', OWNERS, key]) !== token) return res.status(403).json({ error: 'Ce nom n\'est pas à toi.' });
+        await redis(['ZREM', SCORES, key]); await redis(['HDEL', NAMES, key]); await redis(['HDEL', OWNERS, key]);
+        if (await redis(['HGET', LOOKS, lookOf(key)]) === key) await redis(['HDEL', LOOKS, lookOf(key)]);
+        return res.status(200).json({ deleted: true });
+      }
+      if (badName(name)) return res.status(400).json({ error: 'Ce nom n\'est pas autorisé. Choisis un nom gentil !' });
       if (!Number.isFinite(score) || score < 0 || score > 5000000) return res.status(400).json({ error: 'Score invalide.' });
       // le premier joueur qui prend un nom le garde, grâce à son code secret
       // pas plus de 10 nouveaux noms par jour depuis la même adresse (sinon quelqu'un pourrait réserver tous les noms)
       if (!(await redis(['HEXISTS', OWNERS, key])) && await tooMany(req, 'nom', 10, 86400)) return res.status(429).json({ error: 'Trop de nouveaux noms aujourd\'hui. Réessaie demain.' });
+      // un nom déjà pris, même écrit un peu autrement, reste à son premier joueur
+      if (!(await redis(['HEXISTS', OWNERS, key]))) {
+        await fillLooks();
+        const look = lookOf(name);
+        if (!look) return res.status(400).json({ error: 'Ton nom doit avoir au moins 2 lettres.' });
+        await redis(['HSETNX', LOOKS, look, key]);
+        const holder = await redis(['HGET', LOOKS, look]);
+        if (holder !== key && await redis(['HGET', OWNERS, holder]) !== token) return res.status(409).json({ error: 'Ce nom est déjà pris par un autre joueur. Choisis-en un autre.' });
+      }
       await redis(['HSETNX', OWNERS, key, token]);
       if (await redis(['HGET', OWNERS, key]) !== token) return res.status(409).json({ error: 'Ce nom est déjà pris par un autre joueur. Choisis-en un autre.' });
       await redis(['HSET', NAMES, key, name]);
