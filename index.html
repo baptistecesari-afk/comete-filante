@@ -2443,6 +2443,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     <div class="rankme" id="rankMe" hidden></div>
     <ol class="ranklist" id="rankList"></ol>
     <div class="row">
+      <button class="ghost small" id="rankErase" type="button" hidden>Effacer mon nom</button>
       <button class="ghost small" id="rankRefresh">Actualiser</button>
       <button class="play" id="rankBack">Retour</button>
     </div>
@@ -12965,7 +12966,22 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function renderRankJoin() {
     $('rankName').value = joueur ? joueur.name : (cfg.name || '');
     $('rankJoin').textContent = joueur ? 'Changer de nom' : 'Entrer dans le classement';
+    $('rankErase').hidden = !joueur; $('rankErase').textContent = 'Effacer mon nom'; eraseAsk = 0;
   }
+  // droit à l'effacement : le joueur retire son nom et son score du classement (il faut toucher deux fois, pour ne pas le faire par erreur)
+  let eraseAsk = 0;
+  $('rankErase').onclick = async () => {
+    if (!joueur) return;
+    if (performance.now() - eraseAsk > 4000) { eraseAsk = performance.now(); $('rankErase').textContent = 'Sûr ? Touche encore pour effacer'; return; }
+    $('rankMsg').textContent = 'Effacement…';
+    try {
+      await rankCall('POST', { action: 'delete', name: joueur.name, token: joueur.token });
+      joueur = null;
+      try { lsSet('comete-joueur', 'null'); } catch (e) {}
+      renderRankJoin(); $('rankMe').hidden = true; await loadRanking();
+      $('rankMsg').textContent = 'Ton nom et ton score ont été effacés du classement.';
+    } catch (e) { $('rankMsg').textContent = e.message; eraseAsk = 0; $('rankErase').textContent = 'Effacer mon nom'; }
+  };
   async function openRanking() {
     initAudio();
     state = 'hangar'; for (const id of ['menu', 'over']) $(id).hidden = true; $('rankPanel').hidden = false;

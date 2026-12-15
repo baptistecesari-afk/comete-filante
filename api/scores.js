@@ -32,6 +32,23 @@ const slowDown = res => { res.setHeader('Retry-After', '60'); return res.status(
 // lettres, chiffres, espaces, tirets et points, 16 caractères au plus
 const clean = name => String(name || '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
+// noms interdits : des enfants jouent et le classement est public. On compare sans accents, sans chiffres déguisés (3 = e, 0 = o…)
+// et sans lettres répétées. Les mots longs sont cherchés partout dans le nom, les mots courts seulement comme mot entier
+// (pour ne pas bloquer « Constance », « calcul » ou « habite »).
+const BAD_ANY = ['connard', 'connasse', 'encule', 'salope', 'salaud', 'merde', 'batard', 'petasse', 'couille', 'branleur', 'suceur', 'trouduc',
+  'enfoire', 'niquetamere', 'niquetonpere', 'tamere', 'pouffiase', 'negre', 'bougnoul', 'youpin', 'gouine', 'violeur', 'pedophile', 'nazi', 'hitler',
+  'fuck', 'bitch', 'nigger', 'nigga', 'whore', 'pussy', 'asshole', 'motherfucker', 'cunt', 'porno', 'penis', 'vagin'];
+const BAD_WORD = ['con', 'cons', 'conne', 'cul', 'pute', 'putes', 'bite', 'pd', 'pede', 'fdp', 'ntm', 'nique', 'niquer', 'tapette', 'chatte', 'suce',
+  'zizi', 'viol', 'sexe', 'sex', 'porn', 'fag', 'dick', 'cock', 'shit', 'slut'];
+const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[0134578@$€!|]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', $: 's', '€': 'e', '!': 'i', '|': 'i' }[c]))
+  .replace(/(.)\1+/g, '$1');
+function badName(name) {
+  const words = plain(name).split(/[^a-z]+/).filter(Boolean), all = words.join('');
+  const sq = w => w.replace(/(.)\1+/g, '$1');
+  return BAD_ANY.some(b => all.includes(sq(b))) || words.some(w => BAD_WORD.includes(w)) || BAD_WORD.includes(all);
+}
+
 async function rankOf(key) {
   const rank = await redis(['ZREVRANK', SCORES, key]);
   if (rank === null) return null;
@@ -55,7 +72,8 @@ module.exports = async (req, res) => {
       const raw = await redis(['ZREVRANGE', SCORES, 0, 49, 'WITHSCORES']);
       const keys = raw.filter((_, i) => i % 2 === 0);
       const shown = keys.length ? await redis(['HMGET', NAMES, ...keys]) : [];
-      const top = keys.map((k, i) => ({ name: shown[i] || k, score: Number(raw[i * 2 + 1]) }));
+      // un nom interdit déjà enregistré avant le filtre n'est plus montré
+      const top = keys.map((k, i) => ({ name: shown[i] || k, score: Number(raw[i * 2 + 1]) })).filter(x => !badName(x.name));
       const name = clean(req.query && req.query.name);
       const me = name ? await rankOf(name.toLowerCase()) : null;
       const total = await redis(['ZCARD', SCORES]);
@@ -71,6 +89,13 @@ module.exports = async (req, res) => {
       const token = String(body.token || '').slice(0, 64), score = Math.floor(Number(body.score));
       if (name.length < 2) return res.status(400).json({ error: 'Ton nom doit avoir au moins 2 lettres.' });
       if (token.length < 16) return res.status(400).json({ error: 'Code joueur invalide.' });
+      // droit à l'effacement (RGPD) : le joueur retire son nom et son score, avec son code secret
+      if (body.action === 'delete') {
+        if (await redis(['HGET', OWNERS, key]) !== token) return res.status(403).json({ error: 'Ce nom n\'est pas à toi.' });
+        await redis(['ZREM', SCORES, key]); await redis(['HDEL', NAMES, key]); await redis(['HDEL', OWNERS, key]);
+        return res.status(200).json({ deleted: true });
+      }
+      if (badName(name)) return res.status(400).json({ error: 'Ce nom n\'est pas autorisé. Choisis un nom gentil !' });
       if (!Number.isFinite(score) || score < 0 || score > 5000000) return res.status(400).json({ error: 'Score invalide.' });
       // le premier joueur qui prend un nom le garde, grâce à son code secret
       // pas plus de 10 nouveaux noms par jour depuis la même adresse (sinon quelqu'un pourrait réserver tous les noms)
