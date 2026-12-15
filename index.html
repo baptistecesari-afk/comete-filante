@@ -12075,6 +12075,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     for (const c of CATS) if (!owns(c.key, cfg[c.key])) cfg[c.key] = DEFAULT[c.key];
     if (cfg.pet && !petOwned(cfg.pet)) cfg.pet = '';
     reset(); state = 'play'; bump('parties');
+    askTicket();
     for (const id of ['menu', 'over', 'paused', 'hangar', 'story', 'help']) $(id).hidden = true;
     $('cine').hidden = true;
     resetScenery(true);
@@ -12944,10 +12945,20 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (!res.ok) throw new Error(j.error || 'Le classement ne répond pas.');
     return j;
   }
+  // anti-triche : au décollage d'une partie solo, le serveur donne un ticket ; le record de cette partie ne compte qu'avec lui
+  let runTicket = null;
+  function askTicket() {
+    runTicket = null;
+    if (duo || netRole) return;
+    const before = best;
+    rankCall('POST', { action: 'partie' }).then(j => { if (typeof j.partie === 'string') runTicket = { id: j.partie, before }; }).catch(() => {});
+  }
+  // le ticket n'est joint que si la dernière partie a battu le record (il ne sert qu'une fois)
+  const recordTicket = () => { const t = runTicket && best > runTicket.before ? runTicket.id : null; if (t) runTicket = null; return t || undefined; };
   // envoie le record du joueur (le serveur garde seulement le meilleur)
   async function sendRecord() {
     if (!joueur || best <= 0) return null;
-    try { return await rankCall('POST', { name: joueur.name, token: joueur.token, score: best }); } catch (e) { return null; }
+    try { return await rankCall('POST', { name: joueur.name, token: joueur.token, score: best, partie: recordTicket() }); } catch (e) { return null; }
   }
   function showRankMe(me, total) {
     const box = $('rankMe');
@@ -13001,7 +13012,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const next = { name, token: joueur ? joueur.token : newToken() };
     $('rankMsg').textContent = 'Inscription…';
     try {
-      await rankCall('POST', { name: next.name, token: next.token, score: Math.max(0, best) });
+      await rankCall('POST', { name: next.name, token: next.token, score: Math.max(0, best), partie: recordTicket() });
       joueur = next;
       try { lsSet('comete-joueur', JSON.stringify(joueur)); } catch (e) {}
       renderRankJoin(); beep(880, .15, 'triangle', .1);
