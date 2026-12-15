@@ -6,7 +6,7 @@
 const envEnding = ends => { for (const e of ends) { const k = Object.keys(process.env).find(n => n.endsWith(e) && !n.includes('READ_ONLY')); if (k) return process.env[k]; } };
 const DB_URL = envEnding(['KV_REST_API_URL', 'REDIS_REST_URL']);
 const DB_TOKEN = envEnding(['KV_REST_API_TOKEN', 'REDIS_REST_TOKEN']);
-const SCORES = 'cf:scores', OWNERS = 'cf:owners', NAMES = 'cf:names';
+const SCORES = 'cf:scores', OWNERS = 'cf:owners', NAMES = 'cf:names', LOOKS = 'cf:sosies';
 
 async function redis(cmd) {
   const r = await fetch(DB_URL, {
@@ -47,6 +47,15 @@ function badName(name) {
   const words = plain(name).split(/[^a-z]+/).filter(Boolean), all = words.join('');
   const sq = w => w.replace(/(.)\1+/g, '$1');
   return BAD_ANY.some(b => all.includes(sq(b))) || words.some(w => BAD_WORD.includes(w)) || BAD_WORD.includes(all);
+}
+
+// un nom ne peut être pris qu'une fois, même écrit autrement : « Vibe », « VIBE », « Vibé », « V1be » ou « Vi-be » sont le même nom
+const lookOf = name => name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[013457]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' }[c])).replace(/[^a-z0-9]/g, '');
+// les noms enregistrés avant cette règle sont ajoutés une seule fois à la liste des sosies (le premier arrivé garde le nom)
+async function fillLooks() {
+  if (Number(await redis(['HLEN', LOOKS])) >= Number(await redis(['HLEN', OWNERS]))) return;
+  for (const k of await redis(['HKEYS', OWNERS])) await redis(['HSETNX', LOOKS, lookOf(k), k]);
 }
 
 async function rankOf(key) {
@@ -93,6 +102,7 @@ module.exports = async (req, res) => {
       if (body.action === 'delete') {
         if (await redis(['HGET', OWNERS, key]) !== token) return res.status(403).json({ error: 'Ce nom n\'est pas à toi.' });
         await redis(['ZREM', SCORES, key]); await redis(['HDEL', NAMES, key]); await redis(['HDEL', OWNERS, key]);
+        if (await redis(['HGET', LOOKS, lookOf(key)]) === key) await redis(['HDEL', LOOKS, lookOf(key)]);
         return res.status(200).json({ deleted: true });
       }
       if (badName(name)) return res.status(400).json({ error: 'Ce nom n\'est pas autorisé. Choisis un nom gentil !' });
@@ -100,6 +110,15 @@ module.exports = async (req, res) => {
       // le premier joueur qui prend un nom le garde, grâce à son code secret
       // pas plus de 10 nouveaux noms par jour depuis la même adresse (sinon quelqu'un pourrait réserver tous les noms)
       if (!(await redis(['HEXISTS', OWNERS, key])) && await tooMany(req, 'nom', 10, 86400)) return res.status(429).json({ error: 'Trop de nouveaux noms aujourd\'hui. Réessaie demain.' });
+      // un nom déjà pris, même écrit un peu autrement, reste à son premier joueur
+      if (!(await redis(['HEXISTS', OWNERS, key]))) {
+        await fillLooks();
+        const look = lookOf(name);
+        if (!look) return res.status(400).json({ error: 'Ton nom doit avoir au moins 2 lettres.' });
+        await redis(['HSETNX', LOOKS, look, key]);
+        const holder = await redis(['HGET', LOOKS, look]);
+        if (holder !== key && await redis(['HGET', OWNERS, holder]) !== token) return res.status(409).json({ error: 'Ce nom est déjà pris par un autre joueur. Choisis-en un autre.' });
+      }
       await redis(['HSETNX', OWNERS, key, token]);
       if (await redis(['HGET', OWNERS, key]) !== token) return res.status(409).json({ error: 'Ce nom est déjà pris par un autre joueur. Choisis-en un autre.' });
       await redis(['HSET', NAMES, key, name]);
