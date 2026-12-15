@@ -523,6 +523,23 @@ body.gaucher .power { right: auto; left: calc(16px + env(safe-area-inset-left, 0
 .tier span { font-size: 13px; color: var(--ink); line-height: 1.4; }
 .tier em { font-style: normal; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .tier.won em { color: var(--star); }
+.tier.claim, .dsdefi.claim { animation: tclaimGlow 1.6s ease-in-out infinite; }
+@keyframes tclaimGlow { 50% { box-shadow: 0 0 26px color-mix(in srgb, var(--tier) 70%, transparent); } }
+.dsdefi.won.claim { opacity: 1; }
+.tclaim { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; padding: 7px 14px; border: 0; border-radius: 999px; cursor: pointer; font: 800 13px var(--body); color: #1a0a20; background: linear-gradient(180deg, #ffe58a, var(--star)); box-shadow: 0 3px 0 #b8860b, 0 0 14px color-mix(in srgb, var(--star) 55%, transparent); }
+.tclaim:hover { filter: brightness(1.08); }
+.tclaim:active { transform: translateY(2px); box-shadow: 0 1px 0 #b8860b; }
+.tclaim .ic, .tgot .ic { width: 1.1em; height: 1.1em; margin: 0; }
+.dsnew .tclaim { margin: 6px auto 0; }
+.tgot { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: #7be38a; }
+.dsnew .tgot { margin-left: 8px; }
+.tclaimbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 4px 0 14px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--star) 12%, var(--night)); border: 2px solid var(--star); box-shadow: 0 0 18px color-mix(in srgb, var(--star) 35%, transparent); }
+.tclaimbar[hidden] { display: none; }
+.tclaimbar div { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; min-width: 0; }
+.tclaimbar div .ic { grid-row: span 2; width: 30px; height: 30px; }
+.tclaimbar b { color: var(--star); font-size: 15px; }
+.tclaimbar span { font-size: 13px; color: var(--ink); }
+.tclaimbar .tclaimall { margin: 0; }
 .medal { width: 26px; height: 26px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 30%, #ffffff, var(--tier) 45%, color-mix(in srgb, var(--tier) 50%, #000000)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tier) 60%, transparent); }
 .tier:not(.won) .medal { filter: grayscale(1) brightness(.6); }
 .bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 25%, transparent); overflow: hidden; }
@@ -2274,6 +2291,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     <nav class="subtabs" aria-label="Trophées et classement"><button type="button" data-sub="trophees" class="on" aria-current="page"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-trophy"/></svg>Trophées</button><button type="button" data-sub="classement"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-podium"/></svg>Classement</button></nav>
     <h2>Trophées</h2>
     <p class="wallet" id="trophyCount"></p>
+    <div class="tclaimbar" id="trophyClaim" hidden></div>
     <div class="tsum" id="trophySum"></div>
     <div class="chips tfilter" id="trophyFilter"></div>
     <div class="opt" id="titleOpt">
@@ -3677,7 +3695,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const petNow = () => cfg.pet && petOwned(cfg.pet) ? byId(PETS, cfg.pet) : null;
 
   // statistiques gardées d'une partie à l'autre
-  let stats = { v: 2, stars: 0, aliens: 0, rochers: 0, parfaites: 0, parties: 0, vies: 0, pouvoirs: 0, boss: 0, vol: 0, points: 0, propres: 0, serie: 0, serieMax: 0, coffres: 0, boxPts: 0, duels: 0, duelWith: [], soloWins: 0, soloBest: 0, soloRuns: 0, soloWith: [], soloAs: [], feats: [], won: [] };
+  let stats = { v: 2, stars: 0, aliens: 0, rochers: 0, parfaites: 0, parties: 0, vies: 0, pouvoirs: 0, boss: 0, vol: 0, points: 0, propres: 0, serie: 0, serieMax: 0, coffres: 0, boxPts: 0, duels: 0, duelWith: [], soloWins: 0, soloBest: 0, soloRuns: 0, soloWith: [], soloAs: [], feats: [], won: [], claim: [] };
   let firstCheck = false;
   try {
     const sv = JSON.parse(localStorage.getItem('comete-stats') || '{}');
@@ -3688,6 +3706,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // les numéros de trophées ont changé avec la fusion : on recalcule sans redonner les points
     if (sv.v === 2 && Array.isArray(sv.won)) stats.won = sv.won.filter(id => TROPHIES.some(t => t.id === id));
     else firstCheck = true;
+    // trophées gagnés dont la récompense attend d'être récoltée
+    if (Array.isArray(sv.claim)) stats.claim = sv.claim.filter((id, i, a) => stats.won.includes(id) && a.indexOf(id) === i);
     // progression gagnée avec l'autre version des trophées
     const old = JSON.parse(localStorage.getItem('comete-trophees') || '{}');
     if (old.stats) {
@@ -3715,19 +3735,60 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       if (stats.won.includes(t.id)) continue;
       if (!(t.feat ? stats.feats.includes(t.feat) : statOf(t.stat) >= t.goal)) continue;
       stats.won.push(t.id);
-      for (const [k, item] of t.rewards) {
-        if (k === 'chest') { if (!silent) shop.chests = Math.min(999, shop.chests + item); }
-        else if (!shop.owned.includes(k + ':' + item)) shop.owned.push(k + ':' + item);
-      }
-      if (!silent) {
-        if (t.pts) shop.credits += t.pts;
+      if (silent) {
+        // progression déjà faite avant : les objets sont rendus tout de suite, sans points ni coffres
+        for (const [k, item] of t.rewards) if (k !== 'chest' && !shop.owned.includes(k + ':' + item)) shop.owned.push(k + ':' + item);
+      } else {
+        // la récompense n'est plus donnée toute seule : le joueur la récolte dans les Trophées
+        if (hasReward(t)) stats.claim.push(t.id);
         if (state === 'play') runTrophies.push(t);
         queueToast(t);
       }
-      saveShop(); saveStats(); updateTrophyBtn(); renderAtelier(); updateCollBtn();
+      saveShop(); saveStats(); updateTrophyBtn(); renderAtelier(); updateCollBtn(); refreshBadges();
     }
   }
-  const titles = () => TROPHIES.filter(t => t.title && stats.won.includes(t.id)).map(t => t.title);
+  const hasReward = t => !!(t.pts || t.rewards.length || t.title);
+  const toClaim = id => stats.claim.includes(id);
+  // récolter un trophée : ses Astros, ses coffres, ses objets exclusifs et son titre
+  function claimTrophy(id) {
+    const i = stats.claim.indexOf(id);
+    if (i < 0) return null;
+    stats.claim.splice(i, 1);
+    const t = TROPHIES.find(x => x.id === id);
+    if (!t) return null;
+    for (const [k, item] of t.rewards) {
+      if (k === 'chest') shop.chests = Math.min(999, shop.chests + item);
+      else if (!shop.owned.includes(k + ':' + item)) shop.owned.push(k + ':' + item);
+    }
+    if (t.pts) shop.credits += t.pts;
+    return t;
+  }
+  // ce que rapporte une liste de trophées, en une phrase
+  function claimSum(list) {
+    const pts = list.reduce((a, t) => a + (t.pts || 0), 0), ch = list.reduce((a, t) => a + t.rewards.reduce((b, [k, n]) => b + (k === 'chest' ? n : 0), 0), 0);
+    const obj = list.reduce((a, t) => a + t.rewards.filter(([k]) => k !== 'chest').length, 0), ti = list.filter(t => t.title).length;
+    return [pts ? `+${astros(pts)} Astros` : '', ch ? `${ch} coffre${ch > 1 ? 's' : ''}` : '', obj ? `${obj} objet${obj > 1 ? 's' : ''} exclusif${obj > 1 ? 's' : ''}` : '', ti ? `${ti} titre${ti > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+  }
+  function claimTrophies(ids) {
+    const got = ids.map(claimTrophy).filter(Boolean);
+    if (!got.length) return;
+    saveShop(); saveStats(); renderAtelier(); updateCollBtn(); refreshBadges();
+    for (let i = 0; i < 4; i++) setTimeout(() => beep([784, 988, 1175, 1568][i], .14, 'triangle', .09), i * 80);
+    queueToast({ note: got.length > 1 ? `${got.length} récompenses récoltées` : 'Récompense récoltée', text: claimSum(got) });
+    // les boutons « Récolter » déjà affichés deviennent « Récolté »
+    for (const t of got) for (const b of document.querySelectorAll(`[data-claim="${t.id}"]`)) b.outerHTML = `<span class="tgot">${ICO('check')}Récolté</span>`;
+    if (!$('trophies').hidden) renderTrophies();
+    try { if ($('duelSolo') && !$('duelSolo').hidden && $('duelSolo').offsetParent) renderSolo(); } catch (e) {}
+  }
+  const claimBtn = t => `<button type="button" class="tclaim" data-claim="${t.id}">${ICO('gift')}Récolter</button>`;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-claim]');
+    if (!b) return;
+    e.stopPropagation();
+    claimTrophies(b.dataset.claim === 'all' ? stats.claim.slice() : [b.dataset.claim]);
+  });
+  function refreshBadges() { try { renderBadges(); } catch (e) {} }
+  const titles = () => TROPHIES.filter(t => t.title && stats.won.includes(t.id) && !toClaim(t.id)).map(t => t.title);
   function updateTrophyBtn() {
     const txt = `Trophées · ${stats.won.length}/${TROPHIES.length}`;
     $('trophyBtn').innerHTML = ICO('trophy') + txt; $('overTrophyBtn').textContent = txt;
@@ -3748,7 +3809,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     el.style.setProperty('--tier', t.daily ? 'var(--star)' : t.chest ? RARITY[3].col : TIERS[t.tier].col);
     $('toastKind').textContent = t.daily ? 'Défi du jour réussi' : t.chest ? 'Coffre gagné' : t.col && t.col.solo ? 'Défi Solo réussi' : 'Trophée débloqué';
     $('toastTitle').textContent = t.daily ? t.daily.title : t.chest ? t.chest : trophyName(t);
-    $('toastReward').textContent = t.daily ? `+${astros(t.daily.r)} Astros bonus` : t.chest ? 'À ouvrir dans la Collection' : rewardText(t);
+    $('toastReward').textContent = t.daily ? `+${astros(t.daily.r)} Astros bonus` : t.chest ? 'À ouvrir dans la Collection' : toClaim(t.id) ? `${rewardText(t)} · à récolter dans les Trophées` : rewardText(t);
     el.hidden = true; void el.offsetWidth; el.hidden = false;
     beep(660, .12, 'triangle', .1); setTimeout(() => beep(880, .12, 'triangle', .1), 110); setTimeout(() => beep(1320, .3, 'triangle', .1), 220);
     setTimeout(nextToast, toastQ.length > 2 ? 2200 : 3500);
@@ -3877,10 +3938,14 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 
   let tFil = 'all';
   function renderTrophies() {
-    $('trophyCount').textContent = `${stats.won.length} trophées sur ${TROPHIES.length}. Chacun donne des Astros bonus, un coffre ou un objet exclusif (qui ne s'achète pas). Les défis du mode Solo (Duel des Gardiens) sont rangés ici aussi.`;
+    $('trophyCount').textContent = `${stats.won.length} trophées sur ${TROPHIES.length}. Chacun donne des Astros bonus, un coffre ou un objet exclusif (qui ne s'achète pas), à récolter ici avec le bouton « Récolter ». Les défis du mode Solo (Duel des Gardiens) sont rangés ici aussi.`;
     // résumé par palier
     $('trophySum').innerHTML = TIERS.map((tr, i) => { const all = TROPHIES.filter(t => t.tier === i); return `<div style="--tier:${tr.col}"><i class="medal"></i><b>${tr.name}</b><span>${all.filter(t => stats.won.includes(t.id)).length} / ${all.length}</span></div>`; }).join('');
-    $('trophyFilter').innerHTML = [['all', 'Tous'], ['won', 'Débloqués'], ['todo', 'À faire'], ...TIERS.map((tr, i) => ['t' + i, tr.name])].map(([id, name]) => `<button type="button" class="chip" data-fil="${id}" aria-pressed="${tFil === id}">${name}</button>`).join('');
+    const wait = stats.claim.map(id => TROPHIES.find(t => t.id === id)).filter(Boolean);
+    if (tFil === 'claim' && !wait.length) tFil = 'all';
+    $('trophyClaim').hidden = !wait.length;
+    $('trophyClaim').innerHTML = wait.length ? `<div>${ICO('gift')}<b>${wait.length} récompense${wait.length > 1 ? 's' : ''} à récolter</b><span>${claimSum(wait)}</span></div><button type="button" class="play tclaimall" data-claim="all">Tout récolter</button>` : '';
+    $('trophyFilter').innerHTML = [['all', 'Tous'], ...(wait.length ? [['claim', `À récolter (${wait.length})`]] : []), ['won', 'Débloqués'], ['todo', 'À faire'], ...TIERS.map((tr, i) => ['t' + i, tr.name])].map(([id, name]) => `<button type="button" class="chip" data-fil="${id}" aria-pressed="${tFil === id}">${name}</button>`).join('');
     const own = titles();
     $('titleOpt').hidden = !own.length;
     const ot = $('optTitle'); ot.innerHTML = '';
@@ -3891,7 +3956,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       b.onclick = () => { cfg.title = ti; saveCfg(); renderTrophies(); beep(700, .06, 'triangle', .08); };
       ot.appendChild(b);
     }
-    const keep = t => { const won = stats.won.includes(t.id); return tFil === 'all' || (tFil === 'won' && won) || (tFil === 'todo' && !won) || tFil === 't' + t.tier; };
+    const keep = t => { const won = stats.won.includes(t.id); return tFil === 'all' || (tFil === 'claim' && toClaim(t.id)) || (tFil === 'won' && won) || (tFil === 'todo' && !won) || tFil === 't' + t.tier; };
     const fmt = n => Number(n).toLocaleString('fr-FR');
     $('trophyList').innerHTML = COLLECTIONS.map(col => {
       // dans chaque collection : du plus facile au plus dur
@@ -3906,9 +3971,10 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         // un trophée secret reste un mystère tant qu'on ne l'a pas gagné
         const hide = t.hint && !won;
         const cond = hide ? t.hint : t.feat ? t.text : `${fmt(t.goal)} ${STAT_UNITS[t.stat]}`;
-        return `<div class="tier${won ? ' won' : ''}" style="--tier:${tr.col}"><div class="tierhead"><i class="medal"></i><b>${hide ? '??? · ' : t.name ? t.name + ' · ' : ''}${tr.name}</b></div>
+        const wait = toClaim(t.id);
+        return `<div class="tier${won ? ' won' : ''}${wait ? ' claim' : ''}" style="--tier:${tr.col}"><div class="tierhead"><i class="medal"></i><b>${hide ? '??? · ' : t.name ? t.name + ' · ' : ''}${tr.name}</b></div>
           <span>${cond}</span><div class="bar"><i style="width:${(val / goal * 100).toFixed(0)}%"></i></div>
-          <em>${won ? 'Gagné : ' : t.feat ? '' : `${fmt(val)} / ${fmt(goal)} · `}${rewardText(t)}</em></div>`;
+          <em>${wait ? 'À récolter : ' : won ? 'Gagné : ' : t.feat ? '' : `${fmt(val)} / ${fmt(goal)} · `}${rewardText(t)}</em>${wait ? claimBtn(t) : ''}</div>`;
       }).join('')}</div></section>`;
     }).join('') || '<p class="wallet">Aucun trophée ici pour l\'instant.</p>';
   }
@@ -11346,7 +11412,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (duo && duoStats) $('finalInfo').innerHTML = duoReport() + $('finalInfo').innerHTML;
     if (runTrophies.length) {
       const n = runTrophies.length, pts = runTrophies.reduce((a, t) => a + t.pts, 0);
-      $('finalInfo').innerHTML += `<br>${n} trophée${n > 1 ? 's' : ''} gagné${n > 1 ? 's' : ''}` + (pts ? ` · +${astros(pts)} Astros bonus` : '');
+      $('finalInfo').innerHTML += `<br>${n} trophée${n > 1 ? 's' : ''} gagné${n > 1 ? 's' : ''}` + (pts ? ` · +${astros(pts)} Astros bonus à récolter dans les Trophées` : ' · récompenses à récolter dans les Trophées');
     }
     defi('scoreParties', score); saveDefi(); renderDefi();
     if (defiRunWon) $('finalInfo').innerHTML += `<br>${ICO('target')} Défi du jour réussi · +${astros(defiRunWon.r)} Astros bonus`;
@@ -18658,7 +18724,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     $('duelEndStats').textContent = won
       ? `Ta vie au prochain combat : ${Math.round(S.hp * 100)} % · prochain gardien : ${SOLO_LVL_NAME[soloLvl(S.n + 1)]}`
       : `Dégâts infligés : ${Math.round(me.dealt)} · ${stats.soloWins || 0} combat${(stats.soloWins || 0) > 1 ? 's' : ''} Solo gagnés en tout`;
-    const r = fresh.map(t => `<span class="dsnew">${ICO('trophy')}Défi réussi : ${trophyName(t)} <small>${rewardText(t)}</small></span>`).join('');
+    const r = fresh.map(t => `<span class="dsnew">${ICO('trophy')}Défi réussi : ${trophyName(t)} <small>${rewardText(t)}</small>${toClaim(t.id) ? claimBtn(t) : ''}</span>`).join('');
     $('duelEndReward').innerHTML = r; $('duelEndReward').hidden = !r;
     $('duelRematch').hidden = false;
     $('duelRematch').textContent = won ? 'Gardien suivant' : 'Nouvelle série';
@@ -18674,9 +18740,10 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function soloDefiHtml(t) {
     const won = stats.won.includes(t.id), goal = t.feat ? 1 : t.goal, val = t.feat ? (stats.feats.includes(t.feat) ? 1 : 0) : Math.min(goal, statOf(t.stat));
     const cond = t.feat ? t.text : `${Number(t.goal).toLocaleString('fr-FR')} ${STAT_UNITS[t.stat]}`;
-    return `<div class="dsdefi${won ? ' won' : ''}" style="--tier:${TIERS[t.tier].col}"><b>${won ? ICO('check') : ''}${trophyName(t)}</b><span>${cond}</span>`
+    const wait = toClaim(t.id);
+    return `<div class="dsdefi${won ? ' won' : ''}${wait ? ' claim' : ''}" style="--tier:${TIERS[t.tier].col}"><b>${won ? ICO('check') : ''}${trophyName(t)}</b><span>${cond}</span>`
       + (t.feat || won ? '' : `<div class="bar"><i style="width:${(val / goal * 100).toFixed(0)}%"></i></div>`)
-      + `<em>${won ? 'Gagné : ' : t.feat ? '' : `${val} / ${goal} · `}${rewardText(t)}</em></div>`;
+      + `<em>${wait ? 'À récolter : ' : won ? 'Gagné : ' : t.feat ? '' : `${val} / ${goal} · `}${rewardText(t)}</em>${wait ? claimBtn(t) : ''}</div>`;
   }
   function renderSolo() {
     const all = soloDefis(), done = all.filter(t => stats.won.includes(t.id)).length;
@@ -18687,7 +18754,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       + `<div class="dsnums"><span><b>${stats.soloBest || 0}</b>meilleure série</span><span><b>${stats.soloWins || 0}</b>combats gagnés</span><span><b>${done}/${all.length}</b>défis réussis</span></div>`
       + (pool.length ? '' : `<p class="dempty">${ICO('lock')} Bats au moins 2 gardiens en mode histoire : il faut un captif à affronter.</p>`);
     // les prochains défis à faire (sans les vaisseaux des gardiens, qui ont leur propre galerie)
-    const next = all.filter(t => !stats.won.includes(t.id) && t.col.id !== 'soloCaptifs').slice(0, 6);
+    const next = [...all.filter(t => toClaim(t.id)), ...all.filter(t => !stats.won.includes(t.id) && t.col.id !== 'soloCaptifs').slice(0, 6)];
     const shipHtml = ships.map(m => { const got = owns('model', m.id), known = !m.gid || soloKnown(m.gid); return `<div class="dsship${got ? ' own' : ''}" title="${m.name}"><canvas width="112" height="112" data-solo-ship="${m.id}" data-dark="${known ? '' : 1}"></canvas>${known ? m.name.replace(/^Vaisseau /, '') : '???'}</div>`; }).join('');
     $('duelSoloMore').innerHTML = `<h4>Prochains défis <small>${done} / ${all.length} réussis</small></h4><div class="dslist">${next.map(soloDefiHtml).join('')}</div>`
       + `<h4>Vaisseaux exclusifs <small>${ships.filter(m => owns('model', m.id)).length} / ${ships.length} gagnés · un par gardien battu en Solo, plus deux</small></h4><div class="dsships">${shipHtml}</div>`
@@ -19364,7 +19431,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // pastilles rouges sur les onglets : coffres à ouvrir, trophées débloqués, nouveaux skins
   function renderBadges() {
-    const n = { boutique: shop.chests, hangar: newSkins(), trophees: newTro() };
+    const n = { boutique: shop.chests, hangar: newSkins(), trophees: stats.claim.length || newTro() };
     document.querySelectorAll('#tabbar button').forEach(b => {
       const e = b.querySelector('.tbadge'), v = n[b.dataset.tab] || 0;
       e.hidden = !v; e.textContent = v > 99 ? '99+' : v;
