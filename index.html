@@ -366,6 +366,16 @@ body.gaucher .power { right: auto; left: calc(16px + env(safe-area-inset-left, 0
 .savesum div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--night); }
 .savesum b { font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--star); font-variant-numeric: tabular-nums; }
 .savesum span { font-size: 12px; color: var(--muted); }
+/* Mes appareils : la même partie sur l'ordi et le téléphone */
+.syncbox { border: 2px solid color-mix(in srgb, var(--star) 45%, transparent); border-radius: 14px; padding: 12px 14px; }
+.synccode { display: block; margin: 6px 0; font-family: var(--display); font-weight: 400; font-size: clamp(30px, 9vw, 44px); letter-spacing: .18em; color: var(--star); text-align: center; user-select: text; -webkit-user-select: text; }
+.syncjoin { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.syncjoin input { flex: 1 1 9em; min-width: 0; box-sizing: border-box; font: 400 20px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
+  background: var(--night); border: 2px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 12px; padding: 8px 10px; }
+.syncjoin input:focus { outline: none; border-color: var(--star); }
+.syncpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.syncpick button { display: flex; flex-direction: column; gap: 2px; align-items: center; height: auto; }
+.syncpick small { font-family: var(--body); font-size: 12px; opacity: .8; text-transform: none; letter-spacing: 0; }
 #savePanel textarea {
   width: 100%; box-sizing: border-box; resize: vertical; font: 12px/1.4 ui-monospace, monospace; color: var(--ink);
   background: var(--night); border: 2px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 12px; padding: 10px;
@@ -2469,6 +2479,32 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     <h2>Sauvegarde</h2>
     <p class="wallet">Ta partie est enregistrée <strong>automatiquement</strong> sur cet appareil, même si tu fermes le jeu en pleine partie : tes points, vaisseaux, couleurs, compétences, trophées et mondes sont gardés.</p>
     <div class="savesum" id="saveSum"></div>
+    <div class="opt syncbox" id="syncBox">
+      <span>Mes appareils</span>
+      <p class="wallet" id="syncState">Joue sur ton ordi et ton téléphone avec la même partie : lie-les une fois avec un code, ensuite tout se met à jour tout seul.</p>
+      <div id="syncCodeBox" hidden>
+        <p class="wallet">Sur ton autre appareil, ouvre Réglages, puis Sauvegarde, et tape ce code dans « J'ai un code » :</p>
+        <b class="synccode" id="syncCode"></b>
+        <p class="wallet" id="syncTimer"></p>
+      </div>
+      <button type="button" class="ghost small" id="syncLink">Lier un autre appareil</button>
+      <div id="syncJoinBox">
+        <label for="syncJoin">J'ai un code d'un autre appareil</label>
+        <div class="syncjoin">
+          <input id="syncJoin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234">
+          <button type="button" class="ghost small" id="syncJoinBtn">Lier cet appareil</button>
+        </div>
+      </div>
+      <div id="syncChoice" hidden>
+        <p class="wallet" id="syncChoiceText"></p>
+        <div class="syncpick">
+          <button type="button" class="ghost small" id="syncTakeThere"></button>
+          <button type="button" class="ghost small" id="syncKeepHere"></button>
+        </div>
+      </div>
+      <button type="button" class="ghost small" id="syncUnlink" hidden>Délier cet appareil</button>
+      <p class="wallet" id="syncMsg" role="status"></p>
+    </div>
     <div class="opt">
       <span>Mon code de sauvegarde</span>
       <p class="wallet">Pour retrouver ta partie sur un autre appareil ou un autre lien du jeu : copie ce code, puis colle-le là-bas dans « Charger un code ».</p>
@@ -2553,6 +2589,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       <span>Contact</span><span id="legalContact"></span>
       <span>Hébergeur</span><span>Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis (privacy@vercel.com).</span>
       <span>Sur ton appareil</span><span>Ta partie (points, vaisseaux, trophées, réglages) est rangée dans la mémoire de ton navigateur, sur ton appareil. Elle ne sert qu'à faire marcher le jeu : rien n'est vendu ni partagé. Aucun cookie de publicité ou de mesure d'audience. Une copie du jeu est aussi gardée sur l'appareil pour pouvoir jouer sans réseau.</span>
+      <span>Mes appareils</span><span>Seulement si tu lies tes appareils : le serveur garde une copie de ta partie (points, vaisseaux, trophées, nom de joueur) pour la mettre à jour sur tes autres appareils. Elle est rangée sous une clé secrète que seuls tes appareils connaissent. « Délier cet appareil » l'efface tout de suite ; sinon elle s'efface toute seule après 400 jours sans jouer.</span>
       <span>Classement mondial</span><span>Seulement si tu t'y inscris : le serveur garde ton nom de joueur, ton meilleur score et un code secret qui prouve que le nom est à toi. Choisis un pseudo, pas ton vrai nom. Le bouton « Effacer mon nom » du classement efface tout, quand tu veux.</span>
       <span>Jeu en ligne</span><span>Pour relier deux appareils (Partie à deux, Duel), le serveur garde au plus 30 minutes un message technique qui contient l'adresse internet de l'appareil, puis l'efface. Pour se trouver, les appareils contactent aussi des serveurs de Google et de Cloudflare.</span>
       <span>Contre les abus</span><span>L'adresse internet sert aussi à limiter le nombre de demandes envoyées au serveur ; elle est oubliée au bout d'une journée au plus.</span>
@@ -13134,7 +13171,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   setInterval(() => { if (!document.hidden) writeSaveCopy(); }, 30000);
 
   // code de sauvegarde à copier ou coller
-  const SAVE_KEYS = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('comete-') && n !== SAVE_COPY && n !== TAB_KEY) k.push(n); } } catch (e) {} return k; };
+  const LINK_KEY = 'comete-lien';
+  const SAVE_KEYS = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('comete-') && n !== SAVE_COPY && n !== TAB_KEY && n !== LINK_KEY) k.push(n); } } catch (e) {} return k; };
   function makeSaveCode() {
     saveNow();
     const data = {};
@@ -13150,6 +13188,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     $('saveCode').value = makeSaveCode();
     $('saveMsg').textContent = ''; $('loadCode').value = '';
+    renderSync();
     state = 'hangar'; for (const id of ['menu', 'over']) $(id).hidden = true; $('savePanel').hidden = false;
   }
   $('saveBtn').onclick = openSave;
@@ -13184,7 +13223,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   };
   $('installBack').onclick = () => { $('installPanel').hidden = true; closeHangar(); };
   $('legalBack').onclick = () => { $('legalPanel').hidden = true; closeHangar(); };
-  $('saveBack').onclick = () => { $('savePanel').hidden = true; closeHangar(); };
+  $('saveBack').onclick = () => { $('savePanel').hidden = true; stopCodeTimer(); closeHangar(); };
   $('copySave').onclick = () => {
     const ta = $('saveCode');
     const done = () => { $('copySave').innerHTML = 'Code copié ' + ICO('check', 'flat'); setTimeout(() => { $('copySave').textContent = 'Copier le code'; }, 2000); };
@@ -13208,6 +13247,184 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       msg.textContent = 'Ce code ne marche pas. Vérifie que tu as bien copié tout le code, en commençant par CF1-.';
     }
   };
+
+
+  // ===== Mes appareils : la même partie sur plusieurs appareils =====
+  // Chaque appareil lié garde une clé secrète (comete-lien, jamais montrée ni mise dans le code de sauvegarde).
+  // Le serveur (api/sauvegarde.js) garde une seule copie de la partie. Un appareil envoie sa partie quand elle a changé,
+  // et regarde s'il y a plus récent ailleurs au démarrage et quand on revient sur le jeu. Si les deux ont changé, le joueur choisit.
+  const SYNC_API = '/api/sauvegarde';
+  const SYNC_LOCAL = [SAVE_COPY, TAB_KEY, LINK_KEY];
+  let lien = null;
+  try { const l = JSON.parse(localStorage.getItem(LINK_KEY) || 'null'); if (l && /^[0-9a-f]{32,64}$/.test(l.s)) lien = { s: l.s, t: Number(l.t) || 0, h: String(l.h || '') }; } catch (e) {}
+  const keepLink = () => { try { if (lien) localStorage.setItem(LINK_KEY, JSON.stringify(lien)); else localStorage.removeItem(LINK_KEY); } catch (e) {} };
+  function syncData() { const d = {}; try { for (const k of SAVE_KEYS().sort()) d[k] = localStorage.getItem(k); } catch (e) {} return d; }
+  // empreinte rapide d'une partie : sert à savoir si elle a changé depuis la dernière synchro
+  function syncHash(d) {
+    let h = 2166136261;
+    const keys = Object.keys(d).filter(k => !SYNC_LOCAL.includes(k)).sort();
+    for (const k of keys) { const v = k + '\u0001' + d[k] + '\u0002'; for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 16777619); } }
+    return (h >>> 0).toString(36) + ':' + keys.length;
+  }
+  async function syncCall(body) {
+    let r;
+    try { r = await fetch(SYNC_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }); }
+    catch (e) { throw Object.assign(new Error(navigator.onLine === false ? 'Pas de réseau : ta partie se mettra à jour dès que tu seras connecté.' : 'La sauvegarde en ligne ne répond pas.'), { net: true }); }
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 409 && j.conflit) return j;
+    if (!r.ok) throw Object.assign(new Error(j.error || 'La sauvegarde en ligne ne répond pas.'), { perdu: !!j.perdu });
+    return j;
+  }
+  // ce qu'une partie contient, en quelques mots, pour choisir laquelle garder
+  function syncSum(d) {
+    let credits = 0, rec = 0, won = 0;
+    try { credits = Number(JSON.parse(d['comete-atelier'] || '{}').credits) || 0; } catch (e) {}
+    rec = Number(d['comete-best']) || 0;
+    try { const st = JSON.parse(d['comete-stats'] || '{}'); won = Array.isArray(st.won) ? st.won.length : 0; } catch (e) {}
+    return `${astros(credits)} · record ${rec.toLocaleString('fr-FR')} · ${won} trophée${won > 1 ? 's' : ''}`;
+  }
+  const quietState = () => state === 'menu' || state === 'hangar';
+  // on remplace la partie de cet appareil par celle reçue, puis le jeu redémarre (comme « Charger un code »)
+  function syncApply(t, d, why) {
+    const keys = Object.keys(d || {}).filter(k => /^comete-[a-z0-9-]{1,40}$/.test(k) && !SYNC_LOCAL.includes(k) && typeof d[k] === 'string');
+    if (!keys.length || !lien) return;
+    saveLocked = true;
+    try {
+      for (const k of SAVE_KEYS()) localStorage.removeItem(k);
+      localStorage.removeItem(SAVE_COPY);
+      for (const k of keys) localStorage.setItem(k, d[k]);
+    } catch (e) {}
+    lien.t = t; lien.h = syncHash(syncData()); keepLink();
+    try { sessionStorage.setItem('comete-synchro-msg', why || 'Ta partie a été mise à jour depuis ton autre appareil.'); } catch (e) {}
+    setTimeout(() => location.reload(), 300);
+  }
+  let syncBusy = false, syncConflict = null, lastPush = 0;
+  async function syncPush(force) {
+    if (!lien || syncBusy || saveLocked || tabBehind || (syncConflict && !force)) return;
+    const d = syncData(), h = syncHash(d);
+    if (h === lien.h && !force) return;
+    syncBusy = true;
+    try {
+      const j = await syncCall({ action: 'envoyer', secret: lien.s, base: lien.t, d, force: !!force });
+      if (j.conflit) { syncBusy = false; showConflict(j.t, j.d); return; }
+      lien.t = j.t; lien.h = h; keepLink(); lastPush = Date.now();
+    } catch (e) { if (e.perdu) syncLost(); }
+    finally { syncBusy = false; if (!$('savePanel').hidden) renderSync(); }
+  }
+  async function syncPull() {
+    if (!lien || syncBusy || saveLocked || tabBehind || syncConflict) return;
+    syncBusy = true;
+    let found = null;
+    try {
+      const j = await syncCall({ action: 'lire', secret: lien.s, since: lien.t });
+      if (!j.pareil && j.d) found = j;
+    } catch (e) { if (e.perdu) syncLost(); }
+    finally { syncBusy = false; }
+    if (!found || !lien) return;
+    const here = syncData(), hHere = syncHash(here);
+    if (syncHash(found.d) === hHere) { lien.t = found.t; lien.h = hHere; keepLink(); return; }
+    if (hHere !== lien.h) { showConflict(found.t, found.d); return; } // les deux ont changé : le joueur choisit
+    if (quietState()) syncApply(found.t, found.d); // jamais en pleine partie : on réessaiera au retour au menu
+  }
+  // la copie en ligne a été effacée (depuis un autre appareil) : cet appareil garde sa partie et n'est plus lié
+  function syncLost() { lien = null; syncConflict = null; keepLink(); queueToast({ note: 'Appareils déliés', text: 'La copie en ligne de ta partie a été effacée. Ta partie reste sur cet appareil.' }); }
+  function showConflict(t, d) {
+    syncConflict = { t, d };
+    if (!$('savePanel').hidden) renderSync();
+    else if (quietState() && !$('menu').hidden) openSave();
+    else queueToast({ note: 'Ta partie a changé ailleurs', text: 'Ouvre Réglages, puis Sauvegarde, pour choisir quelle partie garder.' });
+  }
+  let codeTimer = 0;
+  function stopCodeTimer() { clearInterval(codeTimer); codeTimer = 0; }
+  function renderSync() {
+    const linked = !!lien;
+    $('syncState').textContent = linked
+      ? 'Cet appareil est lié : ta partie se met à jour toute seule sur tous tes appareils liés' + (lien.t ? ` (dernière mise à jour le ${new Date(lien.t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}).` : '.')
+      : 'Joue sur ton ordi et ton téléphone avec la même partie : lie-les une fois avec un code, ensuite tout se met à jour tout seul.';
+    $('syncUnlink').hidden = !linked;
+    $('syncJoinBox').hidden = linked;
+    $('syncChoice').hidden = !syncConflict;
+    if (!linked) $('syncCodeBox').hidden = true;
+    if (syncConflict) {
+      $('syncChoiceText').textContent = 'Ta partie a changé ici et sur un autre appareil. Laquelle veux-tu garder ? L\'autre sera remplacée partout.';
+      $('syncTakeThere').innerHTML = `Celle de l'autre appareil<small>${esc(syncSum(syncConflict.d))}</small>`;
+      $('syncKeepHere').innerHTML = `Celle d'ici<small>${esc(syncSum(syncData()))}</small>`;
+    }
+  }
+  $('syncLink').onclick = async () => {
+    const msg = $('syncMsg'); msg.textContent = 'Un instant…';
+    try {
+      saveNow();
+      if (!lien) {
+        const b = new Uint8Array(16); crypto.getRandomValues(b);
+        const s = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+        const d = syncData(), j = await syncCall({ action: 'envoyer', secret: s, base: 0, d });
+        lien = { s, t: j.t, h: syncHash(d) }; keepLink();
+      } else await syncPush();
+      const j = await syncCall({ action: 'code', secret: lien.s });
+      $('syncCode').textContent = j.code; $('syncCodeBox').hidden = false; msg.textContent = '';
+      const end = Date.now() + (j.ttl || 600) * 1000;
+      const tick = () => {
+        const s = Math.max(0, Math.round((end - Date.now()) / 1000));
+        $('syncTimer').textContent = s ? `Ce code marche une seule fois, pendant encore ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s.` : 'Ce code a expiré : demandes-en un nouveau.';
+        if (!s) stopCodeTimer();
+      };
+      stopCodeTimer(); tick(); codeTimer = setInterval(tick, 1000);
+    } catch (e) {
+      if (e.perdu) syncLost();
+      msg.textContent = e.message;
+    }
+    renderSync();
+  };
+  $('syncJoin').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
+  $('syncJoin').addEventListener('keydown', e => { if (e.key === 'Enter') $('syncJoinBtn').click(); });
+  $('syncJoinBtn').onclick = async () => {
+    const msg = $('syncMsg'), code = $('syncJoin').value.trim();
+    if (code.length !== 6) { msg.textContent = 'Le code a 6 lettres ou chiffres : regarde-le sur ton autre appareil.'; return; }
+    msg.textContent = 'Un instant…';
+    try {
+      saveNow();
+      const j = await syncCall({ action: 'rejoindre', code });
+      const here = syncData(), hHere = syncHash(here);
+      $('syncJoin').value = '';
+      // une partie toute neuve ici : on prend directement celle de l'autre appareil ; sinon le joueur choisit
+      const fresh = !(best > 0) && !(shop.credits > 0) && !stats.won.length;
+      lien = { s: j.secret, t: j.t, h: fresh ? hHere : hHere + '!' }; keepLink();
+      if (fresh || syncHash(j.d) === hHere) syncApply(j.t, j.d, 'Appareils liés ! Tu retrouves ici ta partie de ton autre appareil.');
+      else { syncConflict = { t: j.t, d: j.d }; msg.textContent = 'Appareils liés ! Choisis la partie à garder.'; renderSync(); }
+    } catch (e) { msg.textContent = e.message; }
+  };
+  $('syncTakeThere').onclick = () => { if (!syncConflict) return; const c = syncConflict; syncConflict = null; syncApply(c.t, c.d, 'C\'est fait : tu as la partie de ton autre appareil.'); };
+  $('syncKeepHere').onclick = async () => {
+    if (!syncConflict || !lien) return;
+    lien.t = syncConflict.t; syncConflict = null; renderSync();
+    await syncPush(true);
+    $('syncMsg').textContent = lien ? 'C\'est fait : ta partie d\'ici est maintenant sur tous tes appareils liés.' : '';
+  };
+  $('syncUnlink').onclick = async () => {
+    const msg = $('syncMsg'), btn = $('syncUnlink');
+    if (!btn.dataset.ask) {
+      btn.dataset.ask = '1'; btn.textContent = 'Touche encore pour délier et effacer la copie en ligne';
+      setTimeout(() => { delete btn.dataset.ask; btn.textContent = 'Délier cet appareil'; }, 4000);
+      return;
+    }
+    delete btn.dataset.ask; btn.textContent = 'Délier cet appareil';
+    const s = lien && lien.s;
+    lien = null; syncConflict = null; keepLink(); stopCodeTimer();
+    renderSync();
+    try { if (s) await syncCall({ action: 'effacer', secret: s }); msg.textContent = 'Cet appareil n\'est plus lié et la copie en ligne est effacée. Ta partie reste ici.'; }
+    catch (e) { msg.textContent = 'Cet appareil n\'est plus lié. La copie en ligne s\'effacera toute seule au bout de 400 jours.'; }
+  };
+  // quand ? au démarrage, en revenant sur le jeu, toutes les 30 secondes si la partie a changé, et en quittant le jeu
+  try { const m = sessionStorage.getItem('comete-synchro-msg'); if (m) { sessionStorage.removeItem('comete-synchro-msg'); setTimeout(() => queueToast({ note: 'Mes appareils', text: m }), 1200); } } catch (e) {}
+  if (lien) setTimeout(() => syncPull(), 800);
+  document.addEventListener('visibilitychange', () => { if (!lien) return; if (document.hidden) syncPush(); else syncPull(); });
+  addEventListener('online', () => { if (lien) syncPull().then(() => syncPush()); });
+  setInterval(() => {
+    if (!lien || document.hidden) return;
+    if (quietState()) syncPull().then(() => syncPush());
+    else if (Date.now() - lastPush > 60000) syncPush();
+  }, 30000);
 
   // en équipe : on quitte la partie, pas l'équipe ; les deux reviennent au Hangar d'équipe
   function teamHome() { if (netOpen()) netSend({ t: 'team' }); creditRun(); netBackToTeam(); }
