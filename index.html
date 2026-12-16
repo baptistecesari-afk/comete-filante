@@ -117,7 +117,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--star); outl
 .panel {
   position: fixed; inset: 0; display: grid; place-items: center;
   overflow-y: auto; touch-action: pan-y;
-  padding-block: 24px;
+  /* sous l'heure et l'encoche du téléphone (appli installée en plein écran) : le haut des fenêtres descend d'autant */
+  padding-top: calc(24px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   background: color-mix(in srgb, var(--night) 55%, transparent);
@@ -1176,7 +1178,7 @@ body.fit #game { box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 0 50px rgba(0,
 
 /* ===== Tous les écrans sur téléphone : rien de trop gros, tout tient mieux dans l'écran ===== */
 @media (max-width: 560px) {
-  .panel { padding-block: 14px; }
+  .panel { padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
   /* accueil : tout tient sur un écran, sans faire défiler */
   .card { gap: 11px; }
   .card h1 { font-size: 40px; }
@@ -1245,7 +1247,7 @@ body.fit #game { box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 0 50px rgba(0,
 /* ===== Hangar sur téléphone : la fusée reste en haut, les onglets juste dessous, une seule partie à la fois ===== */
 .htabs { display: none; }
 @media (max-width: 560px) {
-  #hangar { padding-top: 10px; }
+  #hangar { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
   #hangar .hangar { gap: 10px; padding-top: 14px; grid-template-columns: minmax(0, 1fr); }
   /* l'aperçu reste collé en haut : on voit tout de suite ce que change chaque couleur */
   #hangar .preview { position: sticky; top: -10px; z-index: 4; margin: 0 -14px; padding: 8px 14px; grid-template-columns: 74px minmax(0, 1fr); column-gap: 12px; row-gap: 2px;
