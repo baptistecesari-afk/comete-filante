@@ -375,9 +375,6 @@ body.gaucher .power { right: auto; left: calc(16px + env(safe-area-inset-left, 0
 .syncjoin input { flex: 1 1 9em; min-width: 0; box-sizing: border-box; font: 400 20px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
   background: var(--night); border: 2px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 12px; padding: 8px 10px; }
 .syncjoin input:focus { outline: none; border-color: var(--star); }
-.syncpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.syncpick button { display: flex; flex-direction: column; gap: 2px; align-items: center; height: auto; }
-.syncpick small { font-family: var(--body); font-size: 12px; opacity: .8; text-transform: none; letter-spacing: 0; }
 #savePanel textarea {
   width: 100%; box-sizing: border-box; resize: vertical; font: 12px/1.4 ui-monospace, monospace; color: var(--ink);
   background: var(--night); border: 2px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 12px; padding: 10px;
@@ -2495,13 +2492,6 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         <div class="syncjoin">
           <input id="syncJoin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234">
           <button type="button" class="ghost small" id="syncJoinBtn">Lier cet appareil</button>
-        </div>
-      </div>
-      <div id="syncChoice" hidden>
-        <p class="wallet" id="syncChoiceText"></p>
-        <div class="syncpick">
-          <button type="button" class="ghost small" id="syncTakeThere"></button>
-          <button type="button" class="ghost small" id="syncKeepHere"></button>
         </div>
       </div>
       <button type="button" class="ghost small" id="syncUnlink" hidden>Délier cet appareil</button>
@@ -12204,6 +12194,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (run.bosses > 0) { stats.serie++; stats.serieMax = Math.max(stats.serieMax, stats.serie); } else stats.serie = 0;
     checkTrophies();
     saveStats();
+    if (lien) setTimeout(() => { saveNow(); syncPush(); }, 1200); // Mes appareils : le nouveau record part tout de suite vers les autres appareils
     state = 'over'; $('pauseBtn').hidden = true; $('powerBtn').hidden = true; $('weapons').hidden = true; $('banner').classList.remove('show');
     const record = !duo && score > run.bestBefore;
     saveRecord();
@@ -13253,12 +13244,17 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 
   // ===== Mes appareils : la même partie sur plusieurs appareils =====
   // Chaque appareil lié garde une clé secrète (comete-lien, jamais montrée ni mise dans le code de sauvegarde).
-  // Le serveur (api/sauvegarde.js) garde une seule copie de la partie. Un appareil envoie sa partie quand elle a changé,
-  // et regarde s'il y a plus récent ailleurs au démarrage et quand on revient sur le jeu. Si les deux ont changé, le joueur choisit.
+  // Le serveur (api/sauvegarde.js) garde une seule copie de la partie. Un appareil envoie sa partie dès qu'elle change
+  // (fin de partie, nouveau monde, achat…) et prend la plus récente au démarrage, en revenant sur le jeu et toutes les 20 secondes au menu.
+  // Si les deux appareils ont avancé chacun de leur côté (sans réseau, ou en même temps), les deux parties sont RÉUNIES toutes seules :
+  // meilleur record, tous les mondes, boss, trophées, vaisseaux et améliorations ; les Astros gagnés ou dépensés des deux côtés sont comptés.
   const SYNC_API = '/api/sauvegarde';
   const SYNC_LOCAL = [SAVE_COPY, TAB_KEY, LINK_KEY];
   let lien = null;
-  try { const l = JSON.parse(localStorage.getItem(LINK_KEY) || 'null'); if (l && /^[0-9a-f]{32,64}$/.test(l.s)) lien = { s: l.s, t: Number(l.t) || 0, h: String(l.h || '') }; } catch (e) {}
+  try {
+    const l = JSON.parse(localStorage.getItem(LINK_KEY) || 'null');
+    if (l && /^[0-9a-f]{32,64}$/.test(l.s)) lien = { s: l.s, t: Number(l.t) || 0, h: String(l.h || ''), b: l.b && typeof l.b === 'object' ? l.b : null };
+  } catch (e) {}
   const keepLink = () => { try { if (lien) localStorage.setItem(LINK_KEY, JSON.stringify(lien)); else localStorage.removeItem(LINK_KEY); } catch (e) {} };
   function syncData() { const d = {}; try { for (const k of SAVE_KEYS().sort()) d[k] = localStorage.getItem(k); } catch (e) {} return d; }
   // empreinte rapide d'une partie : sert à savoir si elle a changé depuis la dernière synchro
@@ -13268,25 +13264,63 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     for (const k of keys) { const v = k + '\u0001' + d[k] + '\u0002'; for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 16777619); } }
     return (h >>> 0).toString(36) + ':' + keys.length;
   }
-  async function syncCall(body) {
+  // ce qui se dépense (Astros, coffres à ouvrir) : on garde la valeur de la dernière synchro pour compter ce qui a bougé de chaque côté
+  function syncSpend(d) {
+    try { const a = JSON.parse(d['comete-atelier'] || '{}'); return { credits: Number(a.credits) || 0, chests: Number(a.chests) || 0 }; } catch (e) { return { credits: 0, chests: 0 }; }
+  }
+  // réunir deux valeurs : les nombres -> le plus grand ; les listes -> tout ce qui est dans l'une ou l'autre ;
+  // le texte (choix de couleurs, nom…) -> celui de la partie la plus récente (b) ; le défi du jour -> celui du jour le plus récent
+  function mergeVal(a, b) {
+    if (a === undefined || a === null) return b;
+    if (b === undefined || b === null) return a;
+    if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b);
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (b.every(x => x === null || typeof x !== 'object') && a.every(x => x === null || typeof x !== 'object')) { const out = b.slice(); for (const x of a) if (!out.includes(x)) out.push(x); return out; }
+      return b;
+    }
+    if (typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+      if (typeof a.day === 'string' && typeof b.day === 'string' && a.day !== b.day) return a.day > b.day ? a : b;
+      const out = {};
+      for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) out[k] = mergeVal(a[k], b[k]);
+      return out;
+    }
+    return b;
+  }
+  // a = partie d'ici, b = partie reçue (plus récente), base = Astros et coffres à la dernière synchro (null au tout premier lien)
+  function syncMerge(a, b, base) {
+    const out = {};
+    for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) {
+      if (SYNC_LOCAL.includes(k)) continue;
+      if (a[k] === undefined) { out[k] = b[k]; continue; }
+      if (b[k] === undefined) { out[k] = a[k]; continue; }
+      let va, vb;
+      try { va = JSON.parse(a[k]); vb = JSON.parse(b[k]); } catch (e) { out[k] = b[k]; continue; }
+      out[k] = JSON.stringify(mergeVal(va, vb));
+    }
+    // Astros et coffres : ce qu'on a gagné ou dépensé ici depuis la dernière synchro s'ajoute à la partie reçue
+    // (au tout premier lien, on garde le plus grand des deux : copier une partie sur un 2e appareil ne double jamais les Astros)
+    if (a['comete-atelier'] && b['comete-atelier'] && out['comete-atelier']) {
+      try {
+        const sa = syncSpend(a), sb = syncSpend(b), m = JSON.parse(out['comete-atelier']);
+        if (base) { m.credits = Math.max(0, sb.credits + sa.credits - (Number(base.credits) || 0)); m.chests = Math.max(0, Math.min(999, sb.chests + sa.chests - (Number(base.chests) || 0))); }
+        else { m.credits = Math.max(sa.credits, sb.credits); m.chests = Math.max(sa.chests, sb.chests); }
+        out['comete-atelier'] = JSON.stringify(m);
+      } catch (e) {}
+    }
+    return out;
+  }
+  async function syncCall(body, keepalive) {
     let r;
-    try { r = await fetch(SYNC_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }); }
+    const text = JSON.stringify(body);
+    try { r = await fetch(SYNC_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, cache: 'no-store', keepalive: !!keepalive && text.length < 60000 }); }
     catch (e) { throw Object.assign(new Error(navigator.onLine === false ? 'Pas de réseau : ta partie se mettra à jour dès que tu seras connecté.' : 'La sauvegarde en ligne ne répond pas.'), { net: true }); }
     const j = await r.json().catch(() => ({}));
     if (r.status === 409 && j.conflit) return j;
     if (!r.ok) throw Object.assign(new Error(j.error || 'La sauvegarde en ligne ne répond pas.'), { perdu: !!j.perdu });
     return j;
   }
-  // ce qu'une partie contient, en quelques mots, pour choisir laquelle garder
-  function syncSum(d) {
-    let credits = 0, rec = 0, won = 0;
-    try { credits = Number(JSON.parse(d['comete-atelier'] || '{}').credits) || 0; } catch (e) {}
-    rec = Number(d['comete-best']) || 0;
-    try { const st = JSON.parse(d['comete-stats'] || '{}'); won = Array.isArray(st.won) ? st.won.length : 0; } catch (e) {}
-    return `${astros(credits)} · record ${rec.toLocaleString('fr-FR')} · ${won} trophée${won > 1 ? 's' : ''}`;
-  }
   const quietState = () => state === 'menu' || state === 'hangar';
-  // on remplace la partie de cet appareil par celle reçue, puis le jeu redémarre (comme « Charger un code »)
+  // on remplace la partie de cet appareil par celle-ci, puis le jeu redémarre (comme « Charger un code »)
   function syncApply(t, d, why) {
     const keys = Object.keys(d || {}).filter(k => /^comete-[a-z0-9-]{1,40}$/.test(k) && !SYNC_LOCAL.includes(k) && typeof d[k] === 'string');
     if (!keys.length || !lien) return;
@@ -13296,25 +13330,37 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       localStorage.removeItem(SAVE_COPY);
       for (const k of keys) localStorage.setItem(k, d[k]);
     } catch (e) {}
-    lien.t = t; lien.h = syncHash(syncData()); keepLink();
-    try { sessionStorage.setItem('comete-synchro-msg', why || 'Ta partie a été mise à jour depuis ton autre appareil.'); } catch (e) {}
+    const now = syncData();
+    lien.t = t; lien.h = syncHash(now); lien.b = syncSpend(now); keepLink();
+    try { if (why) sessionStorage.setItem('comete-synchro-msg', why); } catch (e) {}
     setTimeout(() => location.reload(), 300);
   }
-  let syncBusy = false, syncConflict = null, lastPush = 0;
-  async function syncPush(force) {
-    if (!lien || syncBusy || saveLocked || tabBehind || (syncConflict && !force)) return;
+  let syncBusy = false, pendingMerge = null, lastPush = 0;
+  // les deux appareils ont avancé : on réunit, on envoie la partie réunie, puis on la prend ici (jamais en pleine partie)
+  async function syncMergeWith(t, d) {
+    if (!quietState()) { pendingMerge = { t, d }; return; }
+    pendingMerge = null;
+    saveNow();
+    const merged = syncMerge(syncData(), d, lien.b);
+    const j = await syncCall({ action: 'envoyer', secret: lien.s, base: t, d: merged });
+    if (j.conflit) { pendingMerge = { t: j.t, d: j.d }; return; } // encore plus récent entre-temps : on réessaiera
+    syncApply(j.t, merged, 'Tes deux parties ont été réunies : tu as tout ce que tu as gagné sur tes deux appareils.');
+  }
+  async function syncPush(keepalive) {
+    if (!lien || syncBusy || saveLocked || tabBehind || pendingMerge) return;
     const d = syncData(), h = syncHash(d);
-    if (h === lien.h && !force) return;
+    if (h === lien.h) return;
     syncBusy = true;
     try {
-      const j = await syncCall({ action: 'envoyer', secret: lien.s, base: lien.t, d, force: !!force });
-      if (j.conflit) { syncBusy = false; showConflict(j.t, j.d); return; }
-      lien.t = j.t; lien.h = h; keepLink(); lastPush = Date.now();
+      const j = await syncCall({ action: 'envoyer', secret: lien.s, base: lien.t, d }, keepalive);
+      if (j.conflit) { syncBusy = false; await syncMergeWith(j.t, j.d); return; }
+      lien.t = j.t; lien.h = h; lien.b = syncSpend(d); keepLink(); lastPush = Date.now();
     } catch (e) { if (e.perdu) syncLost(); }
     finally { syncBusy = false; if (!$('savePanel').hidden) renderSync(); }
   }
   async function syncPull() {
-    if (!lien || syncBusy || saveLocked || tabBehind || syncConflict) return;
+    if (!lien || syncBusy || saveLocked || tabBehind) return;
+    if (pendingMerge) { if (quietState()) try { await syncMergeWith(pendingMerge.t, pendingMerge.d); } catch (e) {} return; }
     syncBusy = true;
     let found = null;
     try {
@@ -13324,18 +13370,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     finally { syncBusy = false; }
     if (!found || !lien) return;
     const here = syncData(), hHere = syncHash(here);
-    if (syncHash(found.d) === hHere) { lien.t = found.t; lien.h = hHere; keepLink(); return; }
-    if (hHere !== lien.h) { showConflict(found.t, found.d); return; } // les deux ont changé : le joueur choisit
-    if (quietState()) syncApply(found.t, found.d); // jamais en pleine partie : on réessaiera au retour au menu
+    if (syncHash(found.d) === hHere) { lien.t = found.t; lien.h = hHere; lien.b = syncSpend(here); keepLink(); return; }
+    if (hHere !== lien.h) { try { await syncMergeWith(found.t, found.d); } catch (e) {} return; } // les deux ont avancé : on réunit
+    if (quietState()) syncApply(found.t, found.d, 'Ta partie a été mise à jour avec ce que tu as fait sur ton autre appareil.');
   }
   // la copie en ligne a été effacée (depuis un autre appareil) : cet appareil garde sa partie et n'est plus lié
-  function syncLost() { lien = null; syncConflict = null; keepLink(); queueToast({ note: 'Appareils déliés', text: 'La copie en ligne de ta partie a été effacée. Ta partie reste sur cet appareil.' }); }
-  function showConflict(t, d) {
-    syncConflict = { t, d };
-    if (!$('savePanel').hidden) renderSync();
-    else if (quietState() && !$('menu').hidden) openSave();
-    else queueToast({ note: 'Ta partie a changé ailleurs', text: 'Ouvre Réglages, puis Sauvegarde, pour choisir quelle partie garder.' });
-  }
+  function syncLost() { lien = null; pendingMerge = null; keepLink(); queueToast({ note: 'Appareils déliés', text: 'La copie en ligne de ta partie a été effacée. Ta partie reste sur cet appareil.' }); }
   let codeTimer = 0;
   function stopCodeTimer() { clearInterval(codeTimer); codeTimer = 0; }
   function renderSync() {
@@ -13345,13 +13385,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       : 'Joue sur ton ordi et ton téléphone avec la même partie : lie-les une fois avec un code, ensuite tout se met à jour tout seul.';
     $('syncUnlink').hidden = !linked;
     $('syncJoinBox').hidden = linked;
-    $('syncChoice').hidden = !syncConflict;
     if (!linked) $('syncCodeBox').hidden = true;
-    if (syncConflict) {
-      $('syncChoiceText').textContent = 'Ta partie a changé ici et sur un autre appareil. Laquelle veux-tu garder ? L\'autre sera remplacée partout.';
-      $('syncTakeThere').innerHTML = `Celle de l'autre appareil<small>${esc(syncSum(syncConflict.d))}</small>`;
-      $('syncKeepHere').innerHTML = `Celle d'ici<small>${esc(syncSum(syncData()))}</small>`;
-    }
   }
   $('syncLink').onclick = async () => {
     const msg = $('syncMsg'); msg.textContent = 'Un instant…';
@@ -13361,7 +13395,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         const b = new Uint8Array(16); crypto.getRandomValues(b);
         const s = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
         const d = syncData(), j = await syncCall({ action: 'envoyer', secret: s, base: 0, d });
-        lien = { s, t: j.t, h: syncHash(d) }; keepLink();
+        lien = { s, t: j.t, h: syncHash(d), b: syncSpend(d) }; keepLink();
       } else await syncPush();
       const j = await syncCall({ action: 'code', secret: lien.s });
       $('syncCode').textContent = j.code; $('syncCodeBox').hidden = false; msg.textContent = '';
@@ -13387,21 +13421,17 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     try {
       saveNow();
       const j = await syncCall({ action: 'rejoindre', code });
-      const here = syncData(), hHere = syncHash(here);
       $('syncJoin').value = '';
-      // une partie toute neuve ici : on prend directement celle de l'autre appareil ; sinon le joueur choisit
+      const here = syncData();
+      lien = { s: j.secret, t: j.t, h: syncHash(here), b: null }; keepLink();
+      // une partie toute neuve ici : on prend celle de l'autre appareil ; sinon on réunit les deux parties
       const fresh = !(best > 0) && !(shop.credits > 0) && !stats.won.length;
-      lien = { s: j.secret, t: j.t, h: fresh ? hHere : hHere + '!' }; keepLink();
-      if (fresh || syncHash(j.d) === hHere) syncApply(j.t, j.d, 'Appareils liés ! Tu retrouves ici ta partie de ton autre appareil.');
-      else { syncConflict = { t: j.t, d: j.d }; msg.textContent = 'Appareils liés ! Choisis la partie à garder.'; renderSync(); }
+      if (fresh || syncHash(j.d) === syncHash(here)) { syncApply(j.t, j.d, 'Appareils liés ! Tu retrouves ici ta partie de ton autre appareil.'); return; }
+      const merged = syncMerge(here, j.d, null);
+      const k = await syncCall({ action: 'envoyer', secret: lien.s, base: j.t, d: merged });
+      if (k.conflit) { lien.t = 0; keepLink(); msg.textContent = 'Appareils liés ! Ta partie se met à jour…'; setTimeout(() => syncPull(), 500); return; }
+      syncApply(k.t, merged, 'Appareils liés ! Tes deux parties ont été réunies : record, mondes, trophées et vaisseaux des deux appareils.');
     } catch (e) { msg.textContent = e.message; }
-  };
-  $('syncTakeThere').onclick = () => { if (!syncConflict) return; const c = syncConflict; syncConflict = null; syncApply(c.t, c.d, 'C\'est fait : tu as la partie de ton autre appareil.'); };
-  $('syncKeepHere').onclick = async () => {
-    if (!syncConflict || !lien) return;
-    lien.t = syncConflict.t; syncConflict = null; renderSync();
-    await syncPush(true);
-    $('syncMsg').textContent = lien ? 'C\'est fait : ta partie d\'ici est maintenant sur tous tes appareils liés.' : '';
   };
   $('syncUnlink').onclick = async () => {
     const msg = $('syncMsg'), btn = $('syncUnlink');
@@ -13412,21 +13442,27 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     }
     delete btn.dataset.ask; btn.textContent = 'Délier cet appareil';
     const s = lien && lien.s;
-    lien = null; syncConflict = null; keepLink(); stopCodeTimer();
+    lien = null; pendingMerge = null; keepLink(); stopCodeTimer();
     renderSync();
     try { if (s) await syncCall({ action: 'effacer', secret: s }); msg.textContent = 'Cet appareil n\'est plus lié et la copie en ligne est effacée. Ta partie reste ici.'; }
     catch (e) { msg.textContent = 'Cet appareil n\'est plus lié. La copie en ligne s\'effacera toute seule au bout de 400 jours.'; }
   };
-  // quand ? au démarrage, en revenant sur le jeu, toutes les 30 secondes si la partie a changé, et en quittant le jeu
+  // quand ? au démarrage, en revenant sur le jeu (onglet, fenêtre ou appli), à la fin de chaque partie,
+  // toutes les 20 secondes au menu, et en quittant le jeu
   try { const m = sessionStorage.getItem('comete-synchro-msg'); if (m) { sessionStorage.removeItem('comete-synchro-msg'); setTimeout(() => queueToast({ note: 'Mes appareils', text: m }), 1200); } } catch (e) {}
-  if (lien) setTimeout(() => syncPull(), 800);
-  document.addEventListener('visibilitychange', () => { if (!lien) return; if (document.hidden) syncPush(); else syncPull(); });
-  addEventListener('online', () => { if (lien) syncPull().then(() => syncPush()); });
+  let lastPull = 0;
+  const syncNow = () => { if (!lien || document.hidden) return; lastPull = Date.now(); syncPull().then(() => syncPush()).catch(() => {}); };
+  if (lien) setTimeout(syncNow, 800);
+  document.addEventListener('visibilitychange', () => { if (!lien) return; if (document.hidden) { saveNow(); syncPush(true); } else syncNow(); });
+  addEventListener('pagehide', () => { if (lien) syncPush(true); });
+  addEventListener('focus', () => { if (lien && Date.now() - lastPull > 5000) syncNow(); });
+  addEventListener('pageshow', e => { if (lien && e.persisted) syncNow(); });
+  addEventListener('online', syncNow);
   setInterval(() => {
     if (!lien || document.hidden) return;
-    if (quietState()) syncPull().then(() => syncPush());
+    if (quietState()) syncNow();
     else if (Date.now() - lastPush > 60000) syncPush();
-  }, 30000);
+  }, 20000);
 
   // en équipe : on quitte la partie, pas l'équipe ; les deux reviennent au Hangar d'équipe
   function teamHome() { if (netOpen()) netSend({ t: 'team' }); creditRun(); netBackToTeam(); }
