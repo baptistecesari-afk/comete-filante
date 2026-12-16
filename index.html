@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Comète Filante</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icone-192.png">
+<link rel="apple-touch-icon" href="/icone-apple.png">
+<meta name="theme-color" content="#0b0820">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Comète">
 <style>
 /* Polices rangées dans le jeu (Bungee, Bungee Inline et Outfit, licence libre SIL OFL 1.1) :
    plus besoin de se connecter à Google, donc l'adresse IP des joueurs n'est envoyée à personne. */
@@ -1850,6 +1858,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 <symbol id="ic-check" viewBox="0 0 24 24"><path d="M4.6 12.6l4.8 4.8L19.4 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 2.6l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 16.8 6.3 20l1.3-6.35-4.8-4.4 6.45-.75z" fill="url(#icg-gold)" stroke="#1a1030" stroke-width=".8" stroke-linejoin="round"/><path d="M12 5.2l1.8 3.9" stroke="#fff" stroke-opacity=".8" stroke-width="1" stroke-linecap="round"/></symbol>
 <symbol id="ic-star-off" viewBox="0 0 24 24"><path d="M12 2.6l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 16.8 6.3 20l1.3-6.35-4.8-4.4 6.45-.75z" fill="#ffffff" fill-opacity=".06" stroke="currentColor" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="ic-install" viewBox="0 0 24 24"><rect x="3" y="13.4" width="18" height="7.8" rx="2.2" fill="url(#icg-violet)" stroke="#1a1030" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M12 2.8v10.4M7.6 9l4.4 4.4L16.4 9" fill="none" stroke="#1a1030" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 2.8v10.4M7.6 9l4.4 4.4L16.4 9" fill="none" stroke="url(#icg-gold)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 2.4 20 5.4v6.2c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V5.4z" fill="url(#icg-cyan)" stroke="#1a1030" stroke-width=".8" stroke-linejoin="round"/>
 <path d="M12 5.2 17.4 7.2v4.4c0 3.4-2.2 6-5.4 7.2z" fill="#fff" fill-opacity=".35"/></symbol>
 <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 20.6S3 15.1 3 8.9C3 6.1 5.1 4 7.6 4c1.9 0 3.4 1.1 4.4 2.6C13 5.1 14.5 4 16.4 4 18.9 4 21 6.1 21 8.9c0 6.2-9 11.7-9 11.7z" fill="url(#icg-pink)" stroke="#1a1030" stroke-width=".8" stroke-linejoin="round"/>
@@ -2010,6 +2021,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
           <button class="ghost" id="helpBtn"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-bulb"/></svg>Comment jouer</button>
           <button class="ghost" id="saveBtn"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-shield"/></svg>Sauvegarde</button>
           <button class="ghost" id="legalBtn"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-lock"/></svg>Mentions légales</button>
+          <button class="ghost" id="installBtn"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-install"/></svg>Jouer sans réseau</button>
         </div>
         <div class="row menulinks">
           <button class="toggle" id="soundBtn">Son : activé</button>
@@ -2513,6 +2525,24 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   </div>
 </div>
 
+<div class="panel" id="installPanel" hidden>
+  <div class="hangar atelier">
+    <button class="xclose" data-back="installBack" aria-label="Fermer" title="Fermer"><svg class="ic flat" aria-hidden="true" focusable="false"><use href="#ic-close"/></svg></button>
+    <h2>Jouer sans réseau</h2>
+    <p class="wallet" id="installState">Installe Comète Filante sur ton écran d'accueil : il s'ouvre en plein écran comme une appli et marche même sans internet. C'est gratuit.</p>
+    <div class="row" id="installNowRow" hidden><button class="play" id="installNow">Installer maintenant</button></div>
+    <div class="rules">
+      <span>iPhone et iPad</span><span>Ouvre le jeu dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil ».</span>
+      <span>Android</span><span>Ouvre le jeu dans Chrome, touche les trois points en haut à droite, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».</span>
+      <span>Ordinateur</span><span>Dans Chrome ou Edge, clique sur le petit écran avec une flèche, à droite de la barre d'adresse.</span>
+      <span>Sans réseau</span><span>Tout le jeu marche : les 5 mondes, le Hangar, les trophées et la partie à deux sur le même appareil. Le classement mondial et le jeu en ligne attendent le retour du réseau, et un record fait sans réseau ne compte pas dans le classement.</span>
+      <span>Ta partie</span><span>Sur iPhone et iPad, l'appli installée a sa propre sauvegarde. Avant d'installer, copie ton code dans Réglages, Sauvegarde, puis colle-le dans l'appli.</span>
+    </div>
+    <div class="row">
+      <button class="play" id="installBack">Retour</button>
+    </div>
+  </div>
+</div>
 <div class="panel" id="legalPanel" hidden>
   <div class="hangar atelier">
     <button class="xclose" data-back="legalBack" aria-label="Fermer" title="Fermer"><svg class="ic flat" aria-hidden="true" focusable="false"><use href="#ic-close"/></svg></button>
@@ -2522,7 +2552,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       <span>Éditeur</span><span id="legalEditeur"></span>
       <span>Contact</span><span id="legalContact"></span>
       <span>Hébergeur</span><span>Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis (privacy@vercel.com).</span>
-      <span>Sur ton appareil</span><span>Ta partie (points, vaisseaux, trophées, réglages) est rangée dans la mémoire de ton navigateur, sur ton appareil. Elle ne sert qu'à faire marcher le jeu : rien n'est vendu ni partagé. Aucun cookie de publicité ou de mesure d'audience.</span>
+      <span>Sur ton appareil</span><span>Ta partie (points, vaisseaux, trophées, réglages) est rangée dans la mémoire de ton navigateur, sur ton appareil. Elle ne sert qu'à faire marcher le jeu : rien n'est vendu ni partagé. Aucun cookie de publicité ou de mesure d'audience. Une copie du jeu est aussi gardée sur l'appareil pour pouvoir jouer sans réseau.</span>
       <span>Classement mondial</span><span>Seulement si tu t'y inscris : le serveur garde ton nom de joueur, ton meilleur score et un code secret qui prouve que le nom est à toi. Choisis un pseudo, pas ton vrai nom. Le bouton « Effacer mon nom » du classement efface tout, quand tu veux.</span>
       <span>Jeu en ligne</span><span>Pour relier deux appareils (Partie à deux, Duel), le serveur garde au plus 30 minutes un message technique qui contient l'adresse internet de l'appareil, puis l'efface. Pour se trouver, les appareils contactent aussi des serveurs de Google et de Cloudflare.</span>
       <span>Contre les abus</span><span>L'adresse internet sert aussi à limiter le nombre de demandes envoyées au serveur ; elle est oubliée au bout d'une journée au plus.</span>
@@ -2599,6 +2629,10 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       if (!gameKeys().length && data && typeof data === 'object') for (const [k, v] of Object.entries(data)) if (k.startsWith('comete-') && k !== SAVE_COPY && k !== 'comete-onglet' && typeof v === 'string' && v.length < 300000) localStorage.setItem(k, v);
     } catch (e) {}
     history.replaceState(null, '', location.pathname + location.search);
+  }
+  // une copie du jeu reste sur l'appareil pour jouer sans réseau (voir sw.js)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
   }
   try {
     const copy = JSON.parse(localStorage.getItem(SAVE_COPY) || 'null');
@@ -6650,7 +6684,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   });
   function closePanels() {
     if (teamDetour) { teamDetour = false; $('goBtn').textContent = 'Décoller'; renderWorldPick(); preview = null; if (netOpen()) { for (const id of ['hangar', 'mapPanel', 'trophies', 'collection', 'cinema', 'rankPanel']) $(id).hidden = true; openTeam(); return; } }
-    if (netRole !== 'guest' && netHW) netUnfit(); $('team').hidden = true; $('cinema').hidden = true; $('rankPanel').hidden = true; $('savePanel').hidden = true; $('legalPanel').hidden = true; $('trophies').hidden = true; $('collection').hidden = true; $('hangar').hidden = true; $('help').hidden = true; $('mapPanel').hidden = true; $('duelPanel').hidden = true; $('menu').hidden = false; state = 'menu'; }
+    if (netRole !== 'guest' && netHW) netUnfit(); $('team').hidden = true; $('cinema').hidden = true; $('rankPanel').hidden = true; $('savePanel').hidden = true; $('legalPanel').hidden = true; $('installPanel').hidden = true; $('trophies').hidden = true; $('collection').hidden = true; $('hangar').hidden = true; $('help').hidden = true; $('mapPanel').hidden = true; $('duelPanel').hidden = true; $('menu').hidden = false; state = 'menu'; }
   $('helpBtn').onclick = () => { renderBossList(); state = 'hangar'; $('menu').hidden = true; $('help').hidden = false; };
   $('helpBack').onclick = closeHangar;
   const openTrophies = () => { initAudio(); renderTrophies(); state = 'hangar'; for (const id of ['menu', 'over']) $(id).hidden = true; $('trophies').hidden = false; };
@@ -12292,7 +12326,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   const teamLink = code => (/^https?:$/.test(location.protocol) && !/^localhost$|^127\./.test(location.hostname) ? location.origin + location.pathname : 'https://comete-filante.vercel.app/') + '?equipe=' + code;
   async function teamCall(method, body, code, cle) {
-    const r = await fetch(TEAM_API + (code ? '?code=' + encodeURIComponent(code) + (cle ? '&cle=' + encodeURIComponent(cle) : '') : ''), method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    let r;
+    try { r = await fetch(TEAM_API + (code ? '?code=' + encodeURIComponent(code) + (cle ? '&cle=' + encodeURIComponent(cle) : '') : ''), method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error(navigator.onLine === false ? 'Pas de réseau : le jeu en ligne revient dès que tu es connecté.' : 'Le serveur d\'équipe ne répond pas.'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Le serveur d\'équipe ne répond pas.');
     return j;
@@ -12982,7 +13018,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   async function rankCall(method, body) {
     const url = method === 'GET' && joueur ? `${RANK_API}?name=${encodeURIComponent(joueur.name)}` : RANK_API;
-    const res = await fetch(url, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    let res;
+    try { res = await fetch(url, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error(navigator.onLine === false ? 'Pas de réseau : le classement revient dès que tu es connecté.' : 'Le classement ne répond pas.'); }
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(j.error || 'Le classement ne répond pas.');
     return j;
@@ -13127,6 +13165,24 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     state = 'hangar'; for (const id of ['menu', 'over']) $(id).hidden = true; $('legalPanel').hidden = false;
   }
   $('legalBtn').onclick = openLegal;
+  // jouer sans réseau : le jeu s'installe sur l'écran d'accueil (sw.js garde une copie du jeu sur l'appareil)
+  let installAsk = null;
+  const installed = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installAsk = e; if (!$('installPanel').hidden) $('installNowRow').hidden = false; });
+  addEventListener('appinstalled', () => { installAsk = null; $('installNowRow').hidden = true; $('installState').textContent = 'C\'est installé ! Ouvre Comète Filante depuis ton écran d\'accueil, même sans réseau.'; });
+  function openInstall() {
+    initAudio();
+    if (installed()) $('installState').textContent = 'C\'est déjà installé : tu joues dans l\'appli, et elle marche aussi sans réseau.';
+    $('installNowRow').hidden = !installAsk || installed();
+    state = 'hangar'; for (const id of ['menu', 'over']) $(id).hidden = true; $('installPanel').hidden = false;
+  }
+  $('installBtn').onclick = openInstall;
+  $('installNow').onclick = async () => {
+    if (!installAsk) return;
+    const ask = installAsk; installAsk = null; $('installNowRow').hidden = true;
+    try { await ask.prompt(); } catch (e) {}
+  };
+  $('installBack').onclick = () => { $('installPanel').hidden = true; closeHangar(); };
   $('legalBack').onclick = () => { $('legalPanel').hidden = true; closeHangar(); };
   $('saveBack').onclick = () => { $('savePanel').hidden = true; closeHangar(); };
   $('copySave').onclick = () => {
@@ -20400,7 +20456,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   $('mSheet').onclick = e => { if (e.target === $('mSheet')) mSheetClose(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mSheet').hidden) mSheetClose(); });
   // les boutons des paramètres ouvrent d'autres pages : on referme la fenêtre d'abord
-  for (const id of ['cinemaBtn', 'storyBtn', 'helpBtn', 'saveBtn', 'legalBtn']) $(id).addEventListener('click', mSheetClose);
+  for (const id of ['cinemaBtn', 'storyBtn', 'helpBtn', 'saveBtn', 'legalBtn', 'installBtn']) $(id).addEventListener('click', mSheetClose);
   // fenêtre Profil : la tête de profil, le niveau et ses récompenses, les statistiques
   let mProfMsg = '', avIdx = -1;
   const LV_KIND = { color: 'Couleur du vaisseau', aura: 'Aura', shot: 'Couleur des tirs' };

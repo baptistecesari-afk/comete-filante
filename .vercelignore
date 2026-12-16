@@ -5,3 +5,8 @@
 !index.html
 !api
 !vercel.json
+!sw.js
+!manifest.webmanifest
+!icone-192.png
+!icone-512.png
+!icone-apple.png
