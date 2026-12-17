@@ -7706,14 +7706,32 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.altT <= 0) { it.slide = 1.6; it.altT = 4.5; ringO(it.x, it.y, 10, 150 * bs, 0, '#9fe8ff', 5); beep(250, .4, 'sine', .08, 300); }
       },
       draw(it) {
-        ell(0, 4, 34, 42, '#1f2a4a'); ctx.shadowBlur = 0;
-        ell(0, 14, 22, 28, '#eef6ff');
-        for (const s of [-1, 1]) ell(s * 34, 10, 9, 22, '#1f2a4a', s * .5);
-        ctx.fillStyle = '#8fa3c8'; ctx.beginPath(); ctx.arc(0, -16, 30, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = '#5a6c90'; ctx.fillRect(-31, -18, 62, 6);
-        eyeAt(it, -11, -6, 6); eyeAt(it, 11, -6, 6);
-        poly('#ff9a3c', [[-8, 3], [8, 3], [0, 13]]);
-        ell(-14, 46, 11, 5, '#ff9a3c'); ell(14, 46, 11, 5, '#ff9a3c');
+        // pingouin en armure : plumage dégradé, ventre blanc, nageoires à plumes, casque riveté à visière, bec et pattes palmées
+        ctx.shadowBlur = 0;
+        for (const s of [-1, 1]) {
+          ctx.save(); ctx.translate(s * 14, 46); ctx.scale(s, 1);
+          ctx.fillStyle = lgr(0, -4, 0, 6, [[0, '#ffb36b'], [1, '#c4602a']]); ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(10, -2); ctx.lineTo(13, 4); ctx.lineTo(6, 3); ctx.lineTo(3, 6); ctx.lineTo(-1, 3); ctx.lineTo(-7, 5); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+        for (const s of [-1, 1]) {
+          ctx.save(); ctx.translate(s * 33, 2); ctx.rotate(s * .45);
+          ctx.fillStyle = lgr(-9, 0, 9, 0, s < 0 ? [[0, '#0e1630'], [1, '#2e3e66']] : [[0, '#2e3e66'], [1, '#0e1630']]);
+          ctx.beginPath(); ctx.ellipse(0, 10, 9, 23, 0, 0, 7); ctx.fill();
+          ctx.strokeStyle = 'rgba(140, 170, 220, .35)'; ctx.lineWidth = 1; for (let j = 0; j < 4; j++) { ctx.beginPath(); ctx.arc(0, -2 + j * 8, 6, .4, Math.PI - .4); ctx.stroke(); }
+          ctx.restore();
+        }
+        ctx.fillStyle = rgr(0, 2, 4, 46, [[0, '#3e5288'], [.6, '#1f2a4a'], [1, '#0a1024']], -12, -14); ctx.beginPath(); ctx.ellipse(0, 4, 34, 42, 0, 0, 7); ctx.fill(); volume(38, 0, 4);
+        ctx.fillStyle = rgr(0, 12, 2, 30, [[0, '#ffffff'], [.75, '#e6f0ff'], [1, '#b8c8e4']], -6, 4); ctx.beginPath(); ctx.ellipse(0, 14, 22, 28, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(150, 170, 210, .35)'; ctx.lineWidth = 1; for (let j = 0; j < 5; j++) { ctx.beginPath(); ctx.arc(0, 2 + j * 8, 14 - Math.abs(j - 2) * 2, .5, Math.PI - .5); ctx.stroke(); }
+        for (const s of [-1, 1]) { ctx.fillStyle = lgr(s * 20, -8, s * 34, 8, [[0, '#c8d6f0'], [1, '#5a6c90']]); ctx.beginPath(); ctx.ellipse(s * 25, -6, 12, 8, s * .5, 0, 7); ctx.fill(); ell(s * 25, -9, 1.5, 1.5, '#3a4a70'); }
+        ctx.fillStyle = lgr(-30, -46, 30, -12, [[0, '#e0eaff'], [.4, '#8fa3c8'], [1, '#3e4e70']]); ctx.beginPath(); ctx.arc(0, -14, 31, Math.PI, 0); ctx.fill();
+        strokeLine('rgba(255, 255, 255, .55)', 2, [[-22, -30], [-10, -40]]);
+        ctx.fillStyle = lgr(0, -20, 0, -12, [[0, '#6a7ca0'], [1, '#3a4868']]); ctx.fillRect(-32, -18, 64, 7);
+        ctx.fillStyle = '#d8e2f8'; for (const x of [-26, -13, 13, 26]) { ctx.beginPath(); ctx.arc(x, -14.5, 1.6, 0, 7); ctx.fill(); }
+        poly('#3a4868', [[-2, -45], [2, -45], [3, -18], [-3, -18]]);
+        eyeAt(it, -11, -4, 6); eyeAt(it, 11, -4, 6);
+        ctx.fillStyle = lgr(0, 2, 0, 14, [[0, '#ffc07a'], [1, '#d8642a']]); ctx.beginPath(); ctx.moveTo(-8, 3); ctx.quadraticCurveTo(0, 0, 8, 3); ctx.quadraticCurveTo(3, 9, 0, 14); ctx.quadraticCurveTo(-3, 9, -8, 3); ctx.fill();
+        strokeLine('rgba(120, 40, 10, .5)', 1, [[-6, 6], [6, 6]]);
       } },
     { id: 'yeti', name: 'Yéti des Comètes', place: 'Pics de Cryo', col: '#e8f4ff', r: 46,
       quote: 'GRAAAH ! Je vais te transformer en glaçon !', desc: 'Lance d\'énormes boules de neige qui éclatent en morceaux.',
@@ -7723,15 +7741,33 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.aimT <= 0) { for (const s of [-1, 1]) aimed(it.x + s * 44, it.y, 260 * bs, '#bfe9ff', 5); it.aimT = .9; }
       },
       draw(it) {
-        const raise = it.fireT < .5;
-        for (const s of [-1, 1]) ell(s * 44, raise ? -20 : 20, 12, 26, '#dfe9f5', s * (raise ? -.5 : .3));
-        ell(0, 4, 46, 44, '#eef4fb'); ctx.shadowBlur = 0;
-        for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; ell(Math.cos(a) * 40, 4 + Math.sin(a) * 38, 9, 9, '#ffffff'); }
-        ell(0, 0, 24, 22, '#7aa6d8');
-        eyeAt(it, -9, -6, 5); eyeAt(it, 9, -6, 5);
-        ell(0, 10, 11, raise ? 9 : 6, '#1a2a4a');
-        poly('#ffffff', [[-7, 6], [-3, 6], [-5, 13]]); poly('#ffffff', [[7, 6], [3, 6], [5, 13]]);
-        if (raise) ell(0, -44, 14, 14, '#ffffff');
+        // yéti : fourrure en mèches, visage de peau bleue, sourcils, crocs, mains griffues ; boule de neige levée avant de lancer
+        ctx.shadowBlur = 0;
+        const raise = it.fireT < .5, T = it.t;
+        const furBlob = (cx, cy, rx, ry, n, col1, col2, rot = 0) => {
+          ctx.fillStyle = rgr(cx, cy, 2, Math.max(rx, ry) * 1.1, [[0, col1], [1, col2]], cx - rx * .3, cy - ry * .4);
+          ctx.beginPath();
+          for (let i = 0; i <= n * 2; i++) { const a = i / (n * 2) * Math.PI * 2, k = i % 2 ? 1.12 : .94; const x = Math.cos(a) * rx * k, y = Math.sin(a) * ry * k; ctx.lineTo(cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)); }
+          ctx.closePath(); ctx.fill();
+        };
+        for (const s of [-1, 1]) {
+          furBlob(s * 44, raise ? -20 : 20, 12, 26, 9, '#ffffff', '#b8c8dc', s * (raise ? -.5 : .3));
+          const hx = s * 44 + (raise ? s * 8 : s * 4), hy = raise ? -42 : 44;
+          for (let f = -1; f <= 1; f++) poly('#3a4a6a', [[hx + f * 5 - 2, hy], [hx + f * 5, hy + (raise ? -8 : 8)], [hx + f * 5 + 2, hy]]);
+        }
+        furBlob(0, 4, 46, 44, 18, '#ffffff', '#b8cadf');
+        ctx.strokeStyle = 'rgba(140, 160, 190, .45)'; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+        for (let i = 0; i < 22; i++) { const a = seeded(i * 3) * 7, r = 18 + seeded(i * 5) * 22, x = Math.cos(a) * r, y = 4 + Math.sin(a) * r * .9; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 3, y + 4, x + 1, y + 9); ctx.stroke(); }
+        ctx.fillStyle = rgr(0, 0, 2, 26, [[0, '#a8c8f0'], [.7, '#6a96cc'], [1, '#3e6aa0']], -6, -8); ctx.beginPath(); ctx.ellipse(0, 0, 24, 22, 0, 0, 7); ctx.fill(); volume(22, 0, 0, false);
+        strokeLine('#e8f0ff', 5, [[-18, -14], [-4, -10]]); strokeLine('#e8f0ff', 5, [[18, -14], [4, -10]]);
+        eyeAt(it, -9, -5, 5, '#0b0820', '#fff6d0'); eyeAt(it, 9, -5, 5, '#0b0820', '#fff6d0');
+        ell(-3, 3, 1.6, 1.2, '#1a2a4a'); ell(3, 3, 1.6, 1.2, '#1a2a4a');
+        ctx.fillStyle = rgr(0, 11, 1, 12, [[0, '#5a1a2a'], [1, '#1a0a14']]); ctx.beginPath(); ctx.ellipse(0, 11, 11, raise ? 9 : 6, 0, 0, 7); ctx.fill();
+        for (const s of [-1, 1]) ctx.fillStyle = lgr(0, 6, 0, 14, [[0, '#ffffff'], [1, '#d8e4f4']]), ctx.beginPath(), ctx.moveTo(s * 7, 6), ctx.lineTo(s * 3, 6), ctx.lineTo(s * 5, 14), ctx.fill();
+        if (raise) {
+          ctx.fillStyle = rgr(0, -44, 2, 15, [[0, '#ffffff'], [.7, '#e6f0ff'], [1, '#9fb8d8']], -5, -49); ctx.beginPath(); ctx.arc(0, -44, 14, 0, 7); ctx.fill();
+          for (let i = 0; i < 6; i++) ell(Math.cos(i * 1.1) * 7, -44 + Math.sin(i * 1.7) * 7, 2, 1.4, 'rgba(160, 190, 220, .5)');
+        }
       } },
     { id: 'flocon', name: 'Flocon Géant', place: 'Tempête de cristal', col: '#bfe9ff', r: 42,
       quote: 'Chaque flocon est unique… et chacun de mes tirs aussi.', desc: 'Tourne sur lui-même en lançant six jets de glace.',
@@ -7744,17 +7780,29 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         } else if (it.altT <= 0) { aimed(it.x, it.y, 300 * bs, '#ffffff', 6); it.altT = .7; }
       },
       draw(it) {
+        // flocon : six bras en cristal taillé (une face claire, une face sombre), branches, plaque centrale à facettes, éclats
+        ctx.shadowBlur = 0;
         ctx.save(); ctx.rotate(it.spin);
-        ctx.strokeStyle = '#dff4ff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
         for (let k = 0; k < 6; k++) {
           ctx.save(); ctx.rotate(k * Math.PI / 3);
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -48);
-          for (const d of [18, 32]) { ctx.moveTo(0, -d); ctx.lineTo(-11, -d - 10); ctx.moveTo(0, -d); ctx.lineTo(11, -d - 10); }
-          ctx.stroke(); ctx.restore();
+          poly('rgba(230, 248, 255, .95)', [[0, 0], [-4, -6], [-3, -46], [0, -52]]); poly('rgba(120, 190, 240, .9)', [[0, 0], [4, -6], [3, -46], [0, -52]]);
+          for (const d of [18, 32]) for (const s of [-1, 1]) {
+            const L = d === 18 ? 13 : 10;
+            poly('rgba(230, 248, 255, .95)', [[s * 1, -d], [s * (L * .7), -d - L * .9], [s * (L * .7 - 2.4), -d - L * .9 - 1.6]]);
+            poly('rgba(120, 190, 240, .85)', [[s * 1, -d], [s * 2.6, -d - 1.6], [s * (L * .7), -d - L * .9]]);
+          }
+          poly('rgba(255, 255, 255, .9)', [[0, -38], [-3.5, -42], [0, -46], [3.5, -42]]);
+          ctx.restore();
         }
-        ctx.shadowBlur = 0;
-        poly('#9fd8ff', Array.from({ length: 6 }, (_, k) => [Math.cos(k * Math.PI / 3) * 18, Math.sin(k * Math.PI / 3) * 18]));
+        const hex = r => Array.from({ length: 6 }, (_, k) => [Math.cos(k * Math.PI / 3 + Math.PI / 6) * r, Math.sin(k * Math.PI / 3 + Math.PI / 6) * r]);
+        poly('#7ec4f0', hex(19)); poly('#bfe6ff', hex(14));
+        for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6, b = a + Math.PI / 3; poly(k < 3 ? 'rgba(255, 255, 255, .35)' : 'rgba(40, 110, 180, .25)', [[0, 0], [Math.cos(a) * 14, Math.sin(a) * 14], [Math.cos(b) * 14, Math.sin(b) * 14]]); }
+        ctx.strokeStyle = 'rgba(255, 255, 255, .8)'; ctx.lineWidth = 1.2; ctx.beginPath(); hex(19).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
         ctx.restore();
+        for (let i = 0; i < 3; i++) {
+          const q = (it.t * .7 + i / 3) % 1, a = i * 2.1 + it.spin, r = 30 + i * 6, x = Math.cos(a) * r, y = Math.sin(a) * r, z = Math.sin(q * Math.PI) * 5;
+          strokeLine(`rgba(255, 255, 255, ${Math.sin(q * Math.PI)})`, 1.2, [[x - z, y], [x + z, y]]); strokeLine(`rgba(255, 255, 255, ${Math.sin(q * Math.PI)})`, 1.2, [[x, y - z], [x, y + z]]);
+        }
         eyeAt(it, -6, -2, 4); eyeAt(it, 6, -2, 4);
       } },
     { id: 'morse', name: 'Morse Spatial', place: 'Mer gelée de Titan', col: '#c8a888', r: 46,
@@ -7766,13 +7814,25 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.altT <= 0) { for (let i = 0; i < 6; i++) shot(30 + Math.random() * (W - 60), -10, 0, 40, '#bfe9ff', 5, { ay: 260 * bs }); it.altT = 2.4; beep(1200, .2, 'triangle', .04, -800); }
       },
       draw(it) {
-        ell(0, 0, 50, 40, '#8a6a58'); ctx.shadowBlur = 0;
-        for (const s of [-1, 1]) poly(it.jet > 0 && it.side === s ? '#bfe9ff' : '#fff6e0', [[s * 8, 18], [s * 20, 18], [s * 18, 60]]);
-        ell(0, 14, 30, 18, '#b08a72');
-        for (const s of [-1, 1]) ell(s * 13, 12, 14, 11, '#c8a888');
+        // morse : corps gras plissé, nageoires, museau moustachu, longues défenses en ivoire, petits yeux
+        ctx.shadowBlur = 0;
+        for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * 46, 18); ctx.rotate(s * .6); ctx.fillStyle = lgr(0, -8, 0, 14, [[0, '#8a6a58'], [1, '#4a3428']]); ctx.beginPath(); ctx.ellipse(0, 4, 9, 16, 0, 0, 7); ctx.fill(); ctx.restore(); }
+        ctx.fillStyle = rgr(0, 0, 4, 52, [[0, '#b89078'], [.6, '#8a6a58'], [1, '#4a3428']], -14, -16); ctx.beginPath(); ctx.ellipse(0, 0, 50, 40, 0, 0, 7); ctx.fill(); volume(46);
+        ctx.strokeStyle = 'rgba(70, 45, 32, .4)'; ctx.lineWidth = 1.4;
+        for (const [y, w] of [[-26, 28], [-30, 18], [24, 36], [30, 28]]) { ctx.beginPath(); ctx.ellipse(0, y, w, 6, 0, y < 0 ? .3 : Math.PI + .3, y < 0 ? Math.PI - .3 : Math.PI * 2 - .3); ctx.stroke(); }
+        for (let i = 0; i < 14; i++) ell((seeded(i * 3) - .5) * 80, (seeded(i * 7) - .5) * 60, 1.5, 1, 'rgba(240, 210, 190, .35)');
+        for (const s of [-1, 1]) {
+          const glow = it.jet > 0 && it.side === s;
+          tent(s * 13, 18, s * 18, 38, s * 16, 62, 11, 2, lgr(0, 18, 0, 62, glow ? [[0, '#ffffff'], [1, '#9fe8ff']] : [[0, '#fff8e8'], [.6, '#efdcb8'], [1, '#c8a878']]));
+          ctx.strokeStyle = 'rgba(150, 110, 70, .35)'; ctx.lineWidth = 1; for (let j = 0; j < 4; j++) { const y = 26 + j * 8; ctx.beginPath(); ctx.moveTo(s * (10 + j * .5), y); ctx.lineTo(s * (18 + j * .3), y + 1); ctx.stroke(); }
+        }
+        ctx.fillStyle = rgr(0, 12, 2, 30, [[0, '#d8b8a0'], [1, '#9a7660']], -6, 6); ctx.beginPath(); ctx.ellipse(0, 14, 30, 18, 0, 0, 7); ctx.fill();
+        for (const s of [-1, 1]) { ctx.fillStyle = rgr(s * 13, 10, 1, 14, [[0, '#e8ccb4'], [1, '#b08a72']], s * 10, 6); ctx.beginPath(); ctx.ellipse(s * 13, 12, 14, 11, 0, 0, 7); ctx.fill(); }
         ctx.fillStyle = '#5a4030';
-        for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(s * (8 + i * 6), 10 + (i % 2) * 4, 1.6, 0, 7); ctx.fill(); }
-        strokeLine('#e8d8c8', 1.5, [[-20, 12], [-42, 6]]); strokeLine('#e8d8c8', 1.5, [[20, 12], [42, 6]]);
+        for (const s of [-1, 1]) for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) { ctx.beginPath(); ctx.arc(s * (6 + i * 4.5), 8 + j * 6 + (i % 2) * 2, 1.2, 0, 7); ctx.fill(); }
+        for (const s of [-1, 1]) for (let j = -1; j <= 1; j++) strokeLine('rgba(250, 240, 225, .8)', 1, [[s * 22, 12 + j * 3], [s * 44, 6 + j * 7]]);
+        ell(-4, 2, 2.4, 1.4, '#2a1a10', .4); ell(4, 2, 2.4, 1.4, '#2a1a10', -.4);
+        strokeLine('#4a3428', 3, [[-24, -24], [-10, -20]]); strokeLine('#4a3428', 3, [[24, -24], [10, -20]]);
         eyeAt(it, -16, -16, 5); eyeAt(it, 16, -16, 5);
       } },
     { id: 'golemglace', name: 'Golem de Glace', place: 'Glacier sans fin', col: '#7ad8ff', r: 48,
@@ -7785,14 +7845,31 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.invuln && it.aimT <= 0) { ringO(it.x, it.y, 8, 160 * bs, it.t * 3, '#ffffff', 4); it.aimT = .6; }
       },
       draw(it) {
-        for (const s of [-1, 1]) poly('#4a78a8', [[s * 40, -6], [s * 62, 6], [s * 58, 34], [s * 40, 26]]);
-        poly('#5f8fc0', [[-44, -20], [-20, -44], [22, -42], [46, -16], [40, 30], [-38, 32]]); ctx.shadowBlur = 0;
-        poly('#86b6e0', [[-30, -14], [-10, -32], [16, -30], [30, -10], [24, 16], [-24, 18]]);
-        ell(0, 2, 9, 9, '#ffffff'); ell(0, 2, 5, 5, '#7ad8ff');
-        eyeAt(it, -14, -16, 5, '#0b0820', '#dff4ff'); eyeAt(it, 14, -16, 5, '#0b0820', '#dff4ff');
+        // golem de glace : blocs taillés (face éclairée, face dans l'ombre), fissures bleues, cœur qui brille ; carapace hexagonale qui réfracte
+        ctx.shadowBlur = 0;
+        const facet = (pts, hi, lo, base) => {
+          poly(base, pts);
+          const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+          for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], nx = (p[1] + q[1]) / 2 - cy, ny = -((p[0] + q[0]) / 2 - cx); poly(nx - ny < 0 ? hi : lo, [[cx, cy], p, q]); }
+          ctx.strokeStyle = 'rgba(230, 248, 255, .7)'; ctx.lineWidth = 1.2; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
+        };
+        for (const s of [-1, 1]) facet([[s * 40, -6], [s * 62, 6], [s * 58, 34], [s * 40, 26]], 'rgba(200, 235, 255, .35)', 'rgba(20, 60, 110, .3)', '#4a78a8');
+        for (const s of [-1, 1]) facet([[s * 48, 30], [s * 60, 36], [s * 56, 48], [s * 44, 44]], 'rgba(200, 235, 255, .35)', 'rgba(20, 60, 110, .3)', '#5a88b8');
+        facet([[-44, -20], [-20, -44], [22, -42], [46, -16], [40, 30], [-38, 32]], 'rgba(210, 240, 255, .3)', 'rgba(20, 60, 110, .32)', '#5f8fc0');
+        facet([[-30, -14], [-10, -32], [16, -30], [30, -10], [24, 16], [-24, 18]], 'rgba(230, 250, 255, .35)', 'rgba(40, 90, 150, .25)', '#86b6e0');
+        ctx.strokeStyle = 'rgba(30, 90, 160, .6)'; ctx.lineWidth = 1.2;
+        for (const pts of [[[-36, 20], [-26, 10], [-28, 0]], [[30, -30], [22, -20], [26, -12]], [[8, 18], [12, 26], [6, 30]]]) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+        const pul = .6 + .4 * Math.sin(it.t * 3);
+        ctx.fillStyle = rgr(0, 2, 1, 18, [[0, 'rgba(255, 255, 255, .95)'], [.3, `rgba(122, 216, 255, ${.6 + pul * .3})`], [1, 'rgba(122, 216, 255, 0)']]); ctx.beginPath(); ctx.arc(0, 2, 18, 0, 7); ctx.fill();
+        ell(0, 2, 7, 7, '#ffffff'); ell(0, 2, 4, 4, '#7ad8ff');
+        poly('rgba(20, 50, 90, .6)', [[-22, -24], [-6, -20], [-8, -16], [-22, -20]]); poly('rgba(20, 50, 90, .6)', [[22, -24], [6, -20], [8, -16], [22, -20]]);
+        eyeAt(it, -14, -14, 5, '#0b0820', '#dff4ff'); eyeAt(it, 14, -14, 5, '#0b0820', '#dff4ff');
         if (it.invuln) {
-          ctx.save(); ctx.globalAlpha *= .6; ctx.strokeStyle = '#dff4ff'; ctx.lineWidth = 4; ctx.fillStyle = 'rgba(160, 220, 255, .35)';
-          ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + .5; ctx.lineTo(Math.cos(a) * 66, Math.sin(a) * 60); } ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.save(); ctx.globalAlpha *= .65;
+          const hexP = Array.from({ length: 6 }, (_, k) => { const a = k / 6 * Math.PI * 2 + .5; return [Math.cos(a) * 66, Math.sin(a) * 60]; });
+          for (let k = 0; k < 6; k++) poly(k % 2 ? 'rgba(160, 220, 255, .28)' : 'rgba(220, 245, 255, .4)', [[0, 0], hexP[k], hexP[(k + 1) % 6]]);
+          ctx.strokeStyle = '#dff4ff'; ctx.lineWidth = 4; ctx.beginPath(); hexP.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
+          strokeLine('rgba(255, 255, 255, .8)', 3, [[-40, -44], [-12, -56]]);
           ctx.restore();
         }
       } },
@@ -7805,14 +7882,27 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.altT <= 0) { ringO(it.x, it.y, 14, 120 * bs, Math.random(), '#bfe9ff', 5); it.altT = 3; beep(300, .3, 'sine', .08, -100); }
       },
       draw(it, t, wob) {
+        // harfang : ailes en rangées de plumes, ventre tacheté, disque facial, aigrettes, grands yeux dorés, bec crochu, serres
+        ctx.shadowBlur = 0;
         const f = Math.sin(it.t * 8) * .4 * wob;
-        for (const s of [-1, 1]) ell(s * 38, 8, 14, 30, '#dcd6ea', s * (.6 + f));
-        ell(0, 4, 36, 40, '#f8f6ff'); ctx.shadowBlur = 0;
-        for (const [x, y] of [[-12, 22], [8, 28], [-2, 14], [14, 16], [-16, 32]]) poly('#b8b0d0', [[x - 4, y], [x + 4, y], [x, y + 4]]);
-        for (const s of [-1, 1]) poly('#f8f6ff', [[s * 16, -28], [s * 30, -50], [s * 30, -22]]);
-        ell(-13, -8, 13, 13, '#ffffff'); ell(13, -8, 13, 13, '#ffffff');
-        eyeAt(it, -13, -8, 10, '#0b0820', '#ffd86b'); eyeAt(it, 13, -8, 10, '#0b0820', '#ffd86b');
-        poly('#ff9a3c', [[-5, 4], [5, 4], [0, 13]]);
+        for (const s of [-1, 1]) {
+          ctx.save(); ctx.translate(s * 30, -4); ctx.rotate(s * (.6 + f));
+          for (let r = 0; r < 3; r++) for (let j = 0; j < 5; j++) {
+            const y = 6 + j * 9 + r * 4, x = s * (4 + r * 5);
+            ctx.fillStyle = r === 2 ? '#c8c0dc' : r === 1 ? '#e6e0f4' : '#fbfaff'; ctx.beginPath(); ctx.ellipse(x, y, 7 - r, 11 - r, s * .2, 0, 7); ctx.fill();
+            ell(x + s * 1, y + 4, 1.6, 1, 'rgba(60, 50, 90, .45)');
+          }
+          ctx.restore();
+        }
+        ctx.fillStyle = rgr(0, 4, 4, 42, [[0, '#ffffff'], [.7, '#f2f0fa'], [1, '#c8c0dc']], -10, -12); ctx.beginPath(); ctx.ellipse(0, 4, 36, 40, 0, 0, 7); ctx.fill(); volume(36, 0, 4);
+        for (let i = 0; i < 16; i++) { const x = (seeded(i * 5) - .5) * 44, y = 12 + seeded(i * 9) * 26; if ((x / 30) ** 2 + ((y - 4) / 36) ** 2 > 1) continue; poly('rgba(70, 60, 100, .55)', [[x - 3, y], [x + 3, y], [x, y + 2.5]]); }
+        for (const s of [-1, 1]) { ctx.fillStyle = lgr(s * 16, -26, s * 30, -50, [[0, '#f8f6ff'], [1, '#b8b0d0']]); ctx.beginPath(); ctx.moveTo(s * 14, -26); ctx.quadraticCurveTo(s * 22, -40, s * 32, -52); ctx.quadraticCurveTo(s * 30, -36, s * 30, -22); ctx.fill(); }
+        ctx.fillStyle = rgr(0, -8, 4, 30, [[0, '#ffffff'], [.8, '#eeeaf8'], [1, '#c8c0dc']]); ctx.beginPath(); ctx.ellipse(-13, -8, 16, 16, 0, 0, 7); ctx.ellipse(13, -8, 16, 16, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(150, 140, 180, .55)'; ctx.lineWidth = 1.2; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 13, -8, 15, s < 0 ? Math.PI * .5 : -Math.PI * .5, s < 0 ? Math.PI * 1.5 : Math.PI * .5); ctx.stroke(); }
+        for (const s of [-1, 1]) { ell(s * 13, -8, 11, 11, '#1a1430'); }
+        eyeAt(it, -13, -8, 10, '#0b0820', '#ffc83a'); eyeAt(it, 13, -8, 10, '#0b0820', '#ffc83a');
+        ctx.fillStyle = lgr(0, 2, 0, 14, [[0, '#4a4060'], [1, '#14101e']]); ctx.beginPath(); ctx.moveTo(-5, 2); ctx.quadraticCurveTo(0, 0, 5, 2); ctx.quadraticCurveTo(3, 9, 0, 14); ctx.quadraticCurveTo(-1, 8, -5, 2); ctx.fill();
+        for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) { ctx.strokeStyle = '#2a2438'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s * 12 + k * 3, 42); ctx.quadraticCurveTo(s * 12 + k * 4, 48, s * 12 + k * 5 - s, 49); ctx.stroke(); }
       } },
     { id: 'serpent', name: 'Serpent de Givre', place: 'Anneaux de glace', col: '#4fe0c8', r: 30,
       quote: 'Sssens-tu le froid qui monte ? C\'est moi.', desc: 'Ondule dans tout le ciel et sème des éclats de glace.',
@@ -7824,13 +7914,23 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.fireT <= 0) { for (const s of [-.2, 0, .2]) aimed(it.x, it.y, 270 * bs, '#4fe0c8', 5, null, s); it.fireT = 1.4; beep(500, .15, 'sawtooth', .05, -200); }
       },
       draw(it) {
+        // serpent de givre : anneaux en écailles avec crête de glace, tête triangulaire, cornes de cristal, yeux fendus, langue fourchue
         ctx.shadowBlur = 0;
-        for (let i = it.trail.length - 1; i > 0; i -= 4) { const p = it.trail[i], r = Math.max(6, 20 - i * .2); ell(p.x - it.x, p.y - it.y, r, r, (i >> 2) % 2 ? '#2a9d8a' : '#4fe0c8'); }
-        ctx.shadowColor = '#4fe0c8'; ctx.shadowBlur = 18;
-        ell(0, 0, 26, 22, '#4fe0c8'); ctx.shadowBlur = 0;
-        for (const s of [-1, 1]) poly('#dff4ff', [[s * 8, -18], [s * 18, -40], [s * 22, -16]]);
-        eyeAt(it, -10, -4, 6, '#0b0820', '#dff4ff'); eyeAt(it, 10, -4, 6, '#0b0820', '#dff4ff');
-        strokeLine('#ff4f6d', 2, [[0, 18], [0, 28], [-4, 33]]); strokeLine('#ff4f6d', 2, [[0, 28], [4, 33]]);
+        for (let i = it.trail.length - 1; i > 0; i -= 4) {
+          const p = it.trail[i], q = it.trail[Math.max(0, i - 4)], r = Math.max(6, 20 - i * .2), x = p.x - it.x, y = p.y - it.y, a = Math.atan2(q.y - p.y, q.x - p.x);
+          ctx.fillStyle = rgr(x, y, 1, r, [[0, '#9ff4e4'], [.55, '#4fe0c8'], [1, '#1a6a5e']], x - r * .3, y - r * .4); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+          ctx.strokeStyle = 'rgba(15, 80, 70, .45)'; ctx.lineWidth = 1; for (const k of [-.4, .4]) { ctx.beginPath(); ctx.arc(x + Math.cos(a + Math.PI / 2) * r * k, y + Math.sin(a + Math.PI / 2) * r * k, r * .4, a - 1.2, a + 1.2); ctx.stroke(); }
+          if ((i >> 2) % 2) { const nx = Math.cos(a - Math.PI / 2), ny = Math.sin(a - Math.PI / 2); poly('rgba(225, 248, 255, .9)', [[x + Math.cos(a) * r * .4, y + Math.sin(a) * r * .4], [x + nx * r * 1.6, y + ny * r * 1.6], [x - Math.cos(a) * r * .4, y - Math.sin(a) * r * .4]]); }
+        }
+        const tg = Math.sin(it.t * 9) > .3;
+        if (tg) { strokeLine('#ff4f6d', 2, [[0, 18], [0, 30], [-4, 35]]); strokeLine('#ff4f6d', 2, [[0, 30], [4, 35]]); }
+        for (const s of [-1, 1]) tent(s * 10, -14, s * 16, -28, s * 22, -42, 8, 1, lgr(0, -14, 0, -42, [[0, '#9fd8ff'], [1, '#ffffff']]));
+        ctx.beginPath(); ctx.moveTo(-26, -6); ctx.quadraticCurveTo(-24, -22, 0, -22); ctx.quadraticCurveTo(24, -22, 26, -6); ctx.quadraticCurveTo(22, 14, 0, 22); ctx.quadraticCurveTo(-22, 14, -26, -6); ctx.closePath();
+        ctx.fillStyle = rgr(0, -2, 2, 28, [[0, '#a8f8ea'], [.6, '#4fe0c8'], [1, '#1a7a6a']], -8, -12); ctx.fill(); volume(24);
+        ctx.strokeStyle = 'rgba(15, 80, 70, .4)'; ctx.lineWidth = 1;
+        for (let r = 0; r < 3; r++) for (let c = -2; c <= 2; c++) { const x = c * 7 + (r % 2) * 3.5, y = -16 + r * 6; if (Math.abs(x) > 20 - r) continue; ctx.beginPath(); ctx.arc(x, y, 3.5, .2, Math.PI - .2); ctx.stroke(); }
+        for (const s of [-1, 1]) { ctx.fillStyle = rgr(s * 10, -4, .5, 7, [[0, '#ffffff'], [.5, '#dff4ff'], [1, '#7ab8d8']]); ctx.beginPath(); ctx.ellipse(s * 10, -4, 6.5, 5, -s * .35, 0, 7); ctx.fill(); ell(s * 10, -4, 1.2, 4, '#0b0820'); ell(s * 8.5, -5.5, 1.2, .8, 'rgba(255, 255, 255, .9)'); }
+        ell(-3, 13, 1.2, .8, '#0b3a34'); ell(3, 13, 1.2, .8, '#0b3a34');
       } },
     { id: 'sorciere', name: 'Sorcière Blizzard', place: 'Tour des vents glacés', col: '#b48cff', r: 40,
       quote: 'Que le vent glacé t\'emporte au bout de l\'univers !', desc: 'Déclenche des blizzards qui poussent les tirs sur le côté et invoque des lutins.',
@@ -7841,14 +7941,27 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.fireT <= 0) { minions(it, 2, 60); fan(it.x, it.y + 30, 3, .4, 220 * bs, '#b48cff', 6); it.fireT = 2.4; }
       },
       draw(it) {
-        poly('#3a2a6a', [[0, -10], [-40, 46], [40, 46]]); ctx.shadowBlur = 0;
-        poly('#5b3a9e', [[0, -6], [-26, 46], [26, 46]]);
-        ell(0, -16, 15, 16, '#bfd8ff');
-        poly('#3a2a6a', [[-30, -26], [30, -26], [6, -72], [-2, -60]]);
-        ell(4, -48, 3, 3, '#ffd86b');
-        eyeAt(it, -6, -16, 4); eyeAt(it, 6, -16, 4);
-        strokeLine('#8a6a58', 4, [[30, 40], [36, -30]]);
-        ctx.shadowColor = '#bfe9ff'; ctx.shadowBlur = 18; ell(36, -34, 7, 9, '#bfe9ff');
+        // sorcière du blizzard : robe à plis, cape qui flotte dans la neige, longs cheveux blancs, chapeau pointu étoilé, bâton au cristal
+        ctx.shadowBlur = 0;
+        const T = it.t, w = Math.sin(T * 2) * 4;
+        ctx.beginPath(); ctx.moveTo(-12, -8); ctx.quadraticCurveTo(-40 - w, 14, -50 - w, 48); ctx.lineTo(-30, 42); ctx.lineTo(-38 - w * .5, 52); ctx.lineTo(0, 46); ctx.lineTo(38 + w * .5, 52); ctx.lineTo(30, 42); ctx.lineTo(50 + w, 48); ctx.quadraticCurveTo(40 + w, 14, 12, -8); ctx.closePath();
+        ctx.fillStyle = lgr(0, -8, 0, 52, [[0, '#4a3488'], [1, '#1e1240']]); ctx.fill();
+        ctx.fillStyle = lgr(-26, 0, 26, 0, [[0, '#3e2a7a'], [.45, '#7a5ad0'], [1, '#2e1e5e']]); ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(-26, 46); ctx.quadraticCurveTo(0, 50, 26, 46); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(20, 10, 50, .45)'; ctx.lineWidth = 1.2; for (const x of [-14, -5, 5, 14]) { ctx.beginPath(); ctx.moveTo(x * .3, 4); ctx.quadraticCurveTo(x * .8, 26, x, 46); ctx.stroke(); }
+        strokeLine('#bfe9ff', 2.5, [[-24, 44], [0, 48], [24, 44]]);
+        ctx.fillStyle = lgr(0, -30, 0, 20, [[0, '#ffffff'], [1, 'rgba(200, 225, 255, .5)']]);
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 10, -24); ctx.quadraticCurveTo(s * 22, -6, s * (16 + Math.sin(T * 2 + s) * 3), 18); ctx.lineTo(s * 10, 10); ctx.quadraticCurveTo(s * 14, -6, s * 6, -18); ctx.fill(); }
+        ctx.fillStyle = rgr(0, -16, 2, 17, [[0, '#e6f2ff'], [.7, '#bfd8ff'], [1, '#8aa8d8']], -4, -20); ctx.beginPath(); ctx.ellipse(0, -16, 14, 16, 0, 0, 7); ctx.fill();
+        eyeAt(it, -6, -16, 4, '#2a6ab0'); eyeAt(it, 6, -16, 4, '#2a6ab0');
+        strokeLine('#5a3a9e', 1.5, [[-4, -6], [0, -5], [4, -6]]);
+        ctx.fillStyle = lgr(-34, -26, 34, -22, [[0, '#2a1a5a'], [.5, '#4a3488'], [1, '#1e1240']]); ctx.beginPath(); ctx.ellipse(0, -26, 34, 6, 0, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-18, -27); ctx.quadraticCurveTo(-10, -50, 2, -60); ctx.quadraticCurveTo(14, -70, 22, -64); ctx.quadraticCurveTo(10, -60, 8, -50); ctx.lineTo(18, -27); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#7a5ad0'; ctx.fillRect(-17, -32, 34, 4);
+        ctx.fillStyle = rgr(4, -44, .5, 5, [[0, '#ffffff'], [.4, '#ffd86b'], [1, 'rgba(255, 216, 107, 0)']]); ctx.beginPath(); ctx.arc(4, -44, 5, 0, 7); ctx.fill();
+        ctx.fillStyle = lgr(30, 0, 36, 0, [[0, '#5a3a24'], [.5, '#a87a52'], [1, '#4a3020']]); ctx.beginPath(); ctx.moveTo(28, 42); ctx.lineTo(32, 42); ctx.lineTo(38, -28); ctx.lineTo(34, -28); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = rgr(36, -36, 1, 16, [[0, 'rgba(255, 255, 255, .9)'], [.4, 'rgba(160, 225, 255, .5)'], [1, 'rgba(160, 225, 255, 0)']]); ctx.beginPath(); ctx.arc(36, -36, 16, 0, 7); ctx.fill();
+        poly('#dff4ff', [[36, -48], [42, -36], [36, -26], [30, -36]]); poly('#8ac8f0', [[36, -48], [42, -36], [36, -26]]);
+        for (let i = 0; i < 6; i++) { const a = T * 1.5 + i * 1.05, r = 40 + (i % 3) * 8; ell(Math.cos(a) * r, -6 + Math.sin(a) * r * .5, 1.6, 1.6, 'rgba(240, 250, 255, .8)'); }
       } },
     { id: 'mammouth', name: 'Mammouth Cosmique', place: 'Toundra stellaire', col: '#c4844e', r: 50,
       quote: 'BWAAAAH ! La toundra tremble sous mes pas !', desc: 'Charge d\'un bout à l\'autre du ciel et barrit des anneaux de tirs : trouve le trou.',
@@ -7869,15 +7982,22 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         }
       },
       draw(it) {
+        // mammouth : longue fourrure en mèches, pattes massives, tête bombée, oreille, trompe qui s'affine, grandes défenses courbées, neige sur le dos
         ctx.scale(it.charge ? it.cdir : Math.sign(it.vx || 1), 1);
-        ell(0, 0, 52, 40, '#7a4a2a'); ctx.shadowBlur = 0;
-        for (let i = 0; i < 9; i++) strokeLine('#a8703e', 3, [[-44 + i * 10, -20], [-46 + i * 10, 34 + (i % 2) * 4]]);
-        for (const x of [-30, -10, 14]) ell(x, 38, 9, 8, '#5a3a20');
-        ell(34, -6, 26, 26, '#8a5a34');
-        strokeLine('#8a5a34', 12, [[44, 10], [52, 34], [44, 50], [36, 46]]);
-        ctx.strokeStyle = '#fff6e0'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(30, 8); ctx.quadraticCurveTo(20, 40, 46, 46); ctx.stroke();
+        ctx.shadowBlur = 0;
+        for (const x of [-32, -12, 12]) { ctx.fillStyle = lgr(x - 8, 0, x + 8, 0, [[0, '#3a2414'], [.5, '#6a4426'], [1, '#2a180c']]); ctx.beginPath(); ctx.roundRect(x - 8, 22, 16, 22, 4); ctx.fill(); for (let k = -1; k <= 1; k++) ell(x + k * 4.5, 44, 2.4, 1.6, '#d8c8a8'); }
+        ctx.fillStyle = rgr(-4, -2, 4, 56, [[0, '#a8703e'], [.6, '#7a4a2a'], [1, '#3e2414']], -16, -22); ctx.beginPath(); ctx.ellipse(-4, 0, 50, 38, 0, 0, 7); ctx.fill(); volume(46, -4, 0);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 20; i++) { const x = -48 + i * 4.8, y0 = -26 + Math.abs(x + 4) * .12, L = 30 + (i % 3) * 6; ctx.strokeStyle = i % 2 ? 'rgba(60, 34, 16, .55)' : 'rgba(200, 140, 80, .45)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x, y0); ctx.quadraticCurveTo(x - 3, y0 + L * .6, x - 1, y0 + L + 10); ctx.stroke(); }
+        ctx.fillStyle = rgr(-10, -30, 2, 30, [[0, '#ffffff'], [.6, '#dff4ff'], [1, 'rgba(223, 244, 255, 0)']]); ctx.beginPath(); ctx.ellipse(-10, -32, 30, 8, -.1, 0, 7); ctx.fill();
+        ctx.fillStyle = rgr(34, -8, 2, 30, [[0, '#b07a48'], [.6, '#8a5a34'], [1, '#4a2a14']], 28, -22); ctx.beginPath(); ctx.ellipse(34, -6, 26, 26, 0, 0, 7); ctx.fill(); volume(26, 34, -6);
+        ctx.fillStyle = lgr(14, -14, 26, 10, [[0, '#6a4024'], [1, '#3a2010']]); ctx.beginPath(); ctx.ellipse(20, -2, 10, 15, .3, 0, 7); ctx.fill();
+        tent(46, 6, 58, 28, 44, 50, 16, 6, lgr(40, 6, 52, 50, [[0, '#8a5a34'], [1, '#5a3a20']]));
+        ctx.strokeStyle = 'rgba(40, 20, 8, .45)'; ctx.lineWidth = 1; for (let j = 0; j < 6; j++) { const u = j / 6, x = 46 + 12 * 2 * u * (1 - u) * 1 + (-2) * u * u, y = 8 + j * 7; ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y + 1); ctx.stroke(); }
+        tent(32, 10, 18, 44, 46, 46, 8, 2, lgr(28, 10, 46, 46, [[0, '#d8c8a8'], [.4, '#fff6e0'], [1, '#e8d8b8']]));
+        strokeLine('#2a1a0c', 2.5, [[30, -20], [42, -18]]);
         eyeAt(it, 38, -14, 4);
-        ell(-44, -24, 10, 8, '#dff4ff'); ell(10, -32, 12, 7, '#dff4ff');
+        ell(-44, -24, 10, 6, '#eef8ff'); ell(10, -32, 12, 5, '#eef8ff');
       } },
     { id: 'glacia', name: 'Impératrice Glacia', place: 'Palais de cristal', col: '#dff4ff', r: 46,
       quote: 'Ta petite lumière fera un très joli glaçon.', desc: 'Son reflet attaque avec elle. Devient furieuse à mi-vie.',
@@ -7895,16 +8015,23 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.burstT > 0 || it.rage) { if (it.aimT <= 0) it.burstT -= .1; spiral(it, 2, 170 * bs, '#bfe9ff', .1); }
       },
       draw(it, t, wob) {
+        // l'impératrice : robe de cristal à facettes, manches de glace, visage pâle, cheveux, haute couronne de cristal, sceptre ; son reflet la suit
         const body = () => {
-          poly('#9fd8ff', [[0, -8], [-44, 50], [44, 50]]);
-          poly('#dff4ff', [[0, -4], [-22, 50], [22, 50]]);
-          ell(0, -18, 17, 19, it.rage ? '#ffd0e0' : '#eef8ff');
-          poly('#bfe9ff', [[-22, -30], [-28, -62], [-12, -44], [0, -72], [12, -44], [28, -62], [22, -30]]);
-          ell(0, -46, 4, 4, '#4fe0c8');
-          eyeAt(it, -7, -18, 4.5, it.rage ? '#ff4f6d' : '#3a6ab0'); eyeAt(it, 7, -18, 4.5, it.rage ? '#ff4f6d' : '#3a6ab0');
-          for (const s of [-1, 1]) strokeLine('#dff4ff', 5, [[s * 12, 0], [s * 34, 18 + Math.sin(it.t * 3) * 6 * wob]]);
+          const sk = it.rage ? [[0, '#fff0f4'], [1, '#e8a8c0']] : [[0, '#ffffff'], [1, '#bcd8f0']];
+          for (let k = 0; k < 6; k++) { const x0 = -44 + k * 88 / 6, x1 = x0 + 88 / 6; poly(k % 2 ? '#8ccaf0' : '#b8e4ff', [[0, -8], [x0, 50], [x1, 50]]); }
+          poly('rgba(255, 255, 255, .55)', [[0, -4], [-20, 50], [-6, 50]]); poly('rgba(255, 255, 255, .8)', [[0, -4], [-6, 50], [6, 50]]);
+          strokeLine('rgba(255, 255, 255, .8)', 1.5, [[-44, 50], [44, 50]]);
+          for (const s of [-1, 1]) { const a = 18 + Math.sin(it.t * 3) * 6 * wob; poly('#cfeeff', [[s * 10, -2], [s * 36, a - 2], [s * 32, a + 6], [s * 8, 8]]); poly('rgba(120, 190, 240, .6)', [[s * 8, 8], [s * 32, a + 6], [s * 20, a + 14]]); ell(s * 36, a + 2, 3.5, 3.5, sk[1][1]); }
+          ctx.fillStyle = lgr(0, -40, 0, 0, [[0, '#ffffff'], [1, '#bfe0ff']]); ctx.beginPath(); ctx.moveTo(-16, -26); ctx.quadraticCurveTo(-24, -6, -20, 8); ctx.lineTo(20, 8); ctx.quadraticCurveTo(24, -6, 16, -26); ctx.fill();
+          ctx.fillStyle = rgr(0, -18, 2, 19, sk, -5, -24); ctx.beginPath(); ctx.ellipse(0, -18, 15, 18, 0, 0, 7); ctx.fill();
+          eyeAt(it, -6, -18, 4, it.rage ? '#ff4f6d' : '#3a6ab0'); eyeAt(it, 6, -18, 4, it.rage ? '#ff4f6d' : '#3a6ab0');
+          strokeLine(it.rage ? '#c03a5a' : '#7a9ac8', 1.5, [[-4, -7], [0, it.rage ? -8 : -6], [4, -7]]);
+          const cr = [[-20, -30], [-26, -60], [-14, -44], [-6, -66], [0, -76], [6, -66], [14, -44], [26, -60], [20, -30]];
+          poly('#9fd8ff', cr); for (let i = 0; i < cr.length - 1; i++) poly(i % 2 ? 'rgba(255, 255, 255, .45)' : 'rgba(60, 130, 200, .25)', [[0, -36], cr[i], cr[i + 1]]);
+          ctx.strokeStyle = 'rgba(255, 255, 255, .85)'; ctx.lineWidth = 1; ctx.beginPath(); cr.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+          ctx.fillStyle = rgr(0, -46, .5, 5, [[0, '#ffffff'], [.4, '#4fe0c8'], [1, '#0a6a5a']]); ctx.beginPath(); ctx.arc(0, -46, 4.5, 0, 7); ctx.fill();
         };
-        body(); ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; body();
         if (!inCine(it)) { ctx.save(); ctx.translate(W - 2 * it.x, 0); ctx.globalAlpha *= .35; body(); ctx.restore(); }
       } },
   ];
