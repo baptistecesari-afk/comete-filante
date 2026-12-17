@@ -448,6 +448,14 @@ body.gaucher .power { right: auto; left: calc(16px + env(safe-area-inset-left, 0
 .talkbox p.narr { font-style: italic; color: var(--muted); }
 .talkbox small { display: block; margin-top: 3px; text-align: right; font-size: 10px; color: var(--muted); }
 #overTitle .who { margin-top: 10px; color: var(--tail); }
+/* fin de partie : l'essentiel en pastilles, deux boutons sous Rejouer */
+.overchips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0 2px; }
+.overchips .chip { font: inherit; font-size: 15px; color: var(--ink); background: rgba(255, 255, 255, .05); border: 1.5px solid rgba(169, 159, 208, .35); border-radius: 999px; padding: 6px 14px; }
+.overchips .chip.gold { color: var(--star); border-color: var(--star); font-weight: 600; }
+.overchips button.chip { cursor: var(--cur-clic); }
+#finalInfo:empty { display: none; }
+#over .overmore { margin-top: 4px; }
+#over .overmore .ghost { font-size: 15px; padding: 10px 22px; }
 /* sur grand écran, le nom de qui parle se met sur la même ligne : il reste plus de place pour l'image */
 @media (min-width: 700px) {
   .procine .prosub { gap: 6px; }
@@ -2599,13 +2607,17 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   <div class="card">
     <p id="overTitle">Système éteint…</p>
     <div class="final" id="finalScore">0</div>
+    <div class="overchips" id="overChips"></div>
     <p id="finalInfo"></p>
     <div class="row">
       <button class="play" id="againBtn">Rejouer</button>
+    </div>
+    <div class="row overmore">
+      <button class="ghost" id="overTrophyBtn" hidden>Trophées</button>
       <button class="ghost" id="overHangarBtn">Hangar</button>
-      <button class="ghost" id="overTrophyBtn">Trophées</button>
-      <button class="ghost" id="overCollBtn">Coffres</button>
-      <button class="ghost" id="overRankBtn">Classement</button>
+      <button class="ghost" id="overMenuBtn">Menu</button>
+      <button class="ghost" id="overCollBtn" hidden>Coffres</button>
+      <button class="ghost" id="overRankBtn" hidden>Classement</button>
     </div>
   </div>
 </div>
@@ -12203,24 +12215,31 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       : `Système éteint…${whoHtml('Nina', WHO_COL.Nina)}${typo(`«Allez, ${rocketName()}, relève-toi ! Je suis encore à bord, moi !»`)}`;
     $('finalScore').textContent = score;
     creditRun(); renderAtelier();
-    $('finalInfo').innerHTML = `Niveau ${level} atteint · +${astros(score)} Astros pour le Hangar<br>` + (duo ? 'Partie à deux : elle ne compte pas pour le record' : record ? '<span class="best">Nouveau record !</span>' : `Record à battre : <span class="best">${best}</span>`);
-    if (duo && duoStats) $('finalInfo').innerHTML = duoReport() + $('finalInfo').innerHTML;
-    if (runTrophies.length) {
-      const n = runTrophies.length, pts = runTrophies.reduce((a, t) => a + t.pts, 0);
-      $('finalInfo').innerHTML += `<br>${n} trophée${n > 1 ? 's' : ''} gagné${n > 1 ? 's' : ''}` + (pts ? ` · +${astros(pts)} Astros bonus à récolter dans les Trophées` : ' · récompenses à récolter dans les Trophées');
-    }
+    // l'essentiel en pastilles : record, Astros gagnés, niveau, place au classement
+    const chip = (t, gold) => `<span class="chip${gold ? ' gold' : ''}">${t}</span>`;
+    $('overChips').innerHTML = (duo ? chip('Partie à deux, hors record') : record ? chip('Nouveau record !', true) : chip(`Record ${Number(best).toLocaleString('fr-FR')}`))
+      + chip(`+${astros(score)}`) + chip(`Niveau ${level}`)
+      + (duo ? '' : `<button class="chip" id="overRankChip">${joueur ? 'Classement…' : 'Classement'}</button>`);
+    if ($('overRankChip')) $('overRankChip').onclick = openRanking;
+    // en dessous, seulement ce qui vient d'être gagné
+    $('finalInfo').innerHTML = duo && duoStats ? duoReport() : '';
+    const gains = [];
+    if (runTrophies.length) { const n = runTrophies.length; gains.push(`${n} trophée${n > 1 ? 's' : ''} gagné${n > 1 ? 's' : ''}, à récolter`); }
     defi('scoreParties', score); saveDefi(); renderDefi();
-    if (defiRunWon) $('finalInfo').innerHTML += `<br>${ICO('target')} Défi du jour réussi · +${astros(defiRunWon.r)} Astros bonus`;
-    else if (!defiSave.done) $('finalInfo').innerHTML += `<br>${ICO('target')} Défi du jour : ${defiToday().text} (${defiShow(defiToday(), defiSave.p)})`;
+    if (defiRunWon) gains.push(`${ICO('target')} Défi du jour réussi · +${astros(defiRunWon.r)}`);
+    if (gains.length) $('finalInfo').innerHTML += gains.join('<br>');
+    $('overTrophyBtn').hidden = !runTrophies.length;
+    $('overTrophyBtn').textContent = 'Trophées';
     // en équipe, on revient au Hangar d'équipe (sans se quitter) plutôt qu'au Hangar tout seul
-    $('overHangarBtn').textContent = netRole && netOpen() ? 'Hangar d\'équipe' : 'Hangar';
+    const team = netRole && netOpen();
+    $('overHangarBtn').textContent = team ? 'Hangar d\'équipe' : 'Hangar';
+    $('overMenuBtn').hidden = !!(team || netRole);
     $('over').hidden = false;
     beep(300, .5, 'sawtooth', .12, -220);
-    if (duo) {}
-    else if (joueur) sendRecord().then(j => {
-      if (j && j.me && state === 'over') $('finalInfo').innerHTML += `<br>${ICO('podium')} Classement mondial : <span class="best">${j.me.rank}e</span> sur ${j.total}`;
+    if (!duo && joueur) sendRecord().then(j => {
+      const c = $('overRankChip'); if (!c || state !== 'over') return;
+      if (j && j.me) { c.textContent = `${j.me.rank}e mondial`; c.classList.add('gold'); } else c.textContent = 'Classement';
     });
-    else $('finalInfo').innerHTML += '<br>Entre dans le <b>classement mondial</b> pour comparer ton score !';
   }
 
   // le détail d'une partie à deux : points, ennemis, boss, étoiles et coups reçus de chaque joueur, et qui a fait le plus
@@ -12318,6 +12337,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   $('choiceA').onclick = () => chooseEnd('A');
   $('choiceB').onclick = () => chooseEnd('B');
   $('againBtn').onclick = start;
+  // fin de partie : retour au menu principal (les points sont déjà ajoutés au Hangar)
+  $('overMenuBtn').onclick = () => {
+    if (state !== 'over' || netRole) return;
+    $('over').hidden = true; $('cine').hidden = true;
+    reset(); resetScenery(false); renderAtelier();
+    state = 'menu'; $('menu').hidden = false;
+  };
   $('pauseBtn').onclick = togglePause;
   $('resumeBtn').onclick = togglePause;
   // quitter depuis la pause : on garde les points et on revient au menu
