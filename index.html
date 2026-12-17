@@ -8046,13 +8046,25 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.aimT <= 0) { aimed(it.x, it.y + 20, 280 * bs, '#ffd86b', 4); it.aimT = .6; }
       },
       draw(it, t, wob) {
-        const w = Math.sin(it.t * 10) * .3 * wob;
-        strokeLine('#c4401a', 10, [[0, 20], [Math.sin(it.t * 4) * 14, 44], [Math.sin(it.t * 4 + 1) * 20, 64]]);
-        for (const s of [-1, 1]) for (const y of [-10, 18]) { ctx.save(); ctx.translate(s * 18, y); ctx.rotate(s * (.6 + (y > 0 ? -w : w))); ell(s * 12, 0, 12, 4, '#c4401a'); ctx.restore(); }
-        ell(0, 4, 20, 30, '#ff7b2a'); ctx.shadowBlur = 0;
-        ell(0, -28, 18, 14, '#ff7b2a');
-        for (const [x, y] of [[-6, 0], [7, 10], [-4, 18], [5, -10]]) ell(x, y, 3.5, 3.5, '#ffd86b');
-        eyeAt(it, -9, -32, 5, '#0b0820', '#ffd86b'); eyeAt(it, 9, -32, 5, '#0b0820', '#ffd86b');
+        // salamandre de lave : peau qui craquelle sur la lave (fissures qui brillent), pattes à doigts, queue qui ondule, gueule large
+        ctx.shadowBlur = 0;
+        const w = Math.sin(it.t * 10) * .3 * wob, glow = .6 + .4 * Math.sin(t / 220);
+        tent(0, 18, Math.sin(it.t * 4) * 16, 44, Math.sin(it.t * 4 + 1) * 22, 68, 14, 2, lgr(0, 18, 0, 68, [[0, '#d8501e'], [1, '#6a1a08']]));
+        for (const s of [-1, 1]) for (const y of [-10, 18]) {
+          ctx.save(); ctx.translate(s * 16, y); ctx.rotate(s * (.6 + (y > 0 ? -w : w)));
+          tent(0, 0, s * 12, -2, s * 22, 2, 9, 5, lgr(0, 0, s * 22, 0, [[0, '#ff7b2a'], [1, '#a8401a']]));
+          for (const k of [-.5, 0, .5]) strokeLine('#a8401a', 2, [[s * 22, 2], [s * 28, 2 + k * 10]]);
+          ctx.restore();
+        }
+        ctx.fillStyle = rgr(0, 4, 3, 32, [[0, '#ffb36b'], [.55, '#ff7b2a'], [1, '#8a2a0a']], -6, -10); ctx.beginPath(); ctx.ellipse(0, 4, 20, 30, 0, 0, 7); ctx.fill(); volume(24, 0, 4);
+        ctx.strokeStyle = `rgba(255, 230, 120, ${glow * .9})`; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+        for (const pts of [[[-12, -14], [-4, -6], [-10, 4]], [[10, -8], [4, 2], [12, 12]], [[-8, 14], [0, 22], [-4, 30]], [[0, -20], [4, -12]]]) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+        for (const [x, y] of [[-6, 0], [7, 10], [-4, 18], [5, -10]]) { ctx.fillStyle = rgr(x, y, .3, 4, [[0, '#fffbe0'], [.5, '#ffd86b'], [1, '#ff9a3c']]); ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 7); ctx.fill(); }
+        ctx.beginPath(); ctx.moveTo(-18, -24); ctx.quadraticCurveTo(-20, -42, 0, -44); ctx.quadraticCurveTo(20, -42, 18, -24); ctx.quadraticCurveTo(10, -14, 0, -14); ctx.quadraticCurveTo(-10, -14, -18, -24); ctx.closePath();
+        ctx.fillStyle = rgr(0, -30, 2, 22, [[0, '#ffb36b'], [.6, '#ff7b2a'], [1, '#a8401a']], -6, -38); ctx.fill(); volume(18, 0, -30);
+        strokeLine('#5a1408', 1.8, [[-12, -20], [0, -17], [12, -20]]);
+        ell(-3, -38, 1, .8, '#5a1408'); ell(3, -38, 1, .8, '#5a1408');
+        eyeAt(it, -10, -32, 5, '#0b0820', '#ffd86b'); eyeAt(it, 10, -32, 5, '#0b0820', '#ffd86b');
       } },
     { id: 'magmagolem', name: 'Golem de Magma', place: 'Cratère grondant', col: '#ff4f1a', r: 50,
       quote: 'BOUM. BOUM. Je suis la montagne qui marche.', desc: 'Fait jaillir des fontaines de lave et frappe le sol.',
@@ -8062,16 +8074,26 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.altT <= 0) { fan(it.x, it.y + 40, 13, 2.6, 160 * bs, '#ffd86b', 5, false); it.altT = 3.2; }
         if (it.aimT <= 0) { aimed(it.x, it.y, 250 * bs, '#ff9a3c', 6); it.aimT = 1.1; }
       },
-      draw(it, t) {
-        for (const s of [-1, 1]) poly('#2a1a16', [[s * 46, -20], [s * 72, -4], [s * 70, 34], [s * 48, 28]]);
-        poly('#3a2420', [[-50, -10], [-30, -46], [28, -48], [52, -8], [44, 40], [-42, 42]]); ctx.shadowBlur = 0;
-        ctx.save(); ctx.globalAlpha *= .6 + .4 * Math.sin(t / 200);
-        strokeLine('#ff7b2a', 3, [[-30, -30], [-12, -10], [-20, 14], [-6, 30]]);
-        strokeLine('#ff7b2a', 3, [[24, -36], [10, -14], [26, 8], [16, 34]]);
-        strokeLine('#ffd86b', 2, [[60, 0], [58, 24]]); strokeLine('#ffd86b', 2, [[-60, 0], [-58, 24]]);
-        ctx.restore();
-        ell(-14, -22, 7, 5, '#ffd86b'); ell(14, -22, 7, 5, '#ffd86b');
-        ell(0, 0, 16, 6, '#ff4f1a');
+      draw(it, t, wob) {
+        // golem de magma : blocs de roche volcanique à facettes, veines de lave qui pulsent, braises, gueule de feu
+        ctx.shadowBlur = 0;
+        const glow = .55 + .45 * Math.sin(t / 200);
+        const rock = (pts, hi, lo, base) => {
+          poly(base, pts);
+          const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+          for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], nx = (p[1] + q[1]) / 2 - cy, ny = -((p[0] + q[0]) / 2 - cx); poly(nx - ny < 0 ? hi : lo, [[cx, cy], p, q]); }
+        };
+        for (const s of [-1, 1]) { rock([[s * 46, -20], [s * 72, -4], [s * 70, 34], [s * 48, 28]], 'rgba(120, 90, 80, .35)', 'rgba(0, 0, 0, .35)', '#2a1a16'); rock([[s * 52, 32], [s * 68, 38], [s * 64, 52], [s * 50, 48]], 'rgba(120, 90, 80, .35)', 'rgba(0, 0, 0, .35)', '#2a1a16'); }
+        rock([[-50, -10], [-30, -46], [28, -48], [52, -8], [44, 40], [-42, 42]], 'rgba(130, 100, 90, .3)', 'rgba(0, 0, 0, .35)', '#3a2420');
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const pts of [[[-30, -30], [-12, -10], [-20, 14], [-6, 30]], [[24, -36], [10, -14], [26, 8], [16, 34]], [[60, 0], [58, 24]], [[-60, 0], [-58, 24]], [[-6, -40], [2, -30]]]) {
+          for (const [lw, col] of [[7, `rgba(255, 90, 20, ${glow * .35})`], [3.5, `rgba(255, 123, 42, ${.6 + glow * .4})`], [1.4, `rgba(255, 240, 170, ${glow})`]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+        }
+        strokeLine('#120806', 5, [[-26, -32], [-6, -26]]); strokeLine('#120806', 5, [[26, -32], [6, -26]]);
+        for (const s of [-1, 1]) { ctx.fillStyle = rgr(s * 14, -22, .5, 8, [[0, '#ffffff'], [.4, '#ffd86b'], [1, '#ff7b2a']]); ctx.beginPath(); ctx.ellipse(s * 14, -22, 7, 5, 0, 0, 7); ctx.fill(); }
+        ctx.fillStyle = rgr(0, 0, 1, 16, [[0, '#fffbe0'], [.4, '#ffb020'], [1, '#c42a0a']]); ctx.beginPath(); ctx.ellipse(0, 0, 16, 6 + glow * 2, 0, 0, 7); ctx.fill();
+        for (let i = -3; i <= 3; i++) poly('#2a1410', [[i * 4.4 - 2, -5], [i * 4.4, -1], [i * 4.4 + 2, -5]]);
+        for (let i = 0; i < 4; i++) { const q = (it.t * .6 + i / 4) % 1; ell(-30 + i * 20 + Math.sin(q * 6) * 4, -46 - q * 30, 1.6, 1.6, `rgba(255, ${180 + i * 15}, 80, ${1 - q})`); }
       } },
     { id: 'phenix', name: 'Phénix', place: 'Ciel embrasé', col: '#ffb020', r: 42, revive: true,
       quote: 'Tu peux m\'abattre… je renaîtrai toujours de mes cendres !', desc: 'Renaît une fois de ses cendres, encore plus rapide.',
@@ -8082,16 +8104,27 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.altT <= 0) { ringO(it.x, it.y, 12, 150 * bs * k, it.t, it.revived ? '#bfe9ff' : '#ff4f1a', 5); it.altT = 2.8 / k; }
       },
       draw(it, t, wob) {
-        const c1 = it.revived ? '#7ad8ff' : '#ff9a3c', c2 = it.revived ? '#dff4ff' : '#ffd86b', f = Math.sin(it.t * 7) * .25 * wob;
-        ctx.shadowColor = c1;
-        for (const s of [-1, 1]) { ctx.save(); ctx.rotate(s * f); poly(c1, [[s * 10, -6], [s * 70, -36], [s * 58, -12], [s * 66, 0], [s * 46, 6], [s * 50, 18], [s * 14, 14]]); ctx.restore(); }
-        poly(c1, [[-10, 16], [0, 64 + Math.sin(it.t * 9) * 6 * wob], [10, 16]]);
-        poly(c2, [[-6, 16], [0, 50], [6, 16]]);
-        ell(0, 0, 16, 24, c2); ctx.shadowBlur = 0;
-        ell(0, -24, 12, 12, c1);
-        poly(c2, [[-4, -34], [0, -52], [4, -34]]); poly(c2, [[-10, -32], [-12, -46], [-2, -34]]); poly(c2, [[10, -32], [12, -46], [2, -34]]);
-        poly('#ffd86b', [[-4, -20], [4, -20], [0, -12]]);
+        // phénix : grandes ailes en plumes de feu (rangées qui se recouvrent), longue traîne de flammes, aigrette, bec, flammes qui dansent ; bleu après sa renaissance
+        const R = it.revived, c1 = R ? '#7ad8ff' : '#ff9a3c', c2 = R ? '#dff4ff' : '#ffd86b', c3 = R ? '#2a6ab0' : '#c4401a', f = Math.sin(it.t * 7) * .25 * wob;
+        ctx.shadowBlur = 0;
+        for (const s of [-1, 1]) {
+          ctx.save(); ctx.rotate(s * f);
+          for (let r = 0; r < 3; r++) for (let j = 0; j < 6; j++) {
+            const u = j / 5, x = s * (14 + u * (56 - r * 8)), y = -6 - u * 30 + r * 10 + u * u * 6, L = 22 - r * 4 + u * 6;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(s * (.4 + u * .6) + Math.PI / 2 * (s > 0 ? 0 : 0));
+            ctx.fillStyle = lgr(0, 0, 0, L, [[0, r === 0 ? c2 : c1], [1, r === 2 ? c2 : c3]]); ctx.beginPath(); ctx.ellipse(0, L / 2, 4.5 - r * .6, L / 2, 0, 0, 7); ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+        for (let i = -2; i <= 2; i++) tent(i * 3, 14, i * 8 + Math.sin(it.t * 6 + i) * 5 * wob, 40, i * 12 + Math.sin(it.t * 9 + i) * 8 * wob, 66 - Math.abs(i) * 6, 8, 1, lgr(0, 14, 0, 66, [[0, c2], [.5, c1], [1, R ? 'rgba(122, 216, 255, 0)' : 'rgba(196, 64, 26, 0)']]));
+        ctx.fillStyle = rgr(0, 0, 2, 26, [[0, '#ffffff'], [.4, c2], [1, c1]], -3, -6); ctx.beginPath(); ctx.ellipse(0, 0, 16, 24, 0, 0, 7); ctx.fill(); volume(20);
+        ctx.strokeStyle = R ? 'rgba(40, 100, 170, .4)' : 'rgba(168, 64, 26, .4)'; ctx.lineWidth = 1; for (let j = 0; j < 4; j++) { ctx.beginPath(); ctx.arc(0, -6 + j * 7, 8, .4, Math.PI - .4); ctx.stroke(); }
+        for (let i = -1; i <= 1; i++) tent(i * 4, -32, i * 9, -44, i * 7 + Math.sin(it.t * 8 + i) * 2, -56 + Math.abs(i) * 6, 5, 1, lgr(0, -32, 0, -56, [[0, c1], [1, c2]]));
+        ctx.fillStyle = rgr(0, -24, 1, 13, [[0, c2], [1, c1]], -3, -28); ctx.beginPath(); ctx.arc(0, -24, 12, 0, 7); ctx.fill();
+        ctx.fillStyle = lgr(0, -22, 0, -10, [[0, '#fff2c0'], [1, '#c48a2a']]); ctx.beginPath(); ctx.moveTo(-4.5, -21); ctx.quadraticCurveTo(0, -23, 4.5, -21); ctx.quadraticCurveTo(2, -14, 0, -10); ctx.quadraticCurveTo(-2, -14, -4.5, -21); ctx.fill();
         eyeAt(it, -5, -26, 3); eyeAt(it, 5, -26, 3);
+        for (let i = 0; i < 5; i++) { const q = (it.t * .8 + i / 5) % 1, x = Math.sin(i * 2.4) * 40 * (1 - q * .3); ctx.fillStyle = R ? `rgba(200, 240, 255, ${1 - q})` : `rgba(255, ${200 - i * 15}, 80, ${1 - q})`; ctx.beginPath(); ctx.arc(x, 10 - q * 50, 1.8 * (1 - q) + .5, 0, 7); ctx.fill(); }
       } },
     { id: 'ver', name: 'Ver des Cendres', place: 'Désert de braise', col: '#a89080', r: 42,
       quote: 'Sous tes pieds… partout… je creuse.', desc: 'S\'enfouit pour être intouchable et ressort en crachant un cercle de tirs.',
@@ -8107,12 +8140,22 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.altT <= 0) { it.burrow = 1; it.invuln = true; it.altT = 3.4; burst(it.x, it.y, '#a89080', 18, 200); it.y = -300; beep(80, .5, 'sawtooth', .08, -30); }
       },
       draw(it, t, wob) {
+        // ver des cendres : anneaux de chair grise couverts de cendre, gueule ronde à trois rangées de dents, gosier de braise, yeux de côté
         ctx.globalAlpha *= it.alpha;
-        for (let i = 4; i > 0; i--) ell(Math.sin(it.t * 3 - i) * 8 * wob, i * 16, 30 - i * 3, 14, i % 2 ? '#6a5a50' : '#8a7a6a');
-        ell(0, 0, 38, 34, '#8a7a6a'); ctx.shadowBlur = 0;
-        ell(0, 4, 22, 20, '#2a0a0a');
-        for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; poly('#fff2d0', [[Math.cos(a) * 22, 4 + Math.sin(a) * 20], [Math.cos(a + .2) * 22, 4 + Math.sin(a + .2) * 20], [Math.cos(a + .1) * 12, 4 + Math.sin(a + .1) * 11]]); }
-        ell(0, 4, 8, 8, '#ff7b2a');
+        ctx.shadowBlur = 0;
+        for (let i = 4; i > 0; i--) {
+          const x = Math.sin(it.t * 3 - i) * 8 * wob, y = i * 16, rx = 30 - i * 3;
+          ctx.fillStyle = rgr(x, y, 2, rx, [[0, '#a89888'], [.7, '#6a5a50'], [1, '#3a2e28']], x - rx * .3, y - 6); ctx.beginPath(); ctx.ellipse(x, y, rx, 14, 0, 0, 7); ctx.fill();
+          ctx.strokeStyle = 'rgba(40, 30, 25, .5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y + 2, rx * .9, 10, 0, .2, Math.PI - .2); ctx.stroke();
+        }
+        ctx.fillStyle = rgr(0, 0, 4, 40, [[0, '#b8a898'], [.6, '#8a7a6a'], [1, '#4a3e36']], -12, -14); ctx.beginPath(); ctx.ellipse(0, 0, 38, 34, 0, 0, 7); ctx.fill(); volume(36);
+        for (let i = 0; i < 18; i++) { const a = seeded(i * 3) * 7, r = 26 + seeded(i * 5) * 9; ell(Math.cos(a) * r, Math.sin(a) * r * .88, 1.4, 1, 'rgba(60, 50, 45, .45)'); }
+        ctx.fillStyle = rgr(0, 4, 1, 24, [[0, '#ff9a3c'], [.25, '#8a1a0a'], [.6, '#2a0a0a'], [1, '#4a2420']]); ctx.beginPath(); ctx.ellipse(0, 4, 24, 22, 0, 0, 7); ctx.fill();
+        for (const [r, n, h, col] of [[23, 14, 10, '#fff2d0'], [17, 12, 7, '#f0dcb0'], [12, 10, 5, '#d8c090']]) for (let k = 0; k < n; k++) {
+          const a = k / n * Math.PI * 2 + r * .1 + Math.sin(it.t * 4) * .05;
+          poly(col, [[Math.cos(a - .14) * r, 4 + Math.sin(a - .14) * r * .92], [Math.cos(a + .14) * r, 4 + Math.sin(a + .14) * r * .92], [Math.cos(a) * (r - h), 4 + Math.sin(a) * (r - h) * .92]]);
+        }
+        ctx.fillStyle = rgr(0, 4, 1, 8, [[0, '#ffffff'], [.4, '#ffd86b'], [1, 'rgba(255, 123, 42, 0)']]); ctx.beginPath(); ctx.arc(0, 4, 8, 0, 7); ctx.fill();
         for (const s of [-1, 1]) eyeAt(it, s * 26, -20, 5, '#0b0820', '#ffd86b');
       } },
     { id: 'cyclope', name: 'Forgeron Cyclope', place: 'Grande Forge', col: '#ff5a3c', r: 46,
@@ -8125,16 +8168,26 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         }
         if (it.aimT <= 0) { aimed(it.x, it.y - 10, 300 * bs, '#ff9a3c', 4, null, (Math.random() - .5) * .3); it.aimT = .3; }
       },
-      draw(it) {
+      draw(it, t, wob) {
+        // forgeron cyclope : peau rougie par la forge, gros œil veiné, sourcils, barbe, tablier de cuir, marteau en acier qui se lève
+        ctx.shadowBlur = 0;
         const lift = Math.max(0, 1 - it.fireT / .8);
-        ell(0, 4, 40, 42, '#d8503a'); ctx.shadowBlur = 0;
-        ell(0, 30, 26, 16, '#ff9a3c'); ell(0, 34, 18, 10, '#ffd86b');
+        ctx.fillStyle = rgr(0, 4, 4, 46, [[0, '#ff9a7a'], [.6, '#d8503a'], [1, '#7a2018']], -12, -16); ctx.beginPath(); ctx.ellipse(0, 4, 40, 42, 0, 0, 7); ctx.fill(); volume(40, 0, 4);
+        ctx.fillStyle = lgr(0, 18, 0, 48, [[0, '#7a4a2a'], [1, '#3a2010']]); ctx.beginPath(); ctx.moveTo(-24, 20); ctx.lineTo(24, 20); ctx.quadraticCurveTo(26, 40, 20, 48); ctx.lineTo(-20, 48); ctx.quadraticCurveTo(-26, 40, -24, 20); ctx.fill();
+        strokeLine('rgba(255, 220, 180, .3)', 1, [[-20, 24], [20, 24]]); ell(-16, 23, 2, 2, '#c8a060'); ell(16, 23, 2, 2, '#c8a060');
+        ctx.strokeStyle = 'rgba(30, 15, 5, .4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-10, 30); ctx.quadraticCurveTo(-8, 38, -12, 46); ctx.moveTo(8, 32); ctx.quadraticCurveTo(10, 40, 7, 46); ctx.stroke();
+        ctx.fillStyle = lgr(0, 4, 0, 26, [[0, '#6a2a14'], [1, '#2a0e06']]); ctx.beginPath(); ctx.moveTo(-22, 8); ctx.quadraticCurveTo(-24, 22, -10, 26); ctx.lineTo(0, 30); ctx.lineTo(10, 26); ctx.quadraticCurveTo(24, 22, 22, 8); ctx.quadraticCurveTo(0, 16, -22, 8); ctx.fill();
+        strokeLine('#3a0e06', 2.5, [[-8, 12], [0, 14], [8, 12]]);
         eyeAt(it, 0, -10, 15, '#0b0820', '#ffffff');
-        strokeLine('#5a2a20', 4, [[-18, -32], [-6, -27]]); strokeLine('#5a2a20', 4, [[18, -32], [6, -27]]);
+        ctx.strokeStyle = 'rgba(200, 30, 50, .45)'; ctx.lineWidth = .9; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .4; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 15, -10 + Math.sin(a) * 15); ctx.lineTo(Math.cos(a + .2) * 10, -10 + Math.sin(a + .2) * 10); ctx.stroke(); }
+        strokeLine('#3a1408', 5, [[-20, -32], [-6, -26]]); strokeLine('#3a1408', 5, [[20, -32], [6, -26]]);
         ctx.save(); ctx.translate(40, -4); ctx.rotate(-.4 - lift * 1.4);
-        strokeLine('#8a6a58', 6, [[0, 0], [0, -46]]); ctx.fillStyle = '#5a5478'; ctx.fillRect(-16, -60, 32, 18);
+        ctx.fillStyle = lgr(-3, 0, 3, 0, [[0, '#5a3a24'], [.5, '#a87a52'], [1, '#4a3020']]); ctx.fillRect(-3, -46, 6, 48);
+        ctx.fillStyle = lgr(-16, -62, 16, -42, [[0, '#d9d0ff'], [.35, '#8f86b8'], [1, '#3a3458']]); ctx.beginPath(); ctx.roundRect(-17, -62, 34, 19, 3); ctx.fill();
+        ctx.fillStyle = 'rgba(255, 140, 60, .6)'; ctx.fillRect(-17, -44, 34, 1.5); strokeLine('rgba(255, 255, 255, .5)', 1.5, [[-14, -59], [12, -59]]);
         ctx.restore();
-        ctx.fillStyle = '#3a3062'; ctx.fillRect(-30, 46, 60, 10);
+        ell(46, -2, 6, 6, '#d8503a');
+        ctx.fillStyle = lgr(0, 46, 0, 56, [[0, '#6a6290'], [1, '#2a2448']]); ctx.beginPath(); ctx.roundRect(-30, 46, 60, 10, 3); ctx.fill();
       } },
     { id: 'scorpion', name: 'Scorpion de Braise', place: 'Dunes rougeoyantes', col: '#ff4f6d', r: 42,
       quote: 'Un seul coup de dard, et tu brûles pour toujours.', desc: 'Vise avec son dard (sors de la ligne rouge !) et pince avec ses deux pinces.',
@@ -8149,16 +8202,28 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.fireT <= 0) { for (const s of [-1, 1]) fan(it.x + s * 46, it.y + 22, 3, .3, 220 * bs, '#ff9a3c', 5); it.fireT = 1.6; }
       },
       draw(it, t, wob) {
+        // scorpion de braise : carapace en plaques, pattes articulées, pinces lourdes, queue en anneaux, dard brûlant
         ctx.shadowBlur = 0;
         if (it.aiming > 0 && !inCine(it)) {
           ctx.save(); ctx.strokeStyle = `rgba(255, 79, 109, ${.3 + .5 * (1 - it.aiming / .9)})`; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
           ctx.beginPath(); ctx.moveTo(-12, -62); ctx.lineTo(it.tx - it.x, it.ty - it.y); ctx.stroke(); ctx.restore();
         }
-        for (const s of [-1, 1]) for (let i = 0; i < 3; i++) strokeLine('#8a1a2a', 4, [[s * 18, 6 + i * 8], [s * (40 + i * 4), 22 + i * 10 + Math.sin(it.t * 9 + i) * 3 * wob]]);
-        for (const s of [-1, 1]) { strokeLine('#c42a3a', 7, [[s * 20, -4], [s * 40, 14]]); ell(s * 46, 22, 12, 9, '#ff4f6d'); poly('#0b0820', [[s * 40, 30], [s * 54, 30], [s * 47, 18]]); }
-        strokeLine('#c42a3a', 10, [[0, 10], [0, -20], [6, -42], [0, -60], [-12, -62]]);
-        ctx.shadowColor = '#ffd86b'; ctx.shadowBlur = 16; poly(it.aiming > 0 ? '#ffffff' : '#ffd86b', [[-12, -70], [-24, -56], [-8, -56]]); ctx.shadowBlur = 0;
-        ell(0, 6, 24, 20, '#ff4f6d');
+        for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+          const k = [s * 30 + s * i * 4, 4 + i * 8 + Math.sin(it.t * 9 + i) * 2 * wob], f = [s * (44 + i * 4), 22 + i * 9 + Math.sin(it.t * 9 + i) * 3 * wob];
+          strokeLine('#4a0a14', 5, [[s * 16, 2 + i * 6], k, f]); strokeLine('#a8203a', 3, [[s * 16, 2 + i * 6], k, f]);
+        }
+        for (const s of [-1, 1]) {
+          strokeLine('#4a0a14', 9, [[s * 18, -4], [s * 30, 2], [s * 40, 14]]); strokeLine('#c42a3a', 6, [[s * 18, -4], [s * 30, 2], [s * 40, 14]]);
+          ctx.fillStyle = rgr(s * 46, 20, 1, 14, [[0, '#ffa0b0'], [.5, '#ff4f6d'], [1, '#8a1a2a']], s * 42, 16); ctx.beginPath(); ctx.ellipse(s * 46, 22, 12, 9, s * .3, 0, 7); ctx.fill();
+          tent(s * 42, 28, s * 40, 34, s * 44, 40, 6, 1, '#8a1a2a'); tent(s * 52, 26, s * 58, 34, s * 52, 40, 6, 1, '#c42a3a');
+        }
+        const seg = [[0, 10], [0, -6], [3, -20], [6, -34], [4, -48], [0, -58]];
+        for (let i = 0; i < seg.length; i++) { const [x, y] = seg[i], r = 8 - i * .6; ctx.fillStyle = rgr(x, y, 1, r, [[0, '#ff8a9a'], [.6, '#c42a3a'], [1, '#5a0a18']], x - r * .3, y - r * .4); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+        tent(-2, -60, -10, -66, -14, -60, 8, 3, '#8a1a2a');
+        ctx.fillStyle = rgr(-14, -62, .5, 9, [[0, '#ffffff'], [.4, it.aiming > 0 ? '#ffffff' : '#ffd86b'], [1, '#ff7a1f']]); ctx.beginPath(); ctx.moveTo(-12, -70); ctx.lineTo(-24, -56); ctx.lineTo(-8, -56); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = rgr(0, 6, 2, 26, [[0, '#ff8a9a'], [.55, '#ff4f6d'], [1, '#7a1424']], -6, -2); ctx.beginPath(); ctx.ellipse(0, 6, 24, 20, 0, 0, 7); ctx.fill(); volume(22, 0, 6);
+        ctx.strokeStyle = 'rgba(70, 10, 20, .45)'; ctx.lineWidth = 1.3; for (const y of [-4, 4, 12]) { ctx.beginPath(); ctx.ellipse(0, y, 20, 5, 0, .1, Math.PI - .1); ctx.stroke(); }
+        for (let i = 0; i < 4; i++) { const g = .5 + .5 * Math.sin(t / 200 + i); ell(-9 + i * 6, -2 + (i % 2) * 6, 1.6, 1.6, `rgba(255, 220, 120, ${.4 + g * .5})`); }
         eyeAt(it, -8, 12, 4); eyeAt(it, 8, 12, 4);
       } },
     { id: 'chauvesouris', name: 'Chauve-souris Infernale', place: 'Grottes de soufre', col: '#c86bff', r: 40,
@@ -8169,12 +8234,29 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.fireT <= 0) { ringO(it.x, it.y, 10, 150 * bs, 0, '#c86bff', 5); ringO(it.x, it.y, 10, 150 * bs, Math.PI / 10, '#ff4f6d', 5, { wait: .35 }); it.fireT = 1.9; beep(1800, .2, 'sine', .04, -1200); }
       },
       draw(it, t, wob) {
+        // chauve-souris infernale : ailes en membrane tendue sur de longs doigts, fourrure, grandes oreilles, museau plissé, crocs, yeux rouges
+        ctx.shadowBlur = 0;
         const f = Math.sin(it.t * 12) * .35 * wob;
-        for (const s of [-1, 1]) { ctx.save(); ctx.scale(s, 1); ctx.rotate(f); poly('#3a1a4a', [[8, -8], [40, -30], [70, -20], [62, 0], [70, 18], [50, 10], [40, 26], [26, 10], [10, 12]]); ctx.restore(); }
-        ell(0, 0, 18, 24, '#5a2a6a'); ctx.shadowBlur = 0;
-        for (const s of [-1, 1]) poly('#5a2a6a', [[s * 6, -18], [s * 14, -36], [s * 16, -14]]);
+        for (const s of [-1, 1]) {
+          ctx.save(); ctx.scale(s, 1); ctx.rotate(f);
+          const P = [[8, -8], [40, -30], [70, -20], [62, 0], [70, 18], [50, 10], [40, 26], [26, 10], [10, 12]];
+          ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(40, -30); ctx.lineTo(70, -20);
+          for (const [a, b] of [[3, 4], [5, 6], [7, 8]]) { ctx.quadraticCurveTo(P[a - 1][0] - 6, P[a - 1][1] + 12, P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); }
+          ctx.closePath();
+          ctx.fillStyle = lgr(8, 0, 70, 0, [[0, '#4a2258'], [.6, '#3a1a4a'], [1, 'rgba(110, 40, 90, .85)']]); ctx.fill();
+          ctx.strokeStyle = '#1e0a28'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+          for (const q of [2, 4, 6]) { ctx.beginPath(); ctx.moveTo(40, -30); ctx.lineTo(P[q][0], P[q][1]); ctx.stroke(); }
+          ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(40, -30); ctx.stroke();
+          poly('#d8c8e0', [[40, -30], [44, -36], [42, -28]]);
+          ctx.restore();
+        }
+        ctx.fillStyle = rgr(0, 0, 2, 26, [[0, '#8a4a9a'], [.6, '#5a2a6a'], [1, '#2a1034']], -5, -8); ctx.beginPath(); ctx.ellipse(0, 0, 18, 24, 0, 0, 7); ctx.fill(); volume(20);
+        ctx.strokeStyle = 'rgba(30, 10, 40, .5)'; ctx.lineWidth = 1; for (let i = 0; i < 12; i++) { const x = (seeded(i * 3) - .5) * 28, y = (seeded(i * 7) - .3) * 36; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 1, y + 4); ctx.stroke(); }
+        for (const s of [-1, 1]) { ctx.fillStyle = lgr(s * 6, -18, s * 16, -38, [[0, '#5a2a6a'], [1, '#3a1a4a']]); ctx.beginPath(); ctx.moveTo(s * 4, -16); ctx.quadraticCurveTo(s * 8, -34, s * 16, -38); ctx.quadraticCurveTo(s * 20, -24, s * 16, -12); ctx.fill(); poly('rgba(255, 120, 160, .45)', [[s * 8, -17], [s * 14, -32], [s * 14, -16]]); }
         eyeAt(it, -7, -6, 5, '#0b0820', '#ff4f6d'); eyeAt(it, 7, -6, 5, '#0b0820', '#ff4f6d');
-        poly('#ffffff', [[-5, 8], [-2, 8], [-3.5, 14]]); poly('#ffffff', [[5, 8], [2, 8], [3.5, 14]]);
+        ctx.fillStyle = '#3a1446'; ctx.beginPath(); ctx.ellipse(0, 3, 5, 3.5, 0, 0, 7); ctx.fill(); ell(-1.6, 3, 1, .8, '#0b0820'); ell(1.6, 3, 1, .8, '#0b0820');
+        ctx.fillStyle = '#1a0614'; ctx.beginPath(); ctx.ellipse(0, 9, 6, 3, 0, 0, Math.PI); ctx.fill();
+        poly('#ffffff', [[-5, 8], [-2, 8], [-3.5, 15]]); poly('#ffffff', [[5, 8], [2, 8], [3.5, 15]]);
       } },
     { id: 'volcan', name: 'Volcan Vivant', place: 'Chaîne de feu', col: '#ff9a3c', r: 50,
       quote: 'Je suis en éruption depuis mille ans. Et je n\'ai pas fini.', desc: 'Fait pleuvoir des météores et projette des bombes de lave.',
@@ -8183,14 +8265,24 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.aimT <= 0) { shot(30 + Math.random() * (W - 60), -10, (Math.random() - .5) * 40, 80, '#ff4f1a', 8, { ay: 200 * bs }); it.aimT = .32; }
         if (it.fireT <= 0) { for (const s of [-1, 0, 1]) shot(it.x, it.y - 50, s * 120, -260, '#ffd86b', 10, { ay: 300, fuse: 1.1, fn: 10, fs: 170 * bs, fc: '#ff9a3c' }); it.fireT = 3; beep(70, .9, 'sawtooth', .14, 40); shake = .3; }
       },
-      draw(it, t) {
-        poly('#4a2a20', [[-60, 44], [-18, -34], [18, -34], [60, 44]]); ctx.shadowBlur = 0;
-        poly('#6a3a28', [[-40, 44], [-10, -30], [10, -30], [40, 44]]);
-        ell(0, -34, 20, 7, '#ff4f1a'); ell(0, -35, 12, 4, '#ffd86b');
-        strokeLine('#ff7b2a', 4, [[-8, -30], [-14, -6], [-10, 10]]); strokeLine('#ff7b2a', 3, [[10, -30], [16, -12]]);
-        for (let i = 0; i < 3; i++) { const k = (t / 1400 + i / 3) % 1; ctx.save(); ctx.globalAlpha *= (1 - k) * .5; ell(Math.sin(i * 2 + k * 4) * 10, -46 - k * 60, 10 + k * 14, 8 + k * 10, '#8f86b8'); ctx.restore(); }
-        ell(-14, 6, 6, 8, '#ffd86b'); ell(14, 6, 6, 8, '#ffd86b'); ell(-14, 8, 3, 4, '#0b0820'); ell(14, 8, 3, 4, '#0b0820');
-        strokeLine('#0b0820', 3, [[-12, 26], [0, 22], [12, 26]]);
+      draw(it, t, wob) {
+        // volcan vivant : pentes de roche striées, cratère qui bouillonne, coulées de lave qui descendent, fumée qui monte, visage dans la roche
+        ctx.shadowBlur = 0;
+        const glow = .6 + .4 * Math.sin(t / 240);
+        ctx.fillStyle = lgr(-60, 0, 60, 0, [[0, '#2a1610'], [.35, '#6a3a28'], [.6, '#4a2a20'], [1, '#1e0e0a']]); ctx.beginPath(); ctx.moveTo(-62, 44); ctx.quadraticCurveTo(-30, 0, -20, -32); ctx.lineTo(20, -32); ctx.quadraticCurveTo(30, 0, 62, 44); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(20, 8, 4, .45)'; ctx.lineWidth = 1.4; for (const x of [-40, -24, 24, 40]) { ctx.beginPath(); ctx.moveTo(x * .4, -26); ctx.quadraticCurveTo(x * .8, 8, x * 1.2, 44); ctx.stroke(); }
+        ctx.fillStyle = 'rgba(160, 110, 90, .25)'; ctx.beginPath(); ctx.moveTo(-20, -30); ctx.quadraticCurveTo(-34, 6, -50, 40); ctx.lineTo(-38, 40); ctx.quadraticCurveTo(-24, 6, -14, -28); ctx.fill();
+        ctx.lineCap = 'round';
+        for (const pts of [[[-8, -30], [-24, -10], [-28, 10], [-36, 34]], [[10, -30], [26, -10], [34, 12]], [[2, -30], [4, -22]]]) {
+          for (const [lw, col] of [[8, `rgba(255, 79, 26, ${glow * .35})`], [4, '#ff7b2a'], [1.6, `rgba(255, 240, 170, ${glow})`]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+        }
+        ctx.fillStyle = '#2a1008'; ctx.beginPath(); ctx.ellipse(0, -33, 21, 7.5, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = rgr(0, -34, 1, 18, [[0, '#fffbe0'], [.35, '#ffd86b'], [.7, '#ff4f1a'], [1, '#8a1a08']]); ctx.beginPath(); ctx.ellipse(0, -34, 17, 5.5, 0, 0, 7); ctx.fill();
+        for (let i = 0; i < 3; i++) { const q = (it.t * 1.4 + i / 3) % 1; ell(-8 + i * 8, -35 - Math.sin(q * Math.PI) * 6, 2.5 * (1 - q) + 1, 2.5 * (1 - q) + 1, '#ffd86b'); }
+        for (let i = 0; i < 4; i++) { const k = (t / 1400 + i / 4) % 1; ctx.save(); ctx.globalAlpha *= (1 - k) * .55; ctx.fillStyle = rgr(0, 0, 1, 1, [[0, '#8a7a90'], [1, '#4a4058']]); ctx.fillStyle = k < .15 ? '#ff9a3c' : '#6a6078'; ctx.beginPath(); ctx.ellipse(Math.sin(i * 2 + k * 4) * 10, -46 - k * 60, 10 + k * 16, 8 + k * 12, 0, 0, 7); ctx.fill(); ctx.restore(); }
+        strokeLine('#120604', 4, [[-22, -2], [-8, 2]]); strokeLine('#120604', 4, [[22, -2], [8, 2]]);
+        for (const s of [-1, 1]) { ctx.fillStyle = rgr(s * 14, 8, .5, 8, [[0, '#ffffff'], [.4, '#ffd86b'], [1, '#ff7a1f']]); ctx.beginPath(); ctx.ellipse(s * 14, 8, 6, 7, 0, 0, 7); ctx.fill(); ell(s * 14, 9, 2.6, 3.5, '#0b0820'); }
+        ctx.fillStyle = rgr(0, 26, 1, 12, [[0, '#ffd86b'], [.5, '#c42a0a'], [1, '#2a0804']]); ctx.beginPath(); ctx.moveTo(-14, 26); ctx.quadraticCurveTo(0, 20, 14, 26); ctx.quadraticCurveTo(0, 32, -14, 26); ctx.fill();
       } },
     { id: 'hydre', name: 'Hydre à Trois Têtes', place: 'Lac de magma', col: '#ffd86b', r: 48,
       quote: 'Trois têtes, trois fois plus de feu !', desc: 'Chaque tête attaque à sa façon. Toutes ensemble quand elle est furieuse.',
@@ -8209,17 +8301,27 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         }
       },
       draw(it, t, wob) {
+        // hydre : trois longs cous en écailles, têtes de reptile avec crêtes, yeux fendus et crocs, corps massif dans la lave
         ctx.shadowBlur = 0;
+        const glow = .6 + .4 * Math.sin(t / 220);
+        ctx.fillStyle = rgr(0, 40, 2, 50, [[0, `rgba(255, 200, 80, ${.5 * glow})`], [1, 'rgba(255, 79, 26, 0)']]); ctx.beginPath(); ctx.ellipse(0, 42, 50, 10, 0, 0, 7); ctx.fill();
         HYDRA_HEADS.forEach(([hx, hy], h) => {
-          const c = ['#ff4f1a', '#ffd86b', '#ff9a3c'][h], x = hx + Math.sin(it.t * 3 + h) * 5 * wob;
-          strokeLine('#a8401a', 14, [[hx * .3, 10], [x * .7, hy * .5 + 10], [x, hy]]);
-          ctx.shadowColor = c; ctx.shadowBlur = it.head === h || it.rage ? 20 : 0;
-          ell(x, hy, 16, 13, c); ctx.shadowBlur = 0;
-          eyeAt(it, x - 6, hy - 3, 3.5); eyeAt(it, x + 6, hy - 3, 3.5);
-          poly('#ffffff', [[x - 6, hy + 8], [x - 3, hy + 8], [x - 4.5, hy + 13]]); poly('#ffffff', [[x + 6, hy + 8], [x + 3, hy + 8], [x + 4.5, hy + 13]]);
+          const c = ['#ff4f1a', '#ffd86b', '#ff9a3c'][h], x = hx + Math.sin(it.t * 3 + h) * 5 * wob, on = it.head === h || it.rage;
+          tent(hx * .3, 14, x * .7, hy * .5 + 10, x, hy + 6, 18, 11, lgr(0, 14, 0, hy, [[0, '#a8401a'], [1, '#d8602a']]));
+          for (let j = 1; j < 5; j++) { const u = j / 5, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), cc = u * u, px = a * hx * .3 + b * x * .7 + cc * x, py = a * 14 + b * (hy * .5 + 10) + cc * (hy + 6); ctx.strokeStyle = 'rgba(90, 20, 6, .4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, 6, .3, Math.PI - .3); ctx.stroke(); }
+          for (let j = 0; j < 3; j++) poly('#6a1a08', [[x - 4 + j * 4 - 2, hy - 10], [x - 4 + j * 4, hy - 18 - (j === 1 ? 4 : 0)], [x - 4 + j * 4 + 2, hy - 10]]);
+          ctx.beginPath(); ctx.moveTo(x - 16, hy - 2); ctx.quadraticCurveTo(x - 14, hy - 13, x, hy - 13); ctx.quadraticCurveTo(x + 14, hy - 13, x + 16, hy - 2); ctx.quadraticCurveTo(x + 12, hy + 12, x, hy + 14); ctx.quadraticCurveTo(x - 12, hy + 12, x - 16, hy - 2); ctx.closePath();
+          ctx.fillStyle = rgr(x, hy, 1, 18, [[0, '#ffffff'], [.25, c], [1, '#8a2a0a']], x - 5, hy - 8); ctx.fill();
+          if (on) { ctx.fillStyle = rgr(x, hy, 1, 22, [[0, 'rgba(255, 255, 220, .35)'], [1, 'rgba(255, 216, 107, 0)']]); ctx.beginPath(); ctx.arc(x, hy, 22, 0, 7); ctx.fill(); }
+          strokeLine('#4a1004', 2.2, [[x - 10, hy - 8], [x - 3, hy - 5]]); strokeLine('#4a1004', 2.2, [[x + 10, hy - 8], [x + 3, hy - 5]]);
+          eyeAt(it, x - 6, hy - 2, 3.5, '#0b0820', '#ffd86b'); eyeAt(it, x + 6, hy - 2, 3.5, '#0b0820', '#ffd86b');
+          ell(x - 2.5, hy + 8, .9, .6, '#3a0a04'); ell(x + 2.5, hy + 8, .9, .6, '#3a0a04');
+          strokeLine('#4a1004', 1.4, [[x - 9, hy + 9], [x, hy + 12], [x + 9, hy + 9]]);
+          poly('#ffffff', [[x - 7, hy + 9], [x - 4.5, hy + 10.5], [x - 5.5, hy + 15]]); poly('#ffffff', [[x + 7, hy + 9], [x + 4.5, hy + 10.5], [x + 5.5, hy + 15]]);
         });
-        ell(0, 22, 40, 26, '#c4502e');
-        for (let i = -2; i <= 2; i++) ell(i * 14, 30, 5, 4, '#ffd86b');
+        ctx.fillStyle = rgr(0, 22, 3, 44, [[0, '#e8703a'], [.55, '#c4502e'], [1, '#5a1a08']], -10, 12); ctx.beginPath(); ctx.ellipse(0, 22, 40, 26, 0, 0, 7); ctx.fill(); volume(40, 0, 22);
+        ctx.strokeStyle = 'rgba(90, 20, 6, .35)'; ctx.lineWidth = 1; for (let r = 0; r < 3; r++) for (let c = -4; c <= 4; c++) { const x = c * 8 + (r % 2) * 4, y = 10 + r * 7; if ((x / 36) ** 2 + ((y - 22) / 22) ** 2 > 1) continue; ctx.beginPath(); ctx.arc(x, y, 4, .2, Math.PI - .2); ctx.stroke(); }
+        for (let i = -2; i <= 2; i++) { ctx.fillStyle = rgr(i * 14, 30, .5, 5, [[0, '#fffbe0'], [.5, '#ffd86b'], [1, '#c48a2a']]); ctx.beginPath(); ctx.ellipse(i * 14, 30, 5, 4, 0, 0, 7); ctx.fill(); }
       } },
     { id: 'magmor', name: 'Seigneur Magmor', place: 'Trône de lave', col: '#ff4f1a', r: 52,
       quote: 'Mon maître nous regarde. Je vais te faire fondre devant lui !', desc: 'Murs de lave, fontaines et spirales. Devient furieux à mi-vie.',
@@ -8235,16 +8337,27 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         }
         if (it.burstT > 0 || it.rage) { if (it.aimT <= 0) it.burstT -= .09; spiral(it, 2, 175 * bs, '#ffd86b'); }
       },
-      draw(it, t) {
-        poly('#2a1410', [[-64, 50], [-34, 10], [34, 10], [64, 50]]);
-        ell(0, -6, 42, 46, it.rage ? '#5a1a10' : '#3a2018'); ctx.shadowBlur = 0;
-        ctx.save(); ctx.globalAlpha *= .6 + .4 * Math.sin(t / 180);
-        strokeLine('#ff7b2a', 3, [[-26, -30], [-10, -8], [-22, 18]]); strokeLine('#ff7b2a', 3, [[24, -26], [8, 0], [20, 26]]);
-        ctx.restore();
-        for (const s of [-1, 1]) poly('#1a0a08', [[s * 26, -40], [s * 50, -84], [s * 38, -36]]);
-        ell(-16, -12, 9, 6, it.rage ? '#ffffff' : '#ffd86b', .3); ell(16, -12, 9, 6, it.rage ? '#ffffff' : '#ffd86b', -.3);
-        poly('#ff4f1a', [[-14, 16], [14, 16], [0, 26]]);
-        for (let i = -2; i <= 2; i++) { const h = 14 + Math.sin(t / 120 + i) * 6; poly(i % 2 ? '#ffd86b' : '#ff9a3c', [[i * 10 - 6, -48], [i * 10, -48 - h], [i * 10 + 6, -48]]); }
+      draw(it, t, wob) {
+        // Seigneur Magmor : manteau de roche aux bords incandescents, tête d'obsidienne fendue de lave, grandes cornes annelées, couronne de flammes
+        ctx.shadowBlur = 0;
+        const glow = .6 + .4 * Math.sin(t / 180), rg = it.rage;
+        ctx.beginPath(); ctx.moveTo(-34, 8); ctx.quadraticCurveTo(-54, 24, -66, 52); ctx.lineTo(66, 52); ctx.quadraticCurveTo(54, 24, 34, 8); ctx.closePath();
+        ctx.fillStyle = lgr(0, 8, 0, 52, [[0, '#3a1e14'], [1, '#120604']]); ctx.fill();
+        ctx.strokeStyle = `rgba(255, 123, 42, ${.5 + glow * .5})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-66, 52); ctx.lineTo(66, 52); ctx.stroke();
+        for (const s of [-1, 1]) { const g = lgr(s * 26, -40, s * 50, -84, [[0, '#2a1410'], [.6, '#4a2a20'], [1, '#c8a080']]); tent(s * 26, -36, s * 50, -54, s * 46, -88, 14, 2, g); ctx.strokeStyle = 'rgba(0, 0, 0, .4)'; ctx.lineWidth = 1; for (let j = 1; j < 5; j++) { const u = j / 5, x = s * (26 + 24 * 2 * u * (1 - u) * 1 + 20 * u * u) , y = -36 - u * 52; ctx.beginPath(); ctx.moveTo(x - 5, y + 2); ctx.lineTo(x + 5, y - 2); ctx.stroke(); } }
+        ctx.fillStyle = rgr(0, -6, 4, 50, rg ? [[0, '#8a3a24'], [.6, '#5a1a10'], [1, '#1e0604']] : [[0, '#6a4a40'], [.6, '#3a2018'], [1, '#120806']], -14, -26); ctx.beginPath(); ctx.ellipse(0, -6, 42, 46, 0, 0, 7); ctx.fill(); volume(44, 0, -6);
+        ctx.lineCap = 'round';
+        for (const pts of [[[-30, -34], [-34, -2], [-26, 24]], [[30, -30], [33, 2], [24, 28]], [[-4, -48], [2, -36], [-2, -28]]]) {
+          for (const [lw, col] of [[7, `rgba(255, 79, 26, ${glow * .35})`], [3, '#ff7b2a'], [1.2, `rgba(255, 240, 170, ${glow})`]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+        }
+        strokeLine('#0a0402', 5, [[-28, -22], [-8, -16]]); strokeLine('#0a0402', 5, [[28, -22], [8, -16]]);
+        for (const s of [-1, 1]) { ctx.fillStyle = rgr(s * 16, -12, .5, 9, [[0, '#ffffff'], [.35, rg ? '#ffffff' : '#ffd86b'], [1, rg ? '#ff4f6d' : '#ff7a1f']]); ctx.beginPath(); ctx.ellipse(s * 16, -12, 9, 6, -s * .3, 0, 7); ctx.fill(); }
+        ctx.fillStyle = rgr(0, 18, 1, 14, [[0, '#fffbe0'], [.4, '#ff9a3c'], [1, '#8a1a08']]); ctx.beginPath(); ctx.moveTo(-15, 15); ctx.quadraticCurveTo(0, 12, 15, 15); ctx.lineTo(0, 27); ctx.closePath(); ctx.fill();
+        for (let i = -2; i <= 2; i++) poly('#1a0806', [[i * 5 - 1.6, 15], [i * 5, 19], [i * 5 + 1.6, 15]]);
+        for (let i = -2; i <= 2; i++) {
+          const h = 14 + Math.sin(t / 120 + i) * 6;
+          tent(i * 10, -46, i * 10 + Math.sin(t / 90 + i) * 4, -46 - h * .6, i * 10 + Math.sin(t / 70 + i) * 3, -48 - h, 12, 1, lgr(0, -46, 0, -48 - h, [[0, '#ffd86b'], [.5, i % 2 ? '#ff9a3c' : '#ff7b2a'], [1, 'rgba(255, 79, 26, 0)']]));
+        }
       } },
   ];
 
