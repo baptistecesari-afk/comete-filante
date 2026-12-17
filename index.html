@@ -1064,7 +1064,7 @@ input.tname.todo { animation: namePulse 1.4s ease-in-out infinite; }
 .teamcode { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 18px; border-radius: 18px; background: rgba(79, 224, 200, .1); border: 2px solid rgba(79, 224, 200, .5); }
 .teamcode small { color: var(--muted); text-transform: uppercase; letter-spacing: .12em; font-size: 12px; }
 .teamcode b { font: clamp(34px, 11vw, 46px) var(--display); letter-spacing: .18em; color: #c8fff4; }
-.teamlink { font-size: 13px; color: var(--muted); word-break: break-all; }
+.teamlink { font-size: 13px; color: var(--muted); word-break: break-all; user-select: text; -webkit-user-select: text; }
 .teamjoin { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .teamjoin input { font: 26px var(--display); letter-spacing: .2em; text-transform: uppercase; text-align: center; width: 8.5em; max-width: 100%; padding: 10px 12px;
   border-radius: 16px; border: 2px solid #4fe0c8; background: rgba(4, 2, 12, .7); color: #c8fff4; }
@@ -1072,6 +1072,11 @@ input.tname.todo { animation: namePulse 1.4s ease-in-out infinite; }
 .teambtns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 26rem; }
 .teambtns .ghost { padding: 12px 6px; font-size: 15px; }
 .teambtns .ghost.on { border-color: #4fe0c8; color: #c8fff4; }
+/* Partager : deux choix, inviter dans son équipe ou envoyer le lien du jeu */
+.sharechoice { display: grid; gap: 8px; width: 100%; max-width: 26rem; }
+.sharechoice .ghost { font-size: 15px; padding: 11px 12px; }
+.sharechoice .ghost:disabled { opacity: .45; }
+.sharechoice small { color: var(--muted); font-size: 13px; text-align: center; }
 .teamlinked { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
 .teamlinked[hidden] { display: none; }
 #teamWorld:disabled { cursor: default; }
@@ -2104,7 +2109,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     <div class="teambtns" id="teamBtns">
       <button type="button" class="ghost" id="teamCreate"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-crown"/></svg>Créer</button>
       <button type="button" class="ghost" id="teamJoin"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-join"/></svg>Rejoindre</button>
-      <button type="button" class="ghost" id="teamShare" disabled><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-share"/></svg>Partager</button>
+      <button type="button" class="ghost" id="teamShare"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-share"/></svg>Partager</button>
+    </div>
+    <div class="sharechoice" id="teamShareBox" hidden>
+      <button type="button" class="ghost" id="shareTeam" disabled>Inviter à jouer avec moi en ligne</button>
+      <button type="button" class="ghost" id="shareGame">Envoyer le jeu par message</button>
+      <small id="shareTeamHint">Pour inviter en ligne, touche d'abord « Créer ».</small>
     </div>
     <div class="teamlinked" id="teamLinked" hidden>
       <button type="button" class="play" id="teamReady">Jouer</button>
@@ -12943,7 +12953,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (showCode) { $('teamCode').textContent = netCode; $('teamLink').textContent = teamLink(netCode); }
     $('teamCreate').classList.toggle('on', host);
     $('teamJoin').classList.toggle('on', netRole === 'guest');
-    $('teamShare').disabled = !showCode;
+    $('shareTeam').disabled = !showCode; $('shareTeamHint').hidden = showCode;
+    if (on) $('teamShareBox').hidden = true;
     $('teamBtns').hidden = on;
     if (on) $('teamJoinForm').hidden = true;
     $('teamReady').innerHTML = host ? `Jouer · Monde ${wi + 1}` : myReady ? ICO('check', 'flat') + ' Prêt !' : 'Prêt !';
@@ -13004,12 +13015,24 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     $('teamJoinForm').hidden = false; renderTeam(); $('teamJoinInput').focus();
   };
   $('teamJoinForm').onsubmit = e => { e.preventDefault(); $('teamJoinForm').hidden = true; teamJoin($('teamJoinInput').value); };
-  $('teamShare').onclick = async () => {
-    const url = teamLink(netCode), text = `Viens jouer avec moi à Comète Filante ! Code de l'équipe : ${netCode}`;
-    try { if (navigator.share) { await navigator.share({ title: 'Comète Filante', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(`${text}\n${url}`); netMsg = ''; $('teamStatus').textContent = 'Lien copié ! Colle-le dans un message à ton pote.'; }
-    catch (e) { $('teamStatus').textContent = 'Copie le lien affiché sous le code et envoie-le à ton pote.'; }
-  };
+  // envoyer une invitation : la fenêtre Partager de l'appareil, sinon le lien est copié, sinon on le sélectionne à l'écran.
+  // Le lien est DANS le texte : certaines applis (Messages sur Mac, « Copier »…) gardent le texte et perdent le lien à part.
+  async function shareInvite(title, text, url, say, linkEl) {
+    const all = `${text}\n${url}`;
+    if (navigator.share) {
+      try { await navigator.share({ title, text: all }); say('Invitation envoyée ! Ton pote n\'a qu\'à ouvrir le lien.'); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(all); say('Lien copié ! Colle-le dans un message à ton pote.'); return; } catch (e) {}
+    try { const r = document.createRange(); r.selectNodeContents(linkEl); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) {}
+    say('Copie le lien affiché sous le code et envoie-le à ton pote.');
+  }
+  // Partager ouvre deux choix : inviter dans son équipe (avec le code) ou envoyer le lien du jeu, pour qu'un ami le découvre
+  $('teamShare').onclick = () => { $('teamShareBox').hidden = !$('teamShareBox').hidden; $('teamShare').classList.toggle('on', !$('teamShareBox').hidden); };
+  const teamSay = t => { netMsg = ''; $('teamStatus').textContent = t; };
+  $('shareTeam').onclick = () => { if (!netCode) return; shareInvite('Comète Filante', `Viens jouer avec moi à Comète Filante ! Code de l'équipe : ${netCode}`, teamLink(netCode), teamSay, $('teamLink')); };
+  $('shareGame').onclick = () => shareInvite('Comète Filante', 'Viens jouer à Comète Filante, un jeu gratuit de comète dans l\'espace (sur téléphone, tablette ou ordinateur) !',
+    teamLink('').replace(/\?equipe=$/, ''), t => teamSay(t.replace('Ton pote n\'a qu\'à ouvrir le lien.', 'Ton ami n\'a qu\'à ouvrir le lien pour jouer.')), $('teamLink'));
   $('teamReady').onclick = () => { if (netRole === 'host') tryCount(); else setReady(!myReady); };
   // régler sa fusée sans quitter l'équipe : le Hangar s'ouvre à la bonne rubrique, et « Retour à l'équipe » ramène ici
   // Hangar, Trophées, Classement, Cinématiques : les mêmes écrans que sur l'accueil ; en revenant, on retrouve l'équipe
@@ -20440,11 +20463,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   $('duelJoin').onclick = () => { dnet.joinOpen = true; renderDuel(); setTimeout(() => $('duelJoinInput').focus(), 30); };
   $('duelJoinForm').onsubmit = e => { e.preventDefault(); dnet.joinOpen = false; dJoin($('duelJoinInput').value); };
   $('duelNetLeave').onclick = () => { dLeave(); renderDuel(); };
-  $('duelShare').onclick = async () => {
-    const url = duelLink(dnet.code), text = `Viens m'affronter au Duel des Gardiens de Comète Filante ! Code : ${dnet.code}`;
-    try { if (navigator.share) { await navigator.share({ title: 'Duel des Gardiens', text, url }); return; } } catch (e) { return; }
-    try { await navigator.clipboard.writeText(url); $('duelNetStatus').textContent = 'Lien copié ! Colle-le dans un message à ton ami.'; } catch (e) {}
-  };
+  $('duelShare').onclick = () => shareInvite('Duel des Gardiens', `Viens m'affronter au Duel des Gardiens de Comète Filante ! Code : ${dnet.code}`, duelLink(dnet.code),
+    t => { $('duelNetStatus').textContent = t; }, $('duelLink'));
   // le lien d'invitation : ?duel=CODE ouvre le duel en ligne et rejoint tout seul
   try {
     const q = new URLSearchParams(location.search), code = q.get('duel');
