@@ -19982,6 +19982,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
           else if (k.kind === 'shield') F.guard = 4;
           else { F.cd1 = F.cd2 = 0; F.it.fireT = Math.min(F.it.fireT, 0); }
           dPopReal(k.x, k.y - 20, D_PICKS[k.kind][0] + ' !', D_PICKS[k.kind][1]);
+          F.botGot = { kind: k.kind, t: 1.6 };
           if (D.sf && F.side === 0) D.sf.picks++;
           burst(k.x, k.y, D_PICKS[k.kind][1], 16, 200, 3); beep(1200, .15, 'triangle', .08, 400);
         }
@@ -20075,6 +20076,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (c.h[F.side] >= 3) {
           // le gagnant : super pouvoir et frappe rechargés, un peu de vie, et un bouclier court
           F.cd1 = F.cd2 = 0; F.hp = F.it.hp = Math.min(F.st.hp, F.hp + Math.round(F.st.hp * .15)); F.guard = Math.max(F.guard, 2);
+          F.botGot = { kind: 'comet', t: 1.6 };
           dPopReal(c.x, c.y - 24, `Comète pour ${F.name} !`, D_COL[F.side]);
           burst(c.x, c.y, '#ffd86b', 30, 260, 4); beep(700, .5, 'triangle', .1, 600);
           if (D.sf && F.side === 0) D.sf.comet = true;
@@ -20188,19 +20190,52 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // l'ordinateur d'entraînement : il esquive le tir le plus menaçant, sinon il se place face à l'adversaire
   // facile : il voit les tirs plus tard, bouge moins vite et tire moins ; coriace : il voit loin, évite aussi les rayons et les météores,
-  // garde son super pouvoir pour quand il est bien placé, et va chercher les bonus et la comète
+  // garde son super pouvoir pour quand il est bien placé
+  // les bonus et la comète d'or : à tous les niveaux il les voit et choisit le plus utile pour lui (soin quand il est blessé,
+  // recharge quand ses pouvoirs attendent, bouclier quand ça tire fort), s'il a le temps d'y arriver avant qu'il disparaisse
+  // react : temps avant de réagir à un bonus qui apparaît ; reach : jusqu'où il va le chercher ; coriace calcule aussi qui arrivera le premier
   const D_LVLS = {
-    facile: { look: .55, sp: .6, fire: .55, s1: .008, s2: .012, dmg: .7 },
-    normal: { look: 1.1, sp: 1, fire: 1, s1: .02, s2: .03, dmg: 1 },
-    coriace: { look: 1.5, sp: 1, fire: 1, s1: .05, s2: .06, smart: true, dmg: 1.3 },
+    facile: { look: .55, sp: .6, fire: .55, s1: .008, s2: .012, dmg: .7, react: 1.1, reach: 260 },
+    normal: { look: 1.1, sp: 1, fire: 1, s1: .02, s2: .03, dmg: 1, react: .5, reach: 520 },
+    coriace: { look: 1.5, sp: 1, fire: 1, s1: .05, s2: .06, smart: true, dmg: 1.3, react: .2, reach: 900 },
   };
+  // le bonus que l'ordinateur va chercher (ou null) : chacun a une envie (0 à 1), divisée par le temps pour y aller
+  function dBotPick(F, O, L) {
+    const D = duel, it = F.it, me = dReal(F, it.x, it.y), op = dReal(O, O.it.x, O.it.y);
+    const spd = Math.max(60, F.st.spd * L.sp * .85), ospd = Math.max(60, O.st.spd * .85);
+    const hpK = 1 - F.hp / F.st.hp, cdK = Math.min(1, (Math.max(0, F.cd2) + Math.max(0, F.cd1) * .5) / 6);
+    const heat = O.bul.length;
+    let pick = null, sc = 0;
+    for (const k of D.picks || []) {
+      if (k.t < L.react) continue;
+      const d = Math.hypot(k.x - me.x, k.y - me.y);
+      if (d > L.reach) continue;
+      const tMe = d / spd;
+      if (k.life < tMe + .15) continue;
+      // coriace : il laisse tomber si l'autre y sera nettement avant lui
+      if (L.smart && Math.hypot(k.x - op.x, k.y - op.y) / ospd < tMe - .35) continue;
+      let want = k.kind === 'vie' ? (hpK > .08 ? .35 + hpK * 1.6 : 0) : k.kind === 'charge' ? .25 + cdK * .9 : .45 + Math.min(.6, heat * .05) + hpK * .4;
+      // soin à pleine vie : seul le coriace le prend, pour en priver l'autre s'il est blessé
+      if (k.kind === 'vie' && !want && L.smart && O.hp < O.st.hp * .75) want = .3;
+      if (!want) continue;
+      const v = want / (.4 + tMe);
+      if (v > sc) { sc = v; pick = k; }
+    }
+    return pick;
+  }
   function dBot(F, O) {
     const L = D_LVLS[F.lvl || (duel && duel.lvl) || 'normal'] || D_LVLS.normal, it = F.it, D = duel;
-    const fire = L.fire >= 1 || Math.sin(it.t * 1.7) > 1 - L.fire * 2;
+    // un bonus vient d'être ramassé : la recharge sert tout de suite (super pouvoir puis frappe)
+    const got = F.botGot && F.botGot.t > 0 ? F.botGot : null;
+    if (F.botGot) F.botGot.t -= 1 / 60;
+    const fire = L.fire >= 1 || !!D.comet || Math.sin(it.t * 1.7) > 1 - L.fire * 2;
     const inp = { fire, s1: F.cd1 <= 0 && Math.random() < L.s1, s2: F.cd2 <= 0 && Math.random() < (F.st.alt ? L.s2 * .4 : L.s2), lx: 0, ly: 0 };
+    if (got && (got.kind === 'charge' || got.kind === 'comet') && got.t < 1.3) { if (F.cd2 <= 0) inp.s2 = true; else if (F.cd1 <= 0) inp.s1 = true; }
     const reach = it.r * .9 + 10, ox = DW - O.it.x;
+    // sous bouclier il ne craint rien : il fonce en face de l'autre au lieu d'esquiver
+    const safe = F.guard > .4;
     let best = null, bd = 1e9;
-    for (const b of O.bul) {
+    if (!safe) for (const b of O.bul) {
       const x = DW - b.x, y = DH - b.y, vy = -b.vy, vx = -b.vx;
       if (vy > -20) continue;
       const tt = (y - it.y) / -vy;
@@ -20212,37 +20247,47 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (L.smart) {
       // les rayons, colonnes et éclairs annoncés par l'autre boss, et les météores qui vont tomber
       const P = O.it.pw;
-      if (P && P.t < P.warn + .7) {
+      if (P && P.t < P.warn + .7 && !safe) {
         if ((P.kind === 'laser' || P.kind === 'pillars') && P.d.xs) for (const x of P.d.xs) { const dx = DW - x - it.x; if (Math.abs(dx) < reach + 18 && (best === null || Math.abs(dx) < Math.abs(best))) best = dx || 1; }
         if (P.kind === 'storm' && P.d.pts) for (const q of P.d.pts) { const dx = DW - q.x - it.x; if (Math.hypot(dx, DH - q.y - it.y) < 42 + reach) best = dx || 1; }
       }
-      for (const q of D.rocks || []) { const r = dReal(F, q.x, q.y), dx = r.x - it.x; if (Math.hypot(dx, r.y - it.y) < 40 + reach && q.t > .3) best = dx || 1; }
+      if (!safe) for (const q of D.rocks || []) { const r = dReal(F, q.x, q.y), dx = r.x - it.x; if (Math.hypot(dx, r.y - it.y) < 40 + reach && q.t > .3) best = dx || 1; }
       // super pouvoir : quand l'autre est en face (les rayons et les colonnes visent mieux), ou à coup sûr quand la vie baisse
       const sk = (SIG[F.def.id] || [])[0];
       if (F.cd2 <= 0 && ((['laser', 'pillars', 'sweep', 'storm'].includes(sk) ? Math.abs(ox - it.x) < 50 : Math.random() < .04) || F.hp < F.st.hp * .35)) inp.s2 = true;
     }
     // une comète va passer sur sa ligne : il monte ou descend pour l'éviter
     let dodgeY = 0;
-    for (const c of D.comets || []) {
+    if (!safe) for (const c of D.comets || []) {
       const p = dReal(F, dCometAt(c).x, dCometAt(c).y), v = F.side === 0 ? { x: -c.vx, y: -c.vy } : { x: c.vx, y: c.vy };
       const tt = Math.abs(v.x) > 1 ? (it.x - p.x) / v.x : -1, left = D_COMET_WARN - c.t;
       if (tt < -.05 || tt + Math.max(0, left) > L.look + .4 || c.hit[F.side]) continue;
       const cy = p.y + v.y * tt;
       if (Math.abs(cy - it.y) < dHitR(F) + 30) dodgeY = cy > it.y ? -1 : 1;
     }
+    // ce qu'il va chercher : la comète d'or (il tire devant elle, là où elle sera), sinon le bonus le plus utile
+    let goal = null, goalY = true;
+    if (D.comet && D.ev && D.ev.t > L.react && O.it.hp > 0) {
+      const c = D.comet, bv = Math.max(250, Math.abs((F.bul.find(b => b.vy) || { vy: -480 }).vy));
+      const lead = Math.max(0, (Math.abs(DH / 2 - dReal(F, it.x, it.y).y)) / bv) * .6;
+      const fx = dClamp(c.x + c.vx * lead, 40, DW - 40);
+      goal = dReal(F, fx, DH / 2); goalY = false;
+    } else {
+      const k = dBotPick(F, O, L);
+      if (k) goal = dReal(F, k.x, k.y);
+    }
     if (best !== null) inp.lx = best > 0 ? -1 : 1;
+    else if (goal) inp.lx = dClamp((goal.x - it.x) / 30, -1, 1);
     else {
-      let tx = ox + Math.sin(it.t * .9) * (L.smart ? 40 : 90), ty = 150 + Math.sin(it.t * .6) * 60;
-      if (L.smart) {
-        // un bonus ou la comète sur la ligne du milieu : il y va s'il a le temps
-        const goal = (D.comet ? [D.comet] : []).concat(D.picks || []).map(k => dReal(F, k.x, k.y)).sort((a, b) => Math.abs(a.x - it.x) - Math.abs(b.x - it.x))[0];
-        if (goal && !D.comet) { tx = goal.x; ty = goal.y; }
-        else if (goal) { tx = goal.x; }
-      }
+      const tx = (safe ? ox : ox + Math.sin(it.t * .9) * (L.smart ? 40 : 90)), ty = 150 + Math.sin(it.t * .6) * 60;
       inp.lx = dClamp((tx - it.x) / 60, -1, 1) * .8;
       inp.ly = dClamp((ty - it.y) / 60, -1, 1) * .6;
     }
-    if (best !== null) inp.ly = dClamp((150 + Math.sin(it.t * .6) * 60 - it.y) / 60, -1, 1) * .6;
+    // vers le haut ou le bas : vers le bonus même pendant qu'il esquive (l'esquive se fait de côté)
+    const homeY = 150 + Math.sin(it.t * .6) * 60;
+    if (goal && goalY) inp.ly = dClamp((goal.y - it.y) / 30, -1, 1);
+    else if (goal) inp.ly = dClamp((homeY + 60 - it.y) / 60, -1, 1) * .6;
+    else if (best !== null) inp.ly = dClamp((homeY - it.y) / 60, -1, 1) * .6;
     if (dodgeY) inp.ly = dodgeY;
     inp.lx *= L.sp; inp.ly *= L.sp;
     return inp;
