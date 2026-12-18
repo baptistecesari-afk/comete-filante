@@ -11710,8 +11710,21 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // sécurité : si l'éclairage coûte trop cher sur cet appareil (vieux téléphone), on revient au dessin simple
   let litOK = true, litFrame = 0, litEma = 0, frameEma = 16;
+  // fluidité avec beaucoup d'ennemis : chaque alien garde sa dernière image éclairée et la déplace avec lui.
+  // L'éclairage (le plus cher) n'a droit qu'à LIT_MS millisecondes par image : tant que l'appareil y arrive,
+  // chaque alien est refait à chaque image (rien ne change) ; sinon on les refait chacun son tour
+  // (une image sur 2, 3… au plus LIT_MAX) : leurs petites animations (yeux, ailes) vont un peu moins vite,
+  // mais ils se déplacent toujours à pleine vitesse et le jeu reste fluide.
+  const LIT_MS = 4, LIT_MAX = 6, litFree = [], litUsed = new Set();
+  let litTick = 0, litEvery = 1, litSpent = 0, litDone = 0, litMiss = false, litCalm = 0;
   function litCheck(t, dt) {
     litEma = litEma * .95 + litFrame * .05; litFrame = 0;
+    litTick++;
+    if (litMiss) { litEvery = Math.min(LIT_MAX, litEvery + 1); litCalm = 0; }
+    else if (litSpent < LIT_MS * .5 && ++litCalm > 30) { litEvery = Math.max(1, litEvery - 1); litCalm = 0; }
+    litSpent = 0; litDone = 0; litMiss = false;
+    // les images des aliens disparus (ou plus dessinés) sont rendues, pour servir aux suivants
+    for (const c of litUsed) if (litTick - c.used > 2) { if (c.own._lit === c) c.own._lit = null; c.own = null; litUsed.delete(c); litFree.push(c); }
     if (state === 'play') frameEma = frameEma * .97 + dt * 1000 * .03;
     if (litOK && (litEma > 8 || (frameEma > 28 && litEma > 2.5))) litOK = false;
   }
@@ -11744,7 +11757,46 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function drawLit(draw, x, y, R, glow, blur, box, opt = {}) {
     if (!litOK) { draw(opt.target || ctx); return; }
     const t0 = performance.now();
-    try { drawLitBox(draw, x, y, R, glow, blur, box, opt); } finally { litFrame += performance.now() - t0; }
+    let fresh = false;
+    try { if (!opt.keep || !drawLitKept(x, y, glow, blur, opt)) { fresh = true; drawLitBox(draw, x, y, R, glow, blur, box, opt); } }
+    finally { const ms = performance.now() - t0; litFrame += ms; if (fresh && opt.keep) { litSpent += ms; litDone++; } }
+  }
+  // l'image éclairée gardée par l'alien, posée à sa nouvelle place ; false s'il faut la refaire
+  function drawLitKept(x, y, glow, blur, opt) {
+    const own = opt.keep, c = own._lit, main = opt.target || ctx, T = main.getTransform();
+    // pas encore d'image, coupé par le bord de l'écran ou caméra qui change de taille : on le refait tout de suite
+    if (!c || c.cut || c.a !== T.a || c.b !== T.b || c.c !== T.c || c.d !== T.d || c.glow !== glow || c.blur !== blur) return false;
+    c.used = litTick;
+    if (litTick - c.at >= litEvery) {
+      // son tour : on le refait s'il reste du temps dans cette image (sinon il garde la sienne encore une image)
+      if (litSpent < LIT_MS || litDone < 2) return false;
+      litMiss = true;
+    }
+    litPut(main, c, T.transformPoint(new DOMPoint(x, y)));
+    return true;
+  }
+  // l'image gardée contient déjà le halo : on la pose telle quelle (sans flou à recalculer, c'est ce qui coûtait le plus)
+  function litPut(main, c, Q) {
+    main.save(); main.setTransform(1, 0, 0, 1, 0, 0);
+    main.drawImage(c.cv, 0, 0, c.w, c.h, Math.round(Q.x + c.dx), Math.round(Q.y + c.dy), c.w, c.h);
+    main.restore();
+  }
+  // garde une copie de l'alien éclairé (L.c, cadre w × h posé en ox, oy), avec son halo, pour les images suivantes
+  function litKeep(own, L, w, h, ox, oy, Q, T, cut, glow, blur) {
+    let c = own._lit;
+    if (!c) {
+      c = litFree.pop() || (() => { const cv = document.createElement('canvas'); return { cv, k: cv.getContext('2d') }; })();
+      c.own = own; own._lit = c; litUsed.add(c);
+    }
+    // marge autour pour le halo flou
+    const pad = glow ? Math.ceil(blur * 1.5) + 2 : 0, W2 = w + pad * 2, H2 = h + pad * 2;
+    if (c.cv.width < W2 || c.cv.height < H2) { c.cv.width = Math.max(c.cv.width, W2); c.cv.height = Math.max(c.cv.height, H2); }
+    else c.k.clearRect(0, 0, W2, H2);
+    c.k.save();
+    if (glow) { c.k.shadowColor = glow; c.k.shadowBlur = blur; }
+    c.k.drawImage(L.c, 0, 0, w, h, pad, pad, w, h);
+    c.k.restore();
+    Object.assign(c, { w: W2, h: H2, dx: ox - pad - Q.x, dy: oy - pad - Q.y, at: litTick, used: litTick, a: T.a, b: T.b, c: T.c, d: T.d, cut, glow, blur });
   }
   function drawLitBox(draw, x, y, R, glow, blur, [x0, y0, x1, y1], opt) {
     const main = opt.target || ctx, prev = ctx, T = main.getTransform(), sc = Math.hypot(T.a, T.b) || 1, cw = main.canvas.width, ch = main.canvas.height;
@@ -11755,6 +11807,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     bx0 -= F; by0 -= F; bx1 += F; by1 += F;
     // côtés du cadre coupés par le bord de l'écran (là, on ne fond pas : l'ennemi continue hors de l'écran)
     const cut = [bx0 < 0, bx1 > cw, by0 < 0, by1 > ch];
+    // un alien coupé par le bord de l'écran est redessiné à chaque image (il entre ou sort : sa partie cachée change)
+    const cutAny = cut.some(Boolean);
     bx0 = Math.max(0, Math.floor(bx0)); by0 = Math.max(0, Math.floor(by0)); bx1 = Math.min(cw, Math.ceil(bx1)); by1 = Math.min(ch, Math.ceil(by1));
     const w = bx1 - bx0, h = by1 - by0;
     if (w <= 0 || h <= 0) return;
@@ -11806,6 +11860,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // touché : le corps blanchit un instant, comme chauffé par l'impact
     if (opt.flash) { k.globalCompositeOperation = 'source-atop'; k.fillStyle = 'rgba(255, 250, 235, .45)'; k.fillRect(0, 0, w, h); }
     k.globalCompositeOperation = 'source-over';
+    if (opt.keep) { litKeep(opt.keep, L, w, h, ox, oy, Q, T, cutAny, glow, blur); litPut(main, opt.keep._lit, Q); return; }
     // on pose l'ennemi éclairé dans le jeu, avec son halo
     main.save(); main.setTransform(1, 0, 0, 1, 0, 0);
     if (glow) { main.shadowColor = glow; main.shadowBlur = blur; }
@@ -11875,7 +11930,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const m = it.r * (it.type === 'vortex' ? 3.3 : 2.1) + 8;
     shadeAt(it.x, it.y, it.r * 1.45 + 4, .28);
     const burn = it.type === 'flame' && (it.dash || it.y >= it.hoverY);
-    drawLit(() => drawAlienFlat(it, t), it.x, it.y, it.r * (sp && sp.body === 'saucer' ? 1.3 : 1), warn ? '#ff4f6d' : burn ? '#ff7b2a' : col, warn || burn ? 26 : sp && sp.pattern === 'glow' ? 20 : 12, [it.x - m, it.y - m, it.x + m, it.y + m], { fade: true });
+    drawLit(() => drawAlienFlat(it, t), it.x, it.y, it.r * (sp && sp.body === 'saucer' ? 1.3 : 1), warn ? '#ff4f6d' : burn ? '#ff7b2a' : col, warn || burn ? 26 : sp && sp.pattern === 'glow' ? 20 : 12, [it.x - m, it.y - m, it.x + m, it.y + m], { fade: true, keep: it });
     if (NEW_POWERS[it.type]) drawAlienExtra(it, t, true);
     drawAim(it);
   }
