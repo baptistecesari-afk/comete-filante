@@ -1565,7 +1565,17 @@ body.dfight #game { cursor: none; }
   background: rgba(20, 14, 48, .55); border: 1px solid rgba(180, 170, 225, .35); transition: opacity .2s, transform .16s; }
 .mcine .ic { width: 22px; height: 22px; }
 /* rangée d'icônes rapides */
-.mquick { display: grid; grid-template-columns: repeat(2, minmax(0, 96px)); justify-content: center; gap: 28px; width: 100%; }
+.mquick { display: grid; grid-template-columns: repeat(3, minmax(0, 96px)); justify-content: center; gap: 18px; width: 100%; }
+/* le bouton du milieu (Autre mode) : un hexagone néon cyan et rose, un peu plus grand */
+.mqother .mq { width: 60px; height: 60px; }
+.mqother .mq::before { background: linear-gradient(160deg, #4fe0ff, #ff4fd8); }
+.mqother .mq::after { background: linear-gradient(180deg, #1a2a5a, #2a0a40 75%); }
+.mqother small { color: #bff4ff; font-weight: 600; }
+.clend { text-align: center; }
+.clend .clkick { margin: 0; color: #7af0ff; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; }
+.clend h1 { margin: 4px 0 6px; }
+.clend canvas { width: 260px; max-width: 100%; height: auto; display: block; margin: 0 auto; }
+.clend p { color: #e3ddfa; }
 .mquick button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; background: none; border: 0; min-width: 0; }
 .mq { position: relative; width: 54px; height: 54px; display: grid; place-items: center; isolation: isolate; transition: transform .16s cubic-bezier(.3, 1.6, .5, 1); }
 .mq::before { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: linear-gradient(180deg, rgba(255, 216, 107, .75), rgba(180, 170, 225, .35)); }
@@ -1992,6 +2002,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     </div>
     <div class="mquick" id="mQuick" role="group" aria-label="Récompenses">
       <button type="button" data-q="coffre"><span class="mq"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-chest"/></svg><em class="mdot" hidden>!</em></span><small>Coffre gratuit</small><time></time></button>
+      <button type="button" data-q="autre" class="mqother"><span class="mq"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-portal"/></svg></span><small>Autre mode</small><time id="mOtherRec"></time></button>
       <button type="button" data-q="cadeau"><span class="mq"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-gift"/></svg><em class="mdot" hidden>!</em></span><small>Cadeau</small><time></time></button>
     </div>
     <section class="mdefis">
@@ -2632,6 +2643,16 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   </div>
 </div>
 
+<div class="panel" id="clEnd" hidden>
+  <div class="card clend">
+    <p class="clkick">Autre mode terminé</p>
+    <h1>Récompense surprise</h1>
+    <canvas id="clEndCv" width="260" height="220" aria-label="Le vaisseau Nexus Quantique"></canvas>
+    <p id="clEndText"></p>
+    <button class="play" id="clEndGo">Continuer</button>
+  </div>
+</div>
+
 <div class="panel" id="paused" hidden>
   <div class="card">
     <h1 style="font-size:56px">Pause</h1>
@@ -2878,6 +2899,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { id: 'libellule', name: 'Libellule', rar: 2, box: 1, desc: 'Un fuselage fin et quatre longues ailes de verre qui frémissent.' },
     { id: 'orion', name: 'Croiseur Orion', rar: 3, box: 1, desc: 'Une longue coque blindée avec une barre de projecteurs à l\'avant et trois tuyères.' },
     { id: 'halo', name: 'Anneau Halo', rar: 4, box: 1, desc: 'Une flèche de cristal tenue au centre d\'un anneau d\'énergie qui tourne.' },
+    // récompense surprise de la fin du mode classique (fin: 1 = ni en coffre, ni en boutique)
+    { id: 'nexus', name: 'Nexus Quantique', rar: 4, box: 1, fin: 1, desc: 'Ultra rare. Une lame de chrome noir à double pointe, deux ailes flottantes et un cœur d\'énergie qui tourne.' },
   ];
   // ===== Mode Solo du Duel des Gardiens : les gardiens capturés, et leurs vaisseaux exclusifs =====
   // la liste des 50 gardiens (dans l'ordre des mondes) est recopiée ici : les vaisseaux et les défis existent avant les boss eux-mêmes
@@ -3051,6 +3074,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // auras des niveaux du pilote
     { id: 'ailes', name: 'Ailes de lumière', lvl: 15, col: '#bfe8ff' },
     { id: 'anneaux', name: 'Anneaux de Saturne', lvl: 40, col: '#ffd8a0' },
+    { id: 'nexus', name: 'Aura Quantique', rar: 4, box: 1, fin: 1, col: '#4fe0ff' },
   ];
   // couleur des tirs ('flamme' = comme la flamme du vaisseau)
   const SHOTS = [
@@ -3380,6 +3404,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { id: 'braises', name: 'Couronne de braises', desc: 'Six boules de feu tournent autour de toi, brûlent les ennemis et les tirs qui approchent.', dur: 5, cd: 13, role: 'Attaque', force: 3, col: '#ff9a3c', tip: 'Fonce au milieu des aliens : la couronne fait le ménage autour de toi.', solo: true },
     { id: 'essaim', name: 'Essaim d\'étoiles', desc: 'Une nuée de petites abeilles d\'étoiles part chercher les ennemis toute seule.', dur: 4, cd: 14, role: 'Attaque', force: 3, col: '#ffd86b', tip: 'Les abeilles trouvent seules leur cible : occupe-toi d\'esquiver.', solo: true },
     { id: 'seisme', name: 'Onde du Golem', desc: 'Une onde de choc part de ta fusée, brise les astéroïdes, les aliens et les tirs sur son passage.', dur: .8, cd: 16, role: 'Défense', force: 4, col: '#7ad8ff', tip: 'Plus petite que la Nova mais plus fréquente : lance-la quand tout se resserre autour de toi.', solo: true },
+    { id: 'orbitale', name: 'Frappe orbitale', desc: 'Pendant 6 secondes, des rayons tombent du ciel sur les ennemis, un toutes les 0,3 seconde.', dur: 6, cd: 18, role: 'Attaque', force: 4, col: '#4fe0ff', tip: 'Les rayons choisissent seuls leur cible : concentre-toi sur l\'esquive.', rar: 4, box: 1, fin: 1 },
     { id: 'appel', name: 'Appel des gardiens', desc: 'Un gardien capturé apparaît au-dessus de toi et tire avec toi.', dur: 6, cd: 18, role: 'Attaque', force: 4, col: '#4fe0c8', tip: 'Le gardien tire en éventail : reste face au boss pour qu\'il le touche.', solo: true },
   ];
   const byId = (list, id) => list.find(x => x.id === id) || list[0];
@@ -4185,7 +4210,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // les Astros : la monnaie de l'espace, gagnée avec les points des parties
   const astros = n => `${Number(n).toLocaleString('fr-FR')} ✦`;
   function showWallet() { $('pvPoints').innerHTML = `<i class="coin"></i>${Number(shop.credits).toLocaleString('fr-FR')} <small>ASTROS</small>`; }
-  const lockLabel = (key, id) => { const t = trophyOf(key, id); if (levelOf(key, id)) return `Pilote niveau ${levelOf(key, id)}`; return t ? (t.col.solo ? `Défi Solo · ${trophyName(t)}` : `Trophée ${trophyName(t)}`) : boxOnly(key, id) ? `Coffre · ${RARITY[rarityOf(key, id)].name}` : astros(price(key, id)); };
+  const lockLabel = (key, id) => { const t = trophyOf(key, id); if (finOnly(key, id)) return FIN_TXT; if (levelOf(key, id)) return `Pilote niveau ${levelOf(key, id)}`; return t ? (t.col.solo ? `Défi Solo · ${trophyName(t)}` : `Trophée ${trophyName(t)}`) : boxOnly(key, id) ? `Coffre · ${RARITY[rarityOf(key, id)].name}` : astros(price(key, id)); };
   const rewardText = t => [t.pts ? `+${t.pts} ✦` : '', ...t.rewards.map(rewardName), t.title ? `titre « ${t.title} »` : ''].filter(Boolean).join(' + ');
   const price = (key, id) => PRICES[key][id] || 0;
   // ===== Rareté des skins et coffres =====
@@ -4212,6 +4237,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const itemOf = (key, id) => { const c = CATS.find(x => x.key === key); return c ? c.list.find(x => x.id === id) : null; };
   // un skin qu'on ne trouve que dans les coffres (il ne s'achète pas)
   const boxOnly = (key, id) => { const it = itemOf(key, id); return !!(it && it.box && !price(key, id)); };
+  // les récompenses de la fin du mode classique : on ne les trouve nulle part ailleurs
+  const finOnly = (key, id) => { const it = itemOf(key, id); return !!(it && it.fin); };
+  const FIN_TXT = 'Termine l\'Autre mode';
   // rareté : celle du skin s'il en a une, sinon d'après son trophée ou son prix
   function rarityOf(key, id) {
     const it = itemOf(key, id), t = trophyOf(key, id);
@@ -4222,7 +4250,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // les skins qu'on peut trouver dans un coffre
   const BOX_KEYS = ['model', 'color', 'trail', 'boom', 'aura', 'avatar'];
-  const BOX_POOL = BOX_KEYS.flatMap(k => CATS.find(c => c.key === k).list.filter(it => it.box && !trophyOf(k, it.id)).map(it => ({ key: k, id: it.id, rar: it.rar })));
+  const BOX_POOL = BOX_KEYS.flatMap(k => CATS.find(c => c.key === k).list.filter(it => it.box && !it.fin && !trophyOf(k, it.id)).map(it => ({ key: k, id: it.id, rar: it.rar })));
   let shop = { v: 3, credits: 0, up: {}, owned: [], chests: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem('comete-atelier') || '{}');
@@ -5137,6 +5165,30 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       // trois nœuds d'énergie qui courent sur l'anneau
       for (let i = 0; i < 3; i++) { const a = (reduce ? 0 : t / 500) + i * 2.09, nx = Math.cos(a) * 24, ny = 3 + Math.sin(a) * ry; c.globalAlpha = Math.sin(a) > 0 ? 1 : .4; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(nx, ny, 1.6, 0, 7); c.fill(); }
       c.globalAlpha = 1;
+    } else if (conf.model === 'nexus') {
+      // Nexus Quantique : lame de chrome noir à double pointe, deux ailes qui flottent à côté de la coque, cœur d'énergie qui tourne
+      const en = acc.hex || '#4fe0ff', T = reduce ? 0 : t, bob = Math.sin(T / 500) * 1.2;
+      for (const sd of [-1, 1]) {
+        c.save(); c.translate(sd * (15 + bob), 6 + bob * .5);
+        c.fillStyle = dark; c.beginPath(); c.moveTo(0, -12); c.lineTo(sd * 10, 8); c.lineTo(sd * 8, 14); c.lineTo(sd * 1, 6); c.lineTo(-sd * 1.5, -4); c.closePath(); c.fill();
+        c.strokeStyle = en; c.lineWidth = 1.2; c.shadowColor = en; c.shadowBlur = 8; c.beginPath(); c.moveTo(0, -12); c.lineTo(sd * 10, 8); c.stroke(); c.shadowBlur = 0;
+        c.restore();
+      }
+      c.fillStyle = bodyFill; c.shadowBlur = 10;
+      c.beginPath(); c.moveTo(-5.5, -30); c.lineTo(-2.2, -16); c.lineTo(2.2, -16); c.lineTo(5.5, -30); c.lineTo(8, -10); c.lineTo(9, 10); c.lineTo(5, 20); c.lineTo(-5, 20); c.lineTo(-9, 10); c.lineTo(-8, -10); c.closePath(); c.fill();
+      c.shadowBlur = 0;
+      c.fillStyle = dark; c.beginPath(); c.moveTo(-8, -10); c.lineTo(-3, -6); c.lineTo(-4, 16); c.lineTo(-9, 10); c.closePath(); c.fill();
+      // lignes de circuit lumineuses
+      c.strokeStyle = en; c.lineWidth = .9; c.shadowColor = en; c.shadowBlur = 6;
+      c.beginPath(); c.moveTo(-5.5, -28); c.lineTo(-4, -12); c.lineTo(-6, 6); c.moveTo(5.5, -28); c.lineTo(4, -12); c.lineTo(6, 6); c.moveTo(0, 12); c.lineTo(0, 19); c.stroke();
+      // cœur d'énergie : un anneau en morceaux qui tourne autour d'une boule blanche
+      const rot = T / 300;
+      c.lineWidth = 1.8;
+      for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 2, 5.5, rot + i * Math.PI / 2, rot + i * Math.PI / 2 + 1); c.stroke(); }
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, 2, 2.4 + Math.sin(T / 150) * .4, 0, 7); c.fill(); c.shadowBlur = 0;
+      // visière en fente
+      c.fillStyle = glass; c.strokeStyle = '#eef0ff'; c.lineWidth = .8;
+      c.beginPath(); c.moveTo(-3.4, -10); c.lineTo(3.4, -10); c.lineTo(2, -6.5); c.lineTo(-2, -6.5); c.closePath(); c.fill(); c.stroke();
     } else if (gsh) {
       drawGuardHull(c, gsh, t, bodyFill, body, dark, light, glass);
     } else if (conf.model === 'chimere') {
@@ -5617,6 +5669,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     libellule: { c: [-22, .55], s: [5, -12, .6] },
     orion: { c: [-26, .65], s: [12, 4, .75] },
     halo: { c: [-24, .6], s: [7.5, 2, .65] },
+    nexus: { c: [-26, .6], s: [9, -4, .65] },
   };
   // ===== Améliorations visibles : chaque compétence devient une pièce d'origine du vaisseau =====
   // Un emplacement fixe par compétence (jamais deux au même endroit) :
@@ -6093,7 +6146,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         b.setAttribute('aria-label', label); b.title = label;
       } else {
         b.textContent = it.name;
-        if (locked) { const sm = document.createElement('small'); sm.textContent = levelOf(key, it.id) ? 'Niveau ' + levelOf(key, it.id) : trophyOf(key, it.id) ? 'Trophée' : boxOnly(key, it.id) ? 'Coffre' : astros(price(key, it.id)); b.appendChild(sm); }
+        if (locked) { const sm = document.createElement('small'); sm.textContent = finOnly(key, it.id) ? 'Autre mode' : levelOf(key, it.id) ? 'Niveau ' + levelOf(key, it.id) : trophyOf(key, it.id) ? 'Trophée' : boxOnly(key, it.id) ? 'Coffre' : astros(price(key, it.id)); b.appendChild(sm); }
       }
       b.onclick = () => pick(key, it.id);
       el.appendChild(b);
@@ -6444,6 +6497,11 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       [[60, 40], [180, 34], [120, 14]].forEach(([x, y], i) => (Math.hypot(x - px, y - py + 4) > r ? actRock(k, x, y, 9, T + i) : actBoom(k, x, y, Math.min(1, (r - Math.hypot(x - px, y - py + 4)) / 40), '#7ad8ff')));
       k.globalAlpha = 1 - q; k.strokeStyle = '#7ad8ff'; k.lineWidth = 4; k.beginPath(); k.arc(px, py - 4, r, 0, 7); k.stroke(); k.globalAlpha = 1;
       drawRocket(k, px, py, sc, me, t, 0, 0);
+    } else if (id === 'orbitale') {
+      // des rayons tombent du ciel sur les ennemis
+      const tg = [[50, 26], [120, 16], [190, 30]];
+      tg.forEach(([x, y], i) => { const q = (T * 1.2 + i / 3) % 1; if (q < .7) actAlien(k, x, y, 9); else { actBoom(k, x, y, (q - .7) / .3); k.globalAlpha = 1 - (q - .7) / .3; k.fillStyle = '#bff8ff'; k.fillRect(x - 3, 0, 6, y); k.globalAlpha = 1; } });
+      drawRocket(k, px, py, sc, me, t, 0, 0);
     } else if (id === 'appel') {
       // un gardien fantôme au-dessus de la fusée tire en éventail
       actAlien(k, px, 14, 9, '#ff7aa8');
@@ -6532,6 +6590,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     } else if (tro) {
       $('carStatus').textContent = `${tro.col.solo ? 'Défi Solo' : 'Trophée'} ${trophyName(tro)} · ` + (tro.feat ? tro.text : `${Math.min(tro.goal, statOf(tro.stat))} / ${tro.goal} ${STAT_UNITS[tro.stat]}`);
       btn.textContent = tro.col.solo ? 'Défi Solo requis' : 'Trophée requis'; btn.disabled = true;
+    } else if (finOnly('model', m.id)) {
+      $('carStatus').textContent = `${RARITY[4].name} · récompense surprise de la fin de l'Autre mode`;
+      btn.textContent = FIN_TXT; btn.disabled = true;
     } else if (boxOnly('model', m.id)) {
       $('carStatus').textContent = `${RARITY[rarityOf('model', m.id)].name} · à trouver dans un coffre`;
       btn.textContent = 'Dans les coffres'; btn.disabled = true;
@@ -6649,7 +6710,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     lk.hidden = !lockPv;
     if (lockPv) {
       const c = lockPv.key === 'pet' ? { list: PETS } : CATS.find(x => x.key === lockPv.key), it = byId(c.list, lockPv.id), tro = trophyOf(lockPv.key, lockPv.id);
-      lk.innerHTML = `<b>${ICO('lock')} Aperçu · pas encore à toi</b>${it.name} · ${levelOf(lockPv.key, lockPv.id) ? 'pilote niveau ' + levelOf(lockPv.key, lockPv.id) : tro ? 'trophée ' + trophyName(tro) : lockPv.key !== 'pet' && boxOnly(lockPv.key, lockPv.id) ? 'dans les coffres' : astros(price(lockPv.key, lockPv.id))}`;
+      lk.innerHTML = `<b>${ICO('lock')} Aperçu · pas encore à toi</b>${it.name} · ${lockPv.key !== 'pet' && finOnly(lockPv.key, lockPv.id) ? 'fin de l\'Autre mode' : levelOf(lockPv.key, lockPv.id) ? 'pilote niveau ' + levelOf(lockPv.key, lockPv.id) : tro ? 'trophée ' + trophyName(tro) : lockPv.key !== 'pet' && boxOnly(lockPv.key, lockPv.id) ? 'dans les coffres' : astros(price(lockPv.key, lockPv.id))}`;
     }
     if (!teamDetour) $('goBtn').textContent = lockPv ? `Décoller avec ${byId(MODELS, cfg.model).name}` : 'Décoller';
     const look = !!preview && PV_KEYS.includes(preview.key);
@@ -6664,6 +6725,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         $('buyText').textContent = `${c.label} ${it.name} · exclusif, gagne le trophée ${trophyName(tro)}` +
           (tro.feat ? ` : ${tro.text}` : ` (${Math.min(tro.goal, statOf(tro.stat))}/${tro.goal} ${STAT_UNITS[tro.stat]})`);
         $('buyBtn').textContent = 'Trophée requis'; $('buyBtn').disabled = true;
+      } else if (preview.key !== 'pet' && finOnly(preview.key, preview.id)) {
+        $('buyText').textContent = `${c.label} ${it.name} · ultra rare, récompense surprise de la fin de l'Autre mode`;
+        $('buyBtn').textContent = FIN_TXT; $('buyBtn').disabled = true;
       } else if (preview.key !== 'pet' && boxOnly(preview.key, preview.id)) {
         $('buyText').textContent = `${c.label} ${it.name} · ${RARITY[rarityOf(preview.key, preview.id)].name}, à trouver dans un coffre (Collection)`;
         $('buyBtn').textContent = 'Dans les coffres'; $('buyBtn').disabled = true;
@@ -7174,7 +7238,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   $('backBtn').onclick = closeHangar;
   // la croix en haut à droite fait comme le bouton Retour du panneau
   document.querySelectorAll('.xclose').forEach(b => { b.onclick = () => $(b.dataset.back).click(); });
-  $('goBtn').onclick = () => { if (teamDetour) { closeHangar(); return; } preview = null; duo = false; start(); };
+  $('goBtn').onclick = () => { if (teamDetour) { closeHangar(); return; } preview = null; duo = false; classic = false; start(); };
 
   // --- fond étoilé ---
   const bg = Array.from({ length: 170 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() * .8 + .2 }));
@@ -7245,7 +7309,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     player = { x: W * (duo ? .38 : .5), y: H * .72, r: 12, vx: 0, vy: 0, tilt: 0, hurt: 0 };
     sayLeft = 0; talkQ = []; talkAt = 0; smokes = []; sayAt = 0;
     for (const id of ['sayBubble', 'talk']) { const el = document.getElementById(id); if (el) el.hidden = true; }
-    items = []; parts = []; pops = []; shots = []; ebullets = []; boss = null; run = { perfect: 0, bossHit: false, clean: true, nextLife: 2500, credited: 0, bestBefore: best, lives: 0, bosses: 0, scored: 0, noPow: true, bossPow: false, bossT0: 0, streak: 0, secrets: [] }; runTrophies = []; defiRun = 0; defiRunWon = null; secretAt = null; bonusT = 0; bh = null; zaps = []; bossCount = 0; sector = 0; world = startWorld; bossInWorld = 0; cycle = 0; storyAt = 0; clacAt = 0; bordAt = 0; zooAt = 0; pet = { x: player.x - 46, y: player.y + 10, fireT: 1, guardT: 0, abilT: 0 }; cineT = 0; lvT = 0; newSector = false; fireT = 0;
+    items = []; parts = []; pops = []; shots = []; ebullets = []; boss = null; run = { perfect: 0, bossHit: false, clean: true, nextLife: 2500, credited: 0, bestBefore: best, lives: 0, bosses: 0, scored: 0, noPow: true, bossPow: false, bossT0: 0, streak: 0, secrets: [] }; runTrophies = []; defiRun = 0; defiRunWon = null; secretAt = null; bonusT = 0; bh = null; zaps = []; bossCount = 0; sector = 0; world = startWorld; bossInWorld = 0; cycle = 0; storyAt = 0; clacAt = 0; bordAt = 0; zooAt = 0; pet = { x: player.x - 46, y: player.y + 10, fireT: 1, guardT: 0, abilT: 0 }; cineT = 0; lvT = 0; newSector = false; fireT = 0; clEndAt = 0;
     equipLoadout();
     // la 2e fusée a le même pistolet que la 1re, avec son propre chargeur
     p2 = duo && (netRole !== 'host' || netPeer) ? { x: W * .62, y: H * .72, r: 12, vx: 0, vy: 0, tilt: 0, hurt: 0, chill: 0, fireT: 0, ammo: gun.mag, reload: 0, lives: maxLives() } : null;
@@ -7490,7 +7554,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function updateHud() {
     $('score').textContent = score;
     $('level').textContent = level;
-    $('levelLabel').textContent = `Monde ${world + 1} · Niveau`;
+    $('levelLabel').textContent = classic ? 'Autre mode · Niveau' : `Monde ${world + 1} · Niveau`;
     $('combo').textContent = combo > 1 ? 'combo ×' + combo : '';
     const dots = n => Array.from({ length: Math.max(maxLives(), n) }, (_, i) => `<i class="${i < n ? '' : 'lost'}${i >= maxLives() ? ' extra' : ''}"></i>`).join('');
     // partie à deux : une rangée de vies par fusée (J1 en or, J2 en turquoise)
@@ -9004,6 +9068,389 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { name: 'Le Néant', icon: 'void', col: ['#140a24', '#c86bff'], bosses: WORLD5, themes: [24, 52, 25, 53, 26, 54, 27, 55, 56, 57, 58, 59] },
   ];
   const ALL_BOSSES = WORLDS.flatMap(w => w.bosses);
+  // mode classique (Galerie) : une partie hors histoire, 55 niveaux et 11 boss à part (pas dans ALL_BOSSES)
+  let classic = false, clEndAt = 0;
+  // le record du mode classique : meilleur niveau atteint, et s'il a déjà été fini
+  let clRec = { lv: 0, done: 0 };
+  try { const r = JSON.parse(localStorage.getItem('comete-classique') || '{}'); clRec = { lv: Math.max(0, r.lv | 0), done: r.done | 0 }; } catch (e) {}
+  function saveClassic() { try { lsSet('comete-classique', JSON.stringify(clRec)); } catch (e) {} }
+
+  // ===== Mode classique (Galerie) : 11 boss qui ne font pas partie de l'histoire =====
+  // ils sont dessinés d'après les modèles de Baptiste : 5 en feutrine, 3 en bois peint, 3 en gelée brillante
+  // matières : feutrine (fibres et contour pelucheux), bois peint (veines et éclats), gelée (reflets et lueur néon)
+  // chemin doux qui passe près de chaque point (pour les corps tout ronds)
+  function blobPath(pts) {
+    const n = pts.length, mid = i => [(pts[i % n][0] + pts[(i + 1) % n][0]) / 2, (pts[i % n][1] + pts[(i + 1) % n][1]) / 2];
+    const m0 = mid(n - 1); ctx.moveTo(m0[0], m0[1]);
+    for (let i = 0; i < n; i++) { const m = mid(i); ctx.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); }
+    ctx.closePath();
+  }
+  function feltFill(path, c1, c2, R, seed, fx = 0, fy = 0) {
+    ctx.beginPath(); path();
+    ctx.fillStyle = rgr(fx, fy, 2, R * 1.35, [[0, c1], [1, c2]], fx - R * .35, fy - R * .45); ctx.fill();
+    ctx.save(); ctx.clip(); ctx.lineWidth = 1; ctx.lineCap = 'round';
+    for (const [col, off] of [['rgba(255, 255, 255, .2)', 0], ['rgba(20, 0, 30, .2)', 1]]) {
+      ctx.strokeStyle = col; ctx.beginPath();
+      for (let i = off; i < 90; i += 2) {
+        const x = fx + (seeded(seed + i) - .5) * 2.2 * R, y = fy + (seeded(seed + i + 101) - .5) * 2.2 * R, a = seeded(seed + i + 202) * 6.28, l = 2 + seeded(seed + i + 303) * 3.5;
+        ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    // bord pelucheux : de petits poils clairs tout autour
+    ctx.save(); ctx.setLineDash([1.2, 2.6]); ctx.strokeStyle = c1; ctx.globalAlpha *= .75; ctx.lineWidth = 2.4; ctx.beginPath(); path(); ctx.stroke(); ctx.restore();
+  }
+  function woodFill(path, c, R, seed, fx = 0, fy = 0) {
+    ctx.beginPath(); path();
+    ctx.fillStyle = lgr(fx - R, fy - R, fx + R, fy + R, [[0, mixHex(c, '#ffffff', .22)], [.55, c], [1, mixHex(c, '#200a04', .45)]]); ctx.fill();
+    ctx.save(); ctx.clip();
+    // veines du bois sous la peinture, puis éclats de peinture usée
+    ctx.strokeStyle = 'rgba(40, 18, 6, .16)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 0; i < 9; i++) { const y = fy - R + i * R / 4.2; ctx.moveTo(fx - R * 1.2, y); ctx.bezierCurveTo(fx - R * .4, y + 5 * (seeded(seed + i) - .5), fx + R * .3, y - 6 * (seeded(seed + i + 9) - .5), fx + R * 1.2, y + 3); }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 240, 210, .28)';
+    for (let i = 0; i < 26; i++) ctx.fillRect(fx + (seeded(seed + i + 40) - .5) * 2 * R, fy + (seeded(seed + i + 80) - .5) * 2 * R, 1 + seeded(seed + i) * 2.4, 1);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(50, 20, 8, .55)'; ctx.lineWidth = 1.6; ctx.beginPath(); path(); ctx.stroke();
+  }
+  function glossFill(path, c1, c2, R, fx = 0, fy = 0, glow = '#ff5fd2') {
+    ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 16;
+    ctx.beginPath(); path();
+    ctx.fillStyle = rgr(fx, fy, 2, R * 1.3, [[0, c1], [.7, c2], [1, mixHex(c2, '#ff6ad5', .35)]], fx - R * .3, fy - R * .4); ctx.fill();
+    ctx.restore();
+    ctx.save(); ctx.clip();
+    // bord rose lumineux à l'intérieur, et grain très fin de la gelée
+    ctx.strokeStyle = 'rgba(255, 140, 220, .55)'; ctx.lineWidth = 5; ctx.beginPath(); path(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, .07)';
+    for (let i = 0; i < 40; i++) ctx.fillRect(fx + (seeded(i + 7) - .5) * 2 * R, fy + (seeded(i + 57) - .5) * 2 * R, 1.2, 1.2);
+    ctx.restore();
+  }
+  // un reflet brillant en forme de trait
+  function shine(x, y, rx, ry, rot, a = .6) { ctx.fillStyle = `rgba(255, 255, 255, ${a})`; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, 7); ctx.fill(); }
+  // une dent plate (peigne des boss en gelée)
+  function combTeeth(x0, x1, y0, y1, n, col = '#fff2e0') {
+    const w = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) { ctx.fillStyle = lgr(0, y0, 0, y1, [[0, col], [1, '#d8c0b0']]); ctx.fillRect(x0 + i * w + w * .22, y0, w * .56, y1 - y0); }
+  }
+  // perle brillante (les bijoux de la Reine, les perles de la brochette)
+  function pearl(x, y, r, col) {
+    ctx.fillStyle = rgr(x, y, r * .1, r, [[0, mixHex(col, '#ffffff', .6)], [.6, col], [1, mixHex(col, '#3a1020', .4)]], x - r * .35, y - r * .4);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); shine(x - r * .35, y - r * .4, r * .3, r * .18, -.6, .8);
+  }
+  const C_GLOSS = ['#c58aff', '#7b3fd6'];
+  const CLASSIC_BOSSES = [
+    { id: 'c_asterie', name: 'Astérie Quatre-Yeux', place: 'Autoroute stellaire', col: '#b06bff', r: 44, stage: 0,
+      quote: 'Quatre yeux, cinq bras… et zéro pitié !', desc: 'Tourne sur elle-même et lance des étoiles par ses cinq bras.',
+      move(it, sp, bs, dt, sweep) {
+        sweep(.55); it.spin = (it.spin || 0) + sp * 1.4;
+        if (it.fireT <= 0) { for (let k = 0; k < 5; k++) { const a = it.spin + k / 5 * Math.PI * 2 - Math.PI / 2; shot(it.x + Math.cos(a) * 40, it.y + Math.sin(a) * 40, Math.cos(a) * 170 * bs, Math.sin(a) * 170 * bs, '#d89aff', 6); } it.fireT = 1.1; beep(520, .1, 'triangle', .05); }
+        if (it.aimT <= 0) { aimed(it.x, it.y, 250 * bs, '#ffd86b', 5); it.aimT = 1.6; }
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const sp = it.spin || 0, arm = k => { const a = sp * .25 + k / 5 * Math.PI * 2 - Math.PI / 2, w = Math.sin(it.t * 3 + k) * .12 * wob; return [a + w, 52 + Math.sin(it.t * 2.4 + k * 1.3) * 4 * wob]; };
+        const path = () => {
+          const P = [];
+          for (let k = 0; k < 5; k++) {
+            const [a, L] = arm(k), a1 = a + Math.PI / 5;
+            P.push([Math.cos(a) * L, Math.sin(a) * L], [Math.cos(a) * (L - 6), Math.sin(a) * (L - 6)], [Math.cos(a1) * 22, Math.sin(a1) * 22]);
+          }
+          blobPath(P);
+        };
+        feltFill(path, '#c08cf0', '#4a1f86', 46, 11);
+        // les quatre yeux colorés et le sourire
+        for (const [x, y, r, ring] of [[-12, -14, 7, '#7dff8a'], [12, -14, 7, '#ff6ad5'], [-2, 2, 6.4, '#ff6ad5'], [16, 4, 5.6, '#ffb84a']]) {
+          ell(x, y, r * 1.4, r * 1.4, ring); eyeAt(it, x, y, r, '#0b0820', '#ffe27a');
+        }
+        ctx.fillStyle = '#2a0a30'; ctx.beginPath(); ctx.moveTo(-10, 14); ctx.quadraticCurveTo(0, 30, 12, 15); ctx.quadraticCurveTo(0, 20, -10, 14); ctx.fill();
+        ell(2, 21, 4, 2.4, '#ff7aa8');
+      } },
+    { id: 'c_arche', name: 'Arche Velue', place: 'Cité-anneau', col: '#3fc0a0', r: 44, stage: 1,
+      quote: 'Je suis doux comme une chaussette… et aussi méchant !', desc: 'Son long cou plonge vers toi et crache des pelotes qui éclatent.',
+      move(it, sp, bs, dt, sweep) {
+        sweep(.45);
+        if (it.fireT <= 0) { aimed(it.x + 26, it.y - 24, 160 * bs, '#5fe0c0', 12, { fuse: 1, fn: 8, fs: 170 * bs, fc: '#bff5e6' }); it.fireT = 2; beep(200, .25, 'sine', .07, -80); }
+        if (it.aimT <= 0) { fan(it.x - 30, it.y + 20, 3, .5, 210 * bs, '#c86bff', 5); it.aimT = 1.3; }
+        if (it.altT <= 0) { minions(it, 2, 50); it.altT = 5.5; }
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const nod = Math.sin(it.t * 1.6) * 4 * wob;
+        // patte violette qui dépasse derrière
+        tent(-22, 18, -40, 4, -50, -18 + nod * .5, 12, 8, '#9a5ae0'); ell(-50, -20 + nod * .5, 8, 5, '#b67cf0', -.6);
+        // corps en arche : grosse bosse, deux pieds, puis le long cou qui revient au-dessus
+        feltFill(() => { blobPath([[-34, 34], [-38, 8], [-20, -8], [6, -10], [26, 6], [32, 34], [16, 36], [10, 22], [-12, 22], [-18, 36]]); }, '#5fe0c0', '#145c4c', 40, 23, 0, 12);
+        tent(14, -2, 40, -40, 10, -46 + nod, 22, 16, '#2ea88a');
+        feltFill(() => { ctx.ellipse(10, -48 + nod, 16, 12, -.3, 0, 7); }, '#6af0d0', '#1a6a58', 16, 37, 10, -48 + nod);
+        ell(-6, 26, 5, 6, '#8fe06a'); shine(-7, 24, 2, 1.2, 0, .5);
+        eyeAt(it, 14, -52 + nod, 6, '#0b0820', '#ffd86b');
+      } },
+    { id: 'c_piquebec', name: 'Pique-Bec', place: 'Jardin quantique', col: '#ff5f9e', r: 42, stage: 2,
+      quote: 'Pic ! Pic ! Pic ! Je vais te trouer la carlingue !', desc: 'Court d\'un bord à l\'autre et pique avec des aiguilles très rapides.',
+      move(it, sp, bs) {
+        it.vx = it.vx || 160;
+        it.x += it.vx * bs * sp; if (it.x < 70 || it.x > W - 70) { it.vx *= -1; it.x = clampX(it.x); }
+        it.y += (150 + Math.sin(it.t * 4) * 12 - it.y) * Math.min(1, sp * 2);
+        if (it.aimT <= 0) { for (const s of [-.12, 0, .12]) aimed(it.x, it.y - 30, 330 * bs, '#ffd0e4', 3, null, s); it.aimT = .9; beep(900, .05, 'square', .04); }
+        if (it.fireT <= 0) { ringO(it.x, it.y, 12, 130 * bs, it.t, '#ff5f9e', 6); it.fireT = 3; }
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const kick = Math.sin(it.t * 6) * 8 * wob;
+        // jambes : une tendue, une repliée en crochet
+        tent(-8, 20, -24, 38, -38, 44, 14, 12, '#d8407e'); ell(-42, 44, 10, 6, '#e8508c');
+        tent(12, 18, 30 + kick, 30, 40, 10, 13, 10, '#d8407e'); tent(40, 10, 52, -6, 42, -14, 10, 7, '#e8508c');
+        feltFill(() => { blobPath([[-18, 26], [-22, -8], [-14, -24], [-2, -40], [8, -34], [18, -22], [14, -6], [20, 22]]); }, '#ff8cc0', '#8a1c4c', 38, 51, 0, 0);
+        // bec pointu et crête
+        feltFill(() => { ctx.moveTo(-4, -40); ctx.lineTo(-24, -52); ctx.lineTo(-10, -32); ctx.closePath(); }, '#ff9ac8', '#a0204e', 20, 61, -10, -40);
+        feltFill(() => { ctx.moveTo(4, -36); ctx.lineTo(30, -40); ctx.lineTo(12, -26); ctx.closePath(); }, '#ff9ac8', '#a0204e', 20, 71, 12, -34);
+        eyeAt(it, 0, -28, 5, '#0b0820', '#ffffff');
+        // bouton jaune cousu sur le ventre
+        pearl(-2, 4, 6, '#ffb84a'); strokeLine('rgba(80, 30, 0, .6)', 1, [[-4, 2], [0, 6]]);
+      } },
+    { id: 'c_cygne', name: 'Cygne Croqueur', place: 'Mer d\'hologrammes', col: '#5fa8e0', r: 46, stage: 3,
+      quote: 'Approche, petite fusée… j\'ai les dents qui grattent.', desc: 'Lance son long cou vers toi et mord en zigzag.',
+      move(it, sp, bs, dt, sweep) {
+        if (it.lunge > 0) { it.lunge -= sp; if (it.lunge < .5 && !it.bit) { it.bit = true; fan(it.x + 30, it.y - 10, 5, .9, 260 * bs, '#ffd86b', 5); beep(300, .12, 'square', .06); } return; }
+        sweep(.6);
+        if (it.altT <= 0) { it.lunge = 1; it.bit = false; it.altT = 3.4; }
+        if (it.fireT <= 0) { for (let i = 0; i < 6; i++) shot(it.x - 30, it.y + 20, (i % 2 ? 1 : -1) * 90, 200 * bs, '#7ab8ff', 5, { ax: (i % 2 ? -1 : 1) * 260 }); it.fireT = 1.8; }
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const L = it.lunge > 0 ? Math.sin(Math.min(1, it.lunge) * Math.PI) * 14 : 0, bob = Math.sin(it.t * 2) * 3 * wob;
+        // queue en pointe, deux gros pieds ronds
+        tent(-18, 20, -40, 28, -62, 36, 10, 1, '#6a8ccc');
+        feltFill(() => { blobPath([[-20, 12], [-6, -4], [14, 4], [24, 30], [26, 52], [14, 56], [8, 40], [2, 56], [-10, 54], [-8, 30]]); }, '#9cc8f0', '#2a4a80', 40, 83, 6, 30);
+        // cou en S rayé
+        tent(-6, 6, -36, -30, 4, -44 + bob + L, 16, 13, '#7aaee0');
+        ctx.strokeStyle = 'rgba(170, 60, 140, .55)'; ctx.lineWidth = 2;
+        for (let i = 1; i < 8; i++) { const u = i / 8, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u, x = a * -6 + b * -36 + c * 4, y = a * 6 + b * -30 + c * (-44 + bob + L); ctx.beginPath(); ctx.moveTo(x - 5, y - 2); ctx.lineTo(x + 5, y + 2); ctx.stroke(); }
+        // tête : grande bouche pleine de dents pointues
+        const hy = -48 + bob + L, open = 5 + (it.lunge > 0 ? 6 : Math.abs(Math.sin(it.t * 2.2)) * 3);
+        feltFill(() => { blobPath([[-6, hy - 10], [16, hy - 12], [32, hy - 4], [30, hy + 6 + open], [8, hy + 10 + open], [-6, hy + 6]]); }, '#a8d4f8', '#2a5090', 22, 97, 10, hy);
+        ctx.fillStyle = '#3a0a20'; ctx.beginPath(); ctx.moveTo(6, hy + 2); ctx.lineTo(30, hy); ctx.lineTo(28, hy + 2 + open); ctx.lineTo(8, hy + 4 + open * .7); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffe9a8';
+        for (let i = 0; i < 5; i++) { const x = 9 + i * 4.4; poly('#ffe9a8', [[x, hy + 1.5], [x + 2.2, hy + 1.5], [x + 1.1, hy + 5]]); poly('#ffd070', [[x + 1, hy + 3 + open], [x + 3, hy + 3 + open], [x + 2, hy - 1 + open]]); }
+        eyeAt(it, 6, hy - 6, 5, '#0b0820', '#ffd86b');
+      } },
+    { id: 'c_rampeur', name: 'Rampeur Doré', place: 'Chantier orbital', col: '#ffb83a', r: 46, stage: 4,
+      quote: 'Ouuuh… je rampe… et je te rattrape…', desc: 'Rampe de côté, devient transparent et jette ses griffes violettes.',
+      move(it, sp, bs, dt, sweep) {
+        sweep(.4, 80);
+        const ph = (it.t % 7) / 7; it.alpha = ph > .55 && ph < .75 ? .35 : 1;
+        if (it.fireT <= 0) { fan(it.x + 34, it.y + 20, 3, .55, 230 * bs, '#a05ae8', 7); it.fireT = 1.4; beep(380, .1, 'sawtooth', .04); }
+        if (it.altT <= 0) { wall(it.y + 30, [1], 120 * bs, '#ffcf6a'); it.altT = 5; }
+        enrage(it, 'Le Rampeur s\'énerve !');
+        if (it.rage && it.aimT <= 0) { ringO(it.x, it.y, 8, 150 * bs, it.t, '#c88aff', 5); it.aimT = 1.6; }
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const cr = Math.sin(it.t * 3) * 4 * wob;
+        // dos qui fait une boucle, bras et jambes à genoux, griffes violettes
+        feltFill(() => { blobPath([[-50, 34], [-44, 20], [-30, 6], [-20, -30], [-6, -36], [4, -20], [4, 0], [22, -8], [34, 4], [46, 6 + cr], [52, 26], [40, 30], [24, 22], [6, 32], [-20, 30]]); }, '#ffd27a', '#a86a10', 46, 131, 0, 4);
+        feltFill(() => { ctx.arc(8, -12, 11, 0, 7); }, '#ffdc8a', '#b07418', 12, 141, 8, -12);
+        ctx.fillStyle = '#ffcf6a'; ctx.beginPath(); ctx.arc(8, -12, 4.5, 0, 7); ctx.fill();
+        for (let i = 0; i < 4; i++) tent(46, 18 + cr * .5, 54 + i * 2, 30 + i * 3, 50 + i * 5, 44 + i * 2, 4, 1, i % 2 ? '#7a3ac8' : '#a05ae8');
+        // visage de fantôme : deux trous noirs
+        ell(-17, -24, 3, 4.4, '#2a1000', -.2); ell(-8, -26, 3, 4.4, '#2a1000', -.2);
+        if (it.rage) { ctx.fillStyle = 'rgba(255, 80, 60, .8)'; ctx.beginPath(); ctx.arc(-17, -23, 1.4, 0, 7); ctx.arc(-8, -25, 1.4, 0, 7); ctx.fill(); }
+      } },
+    { id: 'c_perroquet', name: 'Perroquet Taillé', place: 'Coque du vaisseau géant', col: '#e8502a', r: 46, stage: 5,
+      quote: 'Coupé dans le bois le plus dur ! Tu vas te casser les dents !', desc: 'Ouvre son bec anguleux pour cracher des éclats et bat de l\'aile.',
+      move(it, sp, bs, dt, sweep) {
+        sweep(.55);
+        it.jaw = Math.max(0, (it.jaw || 0) - sp * 2);
+        if (it.fireT <= 0) { it.jaw = 1; fan(it.x + 10, it.y + 10, 7, 1.3, 200 * bs, '#ffb070', 6); it.fireT = 1.7; beep(180, .14, 'square', .07); }
+        if (it.altT <= 0) { it.flap = 1; for (const s of [-1, 1]) ringO(it.x + s * 40, it.y, 6, 140 * bs, it.t, '#4aa0e8', 6); it.altT = 3.2; }
+        it.flap = Math.max(0, (it.flap || 0) - sp * 1.5);
+        if (it.aimT <= 0) { aimed(it.x, it.y - 30, 280 * bs, '#ffffff', 5); it.aimT = 1.1; }
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const j = (it.jaw || 0) * 10, f = (it.flap || 0) * .5 + Math.sin(it.t * 2) * .08 * wob;
+        // aile bleue en galet
+        ctx.save(); ctx.translate(-34, 2); ctx.rotate(-.25 - f); woodFill(() => { ctx.ellipse(0, 0, 11, 22, 0, 0, 7); }, '#3a8ad8', 22, 7); ctx.restore();
+        // haut du corps taillé en facettes (avec l'œil), puis la mâchoire du bas qui s'ouvre
+        woodFill(() => { ctx.moveTo(-28, -36); ctx.lineTo(-6, -48); ctx.lineTo(20, -42); ctx.lineTo(32, -24); ctx.lineTo(22, -6); ctx.lineTo(14, -14); ctx.lineTo(2, 4); ctx.lineTo(-6, -8); ctx.lineTo(-24, 4); ctx.closePath(); }, '#e8502a', 40, 171, 0, -22);
+        ctx.save(); ctx.translate(0, j);
+        woodFill(() => { ctx.moveTo(-26, 6); ctx.lineTo(-6, -2); ctx.lineTo(2, 10); ctx.lineTo(14, -4); ctx.lineTo(24, 2); ctx.lineTo(22, 28); ctx.lineTo(14, 44); ctx.lineTo(8, 32); ctx.lineTo(0, 48); ctx.lineTo(-8, 34); ctx.lineTo(-18, 46); ctx.lineTo(-24, 30); ctx.closePath(); }, '#d8441e', 40, 181, 0, 22);
+        ctx.restore();
+        // facettes plus claires, comme une figurine taillée au couteau
+        poly('rgba(255, 220, 190, .16)', [[-28, -36], [-6, -48], [-8, -24]]); poly('rgba(60, 10, 0, .18)', [[32, -24], [22, -6], [14, -14]]);
+        ell(-14, -30, 12, 12, '#f4efe4'); ctx.strokeStyle = 'rgba(60, 30, 10, .5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(-14, -30, 12, 0, 7); ctx.stroke();
+        eyeAt(it, -14, -30, 10, '#0b0820', '#f4efe4');
+        strokeLine('#3a3a3a', 1.4, [[-16, -42], [-24, -58]]); ell(32, 40 + j, 4, 6, '#3a8ad8');
+      } },
+    { id: 'c_brochette', name: 'Brochette Zigzag', place: 'Dans le vaisseau géant', col: '#f2c230', r: 44, stage: 6,
+      quote: 'Bleu, vert, rouge ! Compte bien tes perles, ce seront tes dernières !', desc: 'Tire ses perles colorées en rafale et fait onduler des rangées entières.',
+      move(it, sp, bs, dt, sweep) {
+        sweep(.5);
+        if (it.fireT <= 0) { it.beads = 3; it.fireT = 2.2; }
+        if (it.beads > 0 && it.aimT <= 0) { const c = ['#3a7ae8', '#3ac87a', '#e84a3a'][3 - it.beads]; aimed(it.x + 40, it.y - 4, 240 * bs, c, 9); it.beads--; it.aimT = .18; beep(700 - it.beads * 120, .07, 'sine', .05); }
+        if (it.altT <= 0) { for (let i = 0; i < 9; i++) shot(W * (i + .5) / 9, it.y - 40, 0, 120 * bs, ['#3a7ae8', '#3ac87a', '#e84a3a'][i % 3], 7, { pre: .3 + i * .06, wait: .4 }); it.altT = 4.5; }
+        enrage(it, 'La Brochette s\'emballe !');
+        if (it.rage) it.aimT -= sp * .4;
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const sh = Math.sin(it.t * 5) * 2 * wob;
+        // socle en pyramide, corps en tour, bras en équerre et le bras qui tient la brochette
+        woodFill(() => { ctx.moveTo(-34, 48); ctx.lineTo(-8, 22); ctx.lineTo(10, 26); ctx.lineTo(34, 48); ctx.closePath(); }, '#e0b020', 34, 201, 0, 36);
+        woodFill(() => { ctx.moveTo(-22, -6); ctx.lineTo(-40, -18); ctx.lineTo(-34, -30); ctx.lineTo(-48, -34); ctx.lineTo(-40, -46); ctx.lineTo(-20, -30); ctx.lineTo(-10, -18); ctx.closePath(); }, '#e8b820', 26, 211, -32, -28);
+        woodFill(() => { ctx.moveTo(-12, 26); ctx.lineTo(-14, -30); ctx.lineTo(-4, -50); ctx.lineTo(8, -44); ctx.lineTo(10, -4); ctx.lineTo(26, -10); ctx.lineTo(28, 0); ctx.lineTo(12, 14); ctx.lineTo(12, 28); ctx.closePath(); }, '#f2c230', 40, 221, 0, -10);
+        strokeLine('#6a6a6a', 1.6, [[26, -4], [64, -24 + sh]]);
+        if (!(it.beads > 0)) for (const [k, c] of [[.35, '#3a7ae8'], [.62, '#3ac87a'], [.88, '#e84a3a']]) pearl(26 + 38 * k, -4 + (-20 + sh) * k, 5, c);
+        eyeAt(it, -9, -32, 4.4, '#0b0820', '#f4efe4'); eyeAt(it, 3, -32, 4.4, '#0b0820', '#f4efe4');
+        strokeLine('#2a1400', 1.8, [[-10, -20], [-7, -24], [-4, -20], [-1, -24], [2, -20], [5, -24]]);
+      } },
+    { id: 'c_escargot', name: 'Escargot Périscope', place: 'Cœur du réacteur', col: '#9a5ae0', r: 46, stage: 7,
+      quote: 'Je te vois de très, très haut… et je vise très, très bien.', desc: 'Son œil en périscope vise longtemps, puis sa coquille tourne et tire en spirale.',
+      move(it, sp, bs, dt, sweep) {
+        if (it.aiming > 0) {
+          it.aiming -= sp;
+          if (it.aiming <= 0) { aimAt(it.x + 20, it.y - 50, it.tx, it.ty, 600, '#ff4f6d', 5); aimAt(it.x + 20, it.y - 50, it.tx + 40, it.ty, 600, '#ff4f6d', 4); aimAt(it.x + 20, it.y - 50, it.tx - 40, it.ty, 600, '#ff4f6d', 4); beep(1200, .15, 'square', .06, -900); }
+          return;
+        }
+        sweep(.3, 80);
+        if (it.fireT <= 0) { it.aiming = 1; it.tx = player.x; it.ty = player.y; it.fireT = 3; }
+        if (it.altT <= 0) { it.spinT = 1.6; it.altT = 5; }
+        if (it.spinT > 0) { it.spinT -= sp; spiral(it, 3, 150 * bs, '#3ac8b0', .1); }
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const sw = Math.sin(it.t * 1.3) * 6 * wob, spn = it.spinT > 0 ? it.t * 6 : 0;
+        // pied et long cou violet qui ondule
+        woodFill(() => { ctx.moveTo(-36, 40); ctx.quadraticCurveTo(-36, 28, -20, 28); ctx.lineTo(32, 28); ctx.quadraticCurveTo(40, 40, 30, 46); ctx.lineTo(-30, 46); ctx.closePath(); }, '#7a3ac8', 36, 241, 0, 38);
+        tent(18, 34, 34 + sw, -10, 18 + sw * .6, -50, 18, 11, '#8a4ad8');
+        ctx.strokeStyle = 'rgba(40, 10, 60, .4)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(14, 30); ctx.quadraticCurveTo(30 + sw, -10, 14 + sw * .6, -46); ctx.stroke();
+        // coquille turquoise fendue, avec son clou doré au milieu (elle tourne quand il attaque)
+        ctx.save(); ctx.translate(-14, 6); ctx.rotate(spn);
+        woodFill(() => { ctx.arc(0, 0, 24, 0, 7); }, '#2a9a90', 24, 251);
+        ctx.strokeStyle = 'rgba(10, 40, 40, .6)'; ctx.lineWidth = 1.5; ctx.beginPath();
+        for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; ctx.moveTo(0, 0); ctx.quadraticCurveTo(Math.cos(a + .4) * 12, Math.sin(a + .4) * 12, Math.cos(a) * 24, Math.sin(a) * 24); }
+        ctx.stroke(); pearl(0, 0, 4, '#e8d070');
+        ctx.restore();
+        ell(-14, 30, 26, 4, '#6a2ab8');
+        // œil en haut du périscope ; il devient rouge quand il vise
+        ell(18 + sw * .6, -54, 12, 12, '#5a2aa0');
+        eyeAt(it, 18 + sw * .6, -54, 10, it.aiming > 0 ? '#ff4f6d' : '#0b0820', '#f4efe4');
+        strokeLine('#4a4a4a', 1.4, [[26 + sw * .6, -60], [34 + sw * .6, -70]]);
+        if (it.aiming > 0 && !inCine(it)) { ctx.globalAlpha = .4 + .4 * Math.sin(it.t * 30); strokeLine('#ff4f6d', 1, [[18 + sw * .6, -54], [it.tx - it.x, it.ty - it.y]]); ctx.globalAlpha = 1; }
+      } },
+    { id: 'c_crochet', name: 'Crochet Néon', place: 'Le vaisseau explose', col: '#d86bff', r: 48, stage: 8,
+      quote: 'Mes tentacules s\'enroulent… et ne lâchent jamais !', desc: 'Ses trois tentacules en spirale tirent des tourbillons, puis il mord.',
+      move(it, sp, bs, dt, sweep) {
+        sweep(.5);
+        if (it.fireT <= 0) { it.curl = 2; it.fireT = 4; }
+        if (it.curl > 0) { it.curl -= sp; spiral(it, 3, 160 * bs, '#ff8ae8', .08); }
+        else if (it.altT <= 0) { fan(it.x + 24, it.y - 10, 5, .6, 270 * bs, '#fff2e0', 5); it.altT = 1.2; beep(260, .1, 'square', .05); }
+        enrage(it, 'Le Crochet Néon s\'enroule !');
+        if (it.rage && it.aimT <= 0 && !(it.curl > 0)) { ringO(it.x, it.y + 40, 10, 140 * bs, it.t, '#c86bff', 6); it.aimT = 2; }
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const w = Math.sin(it.t * 2) * wob, curl = it.curl > 0 ? .3 : 0;
+        const tentacle = (x0, y0, cx, cy, x1, y1, w0, sgn) => {
+          tent(x0, y0, cx, cy, x1, y1, w0, 8, C_GLOSS[0]);
+          ctx.save(); ctx.shadowColor = '#ff5fd2'; ctx.shadowBlur = 10; ctx.strokeStyle = '#d68cff'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.arc(x1 + sgn * 5, y1, 6 + curl * 10, 0, Math.PI * 1.6 + curl * 2); ctx.stroke(); ctx.restore();
+        };
+        tentacle(-10, 30, -36, 56, -6 + w * 4, 62, 18, 1);
+        tentacle(4, 12, 46, 20, 38 + w * 5, 46, 16, 1);
+        glossFill(() => { blobPath([[-26, 36], [-30, 0], [-26, -34], [-8, -52], [10, -46], [20, -28], [36, -14], [20, -6], [14, 10], [40, 8], [36, 22], [0, 26]]); }, C_GLOSS[0], C_GLOSS[1], 46, -6, -10);
+        tentacle(-8, -40, 6, -76, 24 + w * 4, -66, 14, -1);
+        const open = 4 + Math.abs(Math.sin(it.t * 3)) * 5;
+        ctx.fillStyle = '#2a0430'; ctx.beginPath(); ctx.moveTo(14, -24); ctx.quadraticCurveTo(28, -24, 36, -18); ctx.lineTo(34, -10 + open); ctx.quadraticCurveTo(22, -12 + open, 14, -12); ctx.closePath(); ctx.fill();
+        for (let i = 0; i < 3; i++) poly('#fff2e0', [[18 + i * 6, -23], [22 + i * 6, -23], [20 + i * 6, -17]]);
+        for (let i = 0; i < 4; i++) poly('#fff2e0', [[16 + i * 5, -10 + open], [20 + i * 5, -10 + open], [18 + i * 5, -15 + open]]);
+        shine(-16, -26, 6, 14, -.3, .45); shine(-20, 10, 3, 8, -.2, .3);
+        ell(-2, -30, 11, 11, '#f8f2ff'); eyeAt(it, -2, -30, 10);
+      } },
+    { id: 'c_sourire', name: 'Grand Sourire', place: 'La Lune noire', col: '#e07aff', r: 50, stage: 9,
+      quote: 'Cinq yeux pour te voir, cent dents pour sourire !', desc: 'Chacun de ses cinq yeux tire à son tour, puis son sourire lâche un mur de dents.',
+      move(it, sp, bs, dt, sweep) {
+        sweep(.45);
+        if (it.aimT <= 0) { const k = (it.eyeK = ((it.eyeK || 0) + 1) % 5), x = it.x + (k - 2) * 16; aimed(x, it.y - 60, 260 * bs, '#ffd0f4', 5); it.blink = k; it.aimT = .35; }
+        if (it.fireT <= 0) { wall(it.y + 10, [1], 130 * bs, '#fff2e0'); it.fireT = 4.2; beep(120, .4, 'sawtooth', .08, 60); }
+        if (it.altT <= 0) { for (const s of [-1, 1]) aimed(it.x + s * 30, it.y + 30, 200 * bs, '#c86bff', 10, { fuse: .9, fn: 6, fs: 160 * bs, fc: '#ff8ae8' }); it.altT = 3.4; }
+        enrage(it, 'Le Grand Sourire ne rit plus !');
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const sw = Math.sin(it.t * 1.7) * wob;
+        // queue qui remonte, petits bras en ressort
+        tent(26, 52, 66, 56, 58 + sw * 4, 10, 20, 2, C_GLOSS[1]);
+        ctx.save(); ctx.shadowColor = '#ff5fd2'; ctx.shadowBlur = 8; ctx.strokeStyle = '#e8a0ff'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-18, 14); ctx.quadraticCurveTo(-34, 0, -36, -10); for (let i = 0; i < 3; i++) ctx.arc(-36 - i * 5, -14, 3, 0, Math.PI * 1.8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(18, 12); ctx.quadraticCurveTo(30, 0, 30, -8); ctx.moveTo(26, -12); ctx.quadraticCurveTo(28, -8, 30, -8); ctx.quadraticCurveTo(33, -9, 34, -13); ctx.stroke(); ctx.restore();
+        // corps en poire puis la tête ovale avec le grand sourire
+        glossFill(() => { ctx.moveTo(-8, -8); ctx.quadraticCurveTo(-4, 20, -30, 40); ctx.quadraticCurveTo(-30, 60, 0, 60); ctx.quadraticCurveTo(34, 60, 30, 40); ctx.quadraticCurveTo(10, 20, 10, -8); ctx.closePath(); }, '#b080f0', '#6a34c0', 40, 0, 40);
+        glossFill(() => { ctx.ellipse(0, -16, 42, 20, 0, 0, 7); }, '#b88af8', '#6a3ac8', 42, -6, -22);
+        // cinq yeux au bout de tiges ; celui qui tire cligne
+        for (let k = 0; k < 5; k++) {
+          const a = -Math.PI / 2 + (k - 2) * .5, L = 32 + (k % 2 ? 4 : 0) + Math.sin(it.t * 3 + k) * 3 * wob, x = Math.cos(a) * L * 1.15, y = -30 + Math.sin(a) * L;
+          strokeLine('rgba(214, 160, 255, .9)', 2.6, [[x * .35, -30], [x, y]]);
+          eyeAt(it, x, y - 4, 5.6, it.rage ? '#ff4f6d' : '#0b0820');
+        }
+        ctx.fillStyle = '#1a0420'; ctx.beginPath(); ctx.ellipse(0, -14, 32, 9, 0, 0, 7); ctx.fill();
+        combTeeth(-26, 26, -21, -7, 7);
+        shine(-22, -26, 10, 4, -.2, .5);
+      } },
+    { id: 'c_reine', name: 'Reine des Perles', place: 'Palais de la Reine', col: '#ff6ad5', r: 58, stage: 10,
+      quote: 'Toutes ces perles sont mes trophées. Tu seras la plus belle !', desc: 'Fait pleuvoir ses perles, déroule ses tentacules et devient folle quand elle faiblit.',
+      move(it, sp, bs, dt, sweep) {
+        sweep(.4, 90);
+        if (it.fireT <= 0) { for (let i = 0; i < 6; i++) shot(it.x + (i - 2.5) * 22, it.y - 30, (i - 2.5) * 30, -120, '#ffc86a', 8, { ay: 260 * bs }); it.fireT = 1.8; beep(900, .1, 'sine', .05, 300); }
+        if (it.altT <= 0) { it.wave = 1.8; it.altT = 5; }
+        if (it.wave > 0) { it.wave -= sp; spiral(it, it.rage ? 5 : 4, 150 * bs, '#ff8ae8', .1); }
+        if (it.aimT <= 0 && !(it.wave > 0)) { fan(it.x, it.y + 6, 3, .3, 300 * bs, '#fff2e0', 5); it.aimT = 1; }
+        enrage(it, 'La Reine des Perles se déchaîne !', 'Ses tentacules s\'agitent dans tous les sens');
+        if (it.rage && !it.called) { it.called = true; minions(it, 4, 40); }
+      },
+      draw(it, t, wob) {
+        ctx.shadowBlur = 0;
+        const T = it.t, w = k => Math.sin(T * 1.6 + k) * wob;
+        // nœud de tentacules sous la tête (dessiné d'abord, derrière)
+        const cols = ['#ff7ac0', '#c070ff', '#7a9aff', '#ff9a6a', '#e070ff', '#9a7aff'];
+        for (let k = 0; k < 6; k++) {
+          const x0 = -30 + k * 12, x1 = -50 + k * 20 + w(k) * 8, y1 = 54 + (k % 3) * 8;
+          tent(x0, 10, x0 + (k % 2 ? 26 : -26), 30 + w(k + 2) * 6, x1, y1, 13, 5, cols[k]);
+          ell(x1, y1, 3, 3, mixHex(cols[k], '#ffffff', .4));
+        }
+        ctx.save(); ctx.globalAlpha *= .9;
+        for (let k = 0; k < 4; k++) tent(-36 + k * 22, 26, -10 + k * 8 + w(k + 4) * 10, 44, -40 + k * 26, 30 + w(k) * 4, 9, 6, cols[(k + 3) % 6]);
+        ctx.restore();
+        // grande bouche en anneau, dents en peigne et langue
+        glossFill(() => { ctx.ellipse(0, 4, 56, 17, 0, 0, 7); }, '#d880ff', '#8a3ad0', 56, -10, -2);
+        const open = 6 + Math.abs(Math.sin(T * 2)) * 3 * wob;
+        ctx.fillStyle = '#1a0420'; ctx.beginPath(); ctx.ellipse(2, 5, 42, open, 0, 0, 7); ctx.fill();
+        combTeeth(-34, 38, 5 - open, 5 + open * .6, 10);
+        ell(8, 5 + open * .5, 18, 5, '#c0306a'); shine(4, 3 + open * .5, 7, 1.6, 0, .35);
+        // tête en chapeau : bords recourbés comme deux crosses, couverte de perles
+        glossFill(() => {
+          ctx.moveTo(-30, -6); ctx.quadraticCurveTo(-26, -22, -36, -30); ctx.quadraticCurveTo(-50, -36, -48, -52); ctx.quadraticCurveTo(-44, -72, -20, -70);
+          ctx.quadraticCurveTo(0, -80, 20, -70); ctx.quadraticCurveTo(44, -72, 48, -52); ctx.quadraticCurveTo(50, -36, 36, -30); ctx.quadraticCurveTo(26, -22, 30, -6); ctx.closePath();
+        }, '#c890ff', '#7a3ad0', 52, -8, -50);
+        ctx.fillStyle = '#12021a';
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 26, -44, 8, 13, s * .3, 0, 7); ctx.fill(); }
+        strokeLine('#ff9ad8', 2.4, [[0, -78], [-4, -88]]); strokeLine('#ff9ad8', 2.4, [[0, -78], [5, -88]]);
+        let n = 0;
+        for (const [x, y, r] of [[-40, -56, 5], [-34, -66, 4.4], [-22, -72, 4.6], [-8, -76, 4.4], [8, -76, 4.4], [22, -72, 4.6], [34, -66, 4.4], [40, -56, 5], [-44, -44, 4.6], [44, -44, 4.6],
+          [-12, -60, 4.4], [0, -62, 4.6], [12, -60, 4.4], [-12, -46, 4.2], [0, -48, 4.4], [12, -46, 4.2], [-10, -32, 4], [2, -34, 4.2], [14, -32, 4], [-2, -20, 3.8], [10, -20, 3.8]]) {
+          pearl(x, y, r + Math.sin(T * 3 + n++) * .3 * wob, it.rage && n % 3 === 0 ? '#ff6a8a' : n % 2 ? '#ffc86a' : '#ffe0a0');
+        }
+        shine(-26, -60, 8, 3, -.5, .4);
+      } },
+  ];
+  // l'astuce que chacun utilise quand il charge son attaque spéciale
+  Object.assign(SIG, {
+    c_asterie: ['spiral', 'Pluie d\'étoiles', '#d89aff'], c_arche: ['bubble', 'Pelotes géantes', '#5fe0c0'], c_piquebec: ['dash', 'Coup de bec', '#ff5f9e'],
+    c_cygne: ['snake', 'Cou de serpent', '#7ab8ff'], c_rampeur: ['ghost', 'Rampe invisible', '#ffcf6a'], c_perroquet: ['crossfire', 'Éclats croisés', '#ff8a4a'],
+    c_brochette: ['meteor', 'Perles tombantes', '#3ac87a'], c_escargot: ['laser', 'Périscope', '#ff4f6d'], c_crochet: ['vortex', 'Tourbillon néon', '#ff8ae8'],
+    c_sourire: ['wave', 'Écho des dents', '#fff2e0'], c_reine: ['gravity', 'Attraction perlée', '#ff6ad5'],
+  });
 
   let beaten = [];
   try { const b = JSON.parse(localStorage.getItem('comete-boss') || '[]'); if (Array.isArray(b)) beaten = b.filter(x => ALL_BOSSES.some(d => d.id === x)); } catch (e) {}
@@ -9668,7 +10115,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const d = duoStory();
     playFilm(d ? DUO.pro[w](...duoArgs()) : PROLOGUES[w](`<b>${rocketName()}</b>`), { w, duo: d, clac: w > 0 && w < WORLDS.length - 1, go: d ? 'Décoller à deux' : 'Décoller', end: () => {
       if (d) markDuoPro(w); else markPrologue(w);
-      if (end) end(); else if (cineReplay) backToCinema(); else start();
+      if (end) end(); else if (cineReplay) backToCinema(); else { classic = false; start(); }
     } });
   }
   // l'entrée dans la partie à deux : J1 devient Nina, J2 devient Malo, puis le prologue à deux du monde choisi
@@ -9678,7 +10125,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     playFilm(alone ? DUO.entree() : [...DUO.entree(), ...DUO.pro[w](...duoArgs())], { w, duo: true, clac: !alone && w > 0 && w < WORLDS.length - 1, go: 'Décoller à deux', end: () => {
       duoSeen = true; try { lsSet('comete-duo', '1'); } catch (e) {}
       if (!alone) markDuoPro(w);
-      if (end) end(); else if (cineReplay) backToCinema(); else { duo = true; start(); }
+      if (end) end(); else if (cineReplay) backToCinema(); else { duo = true; classic = false; start(); }
     } });
   }
   // partir à deux : l'entrée la première fois, puis le prologue à deux du monde s'il n'a jamais été vu
@@ -10901,7 +11348,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
 
   function spawnAlien() {
-    const pool = ALIEN_TYPES.filter(a => level + world * 6 >= a.from && (a.world === undefined || a.world === world));
+    // mode classique : les aliens des 5 mondes se mélangent ; ceux d'un monde arrivent peu à peu (tous là vers le niveau 20)
+    const pool = classic ? ALIEN_TYPES.filter(a => level >= (a.world === undefined ? a.from : a.from - a.world * 2))
+      : ALIEN_TYPES.filter(a => level + world * 6 >= a.from && (a.world === undefined || a.world === world));
     let r = Math.random() * pool.reduce((s, a) => s + a.w, 0);
     const kind = (pool.find(a => (r -= a.w) < 0) || pool[0]).type;
     const lvHp = Math.floor(level / 4) + world * 2;
@@ -10949,12 +11398,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     return Math.max(1, Math.sqrt(dps / 3.85));
   }
   function spawnBoss() {
-    const idx = bossInWorld % 10, def = WORLDS[world].bosses[idx];
+    const idx = classic ? bossInWorld % CLASSIC_BOSSES.length : bossInWorld % 10, def = classic ? CLASSIC_BOSSES[idx] : WORLDS[world].bosses[idx];
     bossCount++;
     // plus ton arme fait de dégâts par seconde (pistolet + compétences), plus le boss a de vie
     // boss 1 facile, puis chaque boss a beaucoup plus de PV que le précédent (combat plus long, pas plus compliqué)
-    const hp = Math.round((15 + idx * 20 + level * 2) * (1 + world * .5) * (1 + cycle * .5) * weaponFactor());
-    boss = { kind: 'alien', type: 'boss', boss: true, def, idx, x: W / 2, y: -80, r: def.r, flat: !!def.flat, hp, maxHp: hp, pts: 500 + idx * 100 + world * 400,
+    // mode classique : les 11 boss montent jusqu'à la force des boss du Néant (et les points avec)
+    const hp = Math.round((15 + idx * 20 + level * 2) * (classic ? 1 + idx * .12 : 1 + world * .5) * (1 + cycle * .5) * weaponFactor());
+    boss = { kind: 'alien', type: 'boss', boss: true, def, idx, x: W / 2, y: -80, r: def.r, flat: !!def.flat, hp, maxHp: hp, pts: 500 + idx * 100 + (classic ? idx * 160 : world * 400),
       t: 0, fireT: 1.5, aimT: 1.5, altT: 2.5, spin: 0, hitT: 0, contactT: 0, rage: false, alpha: 1, entered: false, trail: [] };
     items.push(boss);
     run.bossHit = false; run.bossPow = false; run.bossT0 = time + CINE_DUR;
@@ -10964,7 +11414,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     cineT = CINE_DUR;
     const c = $('cine');
     c.style.setProperty('--boss', def.col);
-    $('cineNum').textContent = `Monde ${world + 1} · Boss ${idx + 1} sur 10 · ${def.place}`;
+    $('cineNum').textContent = classic ? `Autre mode · Boss ${idx + 1} sur ${CLASSIC_BOSSES.length} · ${def.place}` : `Monde ${world + 1} · Boss ${idx + 1} sur 10 · ${def.place}`;
     $('cineName').textContent = def.name;
     $('cinePlace').textContent = cycle ? `Il revient, plus fort (${cycle + 1}e fois).` : '';
     $('cineQuote').textContent = `«\u202f${def.quote}\u202f»`;
@@ -11229,7 +11679,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
 
   function updateBoss(it, dt, slow) {
-    const d = it.def, sp = slow * dt, bs = 1 + level * .03 + world * .06;
+    const d = it.def, sp = slow * dt, bs = classic ? 1 + Math.min(level, 60) * .018 + cycle * .1 : 1 + level * .03 + world * .06;
     if (it.contactT > 0) it.contactT -= dt;
     bossWearFx(it, dt);
     if (!it.entered) { it.y += 70 * sp; if (it.y >= 150) it.entered = true; else return; }
@@ -11489,7 +11939,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ({ id, name, type, world, col, acc, body, eyes, top, bottom, side, mouth, pattern }));
   // une espèce du monde en cours qui a ce comportement
   function pickSpecies(type) {
-    let pool = SPECIES.filter(sp => sp.world === world && sp.type === type);
+    let pool = classic ? [] : SPECIES.filter(sp => sp.world === world && sp.type === type);
     if (!pool.length) pool = SPECIES.filter(sp => sp.type === type);
     return pool[Math.floor(Math.random() * pool.length)];
   }
@@ -12588,6 +13038,17 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         for (let k = 0; k < 10; k++) { const b = k * Math.PI / 5 - Math.PI / 2 + an, rr = k % 2 ? r * .45 : r; c.lineTo(px + Math.cos(b) * rr, py + Math.sin(b) * rr); }
         c.closePath(); c.fill();
       }
+    } else if (a.id === 'nexus') {
+      // Aura Quantique : deux hexagones d'hologramme qui tournent en sens contraire, des bits de lumière en orbite
+      glowR(40, '#4fe0ff', .25); glowR(26, '#ff4fd8', .15);
+      for (let k = 0; k < 2; k++) {
+        const r = k ? 30 : 36, rot = (k ? -1 : 1) * T / 1400;
+        c.strokeStyle = k ? '#ff4fd8' : '#4fe0ff'; c.lineWidth = 1.4; c.globalAlpha = ga * (.55 + .2 * Math.sin(T / 300 + k));
+        c.setLineDash(k ? [6, 4] : [14, 5]); c.lineDashOffset = -T / 40;
+        c.beginPath(); for (let i = 0; i <= 6; i++) { const b = rot + i * Math.PI / 3; c.lineTo(Math.cos(b) * r, Math.sin(b) * r); } c.stroke();
+      }
+      c.setLineDash([]);
+      for (let i = 0; i < 6; i++) { const an = T / 600 + i * 1.05, rr = 34 + Math.sin(T / 400 + i) * 4; c.globalAlpha = ga * .9; c.fillStyle = i % 2 ? '#ffffff' : '#7af0ff'; c.fillRect(Math.cos(an) * rr - 1.2, Math.sin(an) * rr - 1.2, 2.4, 2.4); }
     } else if (a.id === 'ailes') {
       // deux grandes ailes de plumes lumineuses qui battent doucement
       glowR(36, '#9fd8ff', .22);
@@ -12767,17 +13228,18 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       if (bonus) lifeWon();
       for (const pl of back) revive(pl);
       run.bosses++; if (run.bosses >= 2) feat('boss2'); if (run.bosses >= 5) feat('boss5');
-      if (netRole === 'host') netSend({ t: 'beaten', id: it.def.id, open: Math.max(worldsOpen, bossInWorld >= 9 && world < WORLDS.length - 1 ? world + 2 : 0) });
-      if (!beaten.includes(it.def.id)) { beaten.push(it.def.id); try { lsSet('comete-boss', JSON.stringify(beaten)); } catch (e) {} checkTrophies(); renderWorldPick(); }
+      if (netRole === 'host' && !classic) netSend({ t: 'beaten', id: it.def.id, open: Math.max(worldsOpen, bossInWorld >= 9 && world < WORLDS.length - 1 ? world + 2 : 0) });
+      if (!classic && !beaten.includes(it.def.id)) { beaten.push(it.def.id); try { lsSet('comete-boss', JSON.stringify(beaten)); } catch (e) {} checkTrophies(); renderWorldPick(); }
       showBanner(`${it.def.name} vaincu !`, `+${it.pts} points` + (bonus ? ' et +1 vie' : '') + back.map(pl => ` · ${duoName(pl)} revient`).join(''));
       // sa réplique de défaite et la réaction à bord : en entier la première fois, ensuite juste sa réplique
-      const tk = TALK[it.def.id];
+      const tk = classic ? null : TALK[it.def.id];
       $('sayBubble').hidden = true; sayLeft = 0;
       // un tyran se dissout d'abord en fumée noire aspirée vers le haut, puis il parle
-      const tyran = it.idx === 9 && world < WORLDS.length - 1, tyranTalk = tyran && !!tk, wait = tyranTalk ? 1.9 : 1.2;
+      const tyran = !classic && it.idx === 9 && world < WORLDS.length - 1, tyranTalk = tyran && !!tk, wait = tyranTalk ? 1.9 : 1.2;
       // Clac monte à bord : la cinématique se joue à chaque victoire contre le Crabe
       // les animaux de l'usine du Serpent de Givre sont libres : la cinématique se joue la première fois
-      if (it.def.id === 'serpent' && !seenTalks.includes('zoo')) zooAt = time + wait;
+      if (classic) { if (it.def.quote) bossSay(it.def, 'Non… pas comme ça… !'); }
+      else if (it.def.id === 'serpent' && !seenTalks.includes('zoo')) zooAt = time + wait;
       if (it.def.id === 'crabe') { if (!seenTalks.includes('crabe')) { seenTalks.push('crabe'); try { lsSet('comete-dialogues', JSON.stringify(seenTalks)); } catch (e) {} } bordAt = time + wait; }
       else if (tk && !seenTalks.includes(it.def.id)) { talkQ = [[it.def.name, tk.bye, it.def.col], ...tk.after]; talkId = it.def.id; talkAt = time + wait; }
       else if (tyranTalk) { sayAt = time + wait; sayDef = { ...it.def, bye: tk.bye }; }
@@ -12789,8 +13251,10 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       }
       sector++; bossInWorld++;
       if (sector >= 4 && run.clean) feat('intouchable');
+      // mode classique : la Reine des Perles battue, c'est la vraie fin (récompense surprise)
+      if (classic && bossInWorld >= CLASSIC_BOSSES.length) { run.won = true; clEndAt = time + 2.6; }
       // 10e boss du monde : histoire puis monde suivant (ou fin après le Néant)
-      if (bossInWorld >= 10) {
+      if (!classic && bossInWorld >= 10) {
         if (world > 0) feat('monde' + (world + 1));
         if (world < WORLDS.length - 1) {
           if (worldsOpen < world + 2) { worldsOpen = world + 2; saveWorlds(); renderWorldPick(); }
@@ -13023,6 +13487,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     else if (d.id === 'braises') { beep(180, .6, 'sawtooth', .1, 120); }
     else if (d.id === 'essaim') { soloPw.essT = 0; beep(1200, .3, 'triangle', .06, 300); }
     else if (d.id === 'seisme') { soloPw.quake = { x: player.x, y: player.y, r: 12, hit: new Set() }; beep(70, .9, 'sawtooth', .2, -30); shake = .45; flash = .25; flashColor = '122, 216, 255'; }
+    else if (d.id === 'orbitale') { soloPw.orbT = 0; soloPw.beams = []; beep(1000, .5, 'sawtooth', .08, -700); flash = .2; flashColor = '79, 224, 255'; }
     else if (d.id === 'appel') { soloPw.appelT = 0; soloPw.appelG = (beaten.length ? beaten[Math.floor(Math.random() * beaten.length)] : 'spectre'); guardEmblem(soloPw.appelG); beep(330, .8, 'triangle', .1, 330); flash = .2; flashColor = '79, 224, 200'; }
     else if (d.id === 'nova') {
       const before = score;
@@ -13055,6 +13520,38 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     beginLaunch();
   }
 
+  // fin de l'Autre mode : le vaisseau ultra rare, son aura et un nouveau super-pouvoir (la première fois)
+  let clEndRaf = 0;
+  function classicEnd() {
+    const gifts = [['model', 'nexus'], ['aura', 'nexus'], ['power', 'orbitale']], fresh = gifts.filter(([k, id]) => !shop.owned.includes(k + ':' + id));
+    for (const [k, id] of fresh) shop.owned.push(k + ':' + id);
+    if (fresh.length) saveShop();
+    $('sayBubble').hidden = true; sayLeft = 0;
+    gameOver();
+    $('over').hidden = true;
+    $('clEndText').innerHTML = fresh.length
+      ? `Nouveau dans ton Hangar : le vaisseau ultra rare <b>Nexus Quantique</b>, l'<b>Aura Quantique</b> et le super-pouvoir <b>Frappe orbitale</b>.`
+      : 'Tu as déjà le Nexus Quantique, son aura et la Frappe orbitale. Bravo pour cette nouvelle victoire !';
+    $('clEnd').hidden = false;
+    const cv = $('clEndCv'), k = cv.getContext('2d'), t0 = performance.now();
+    const conf = { ...cfg, model: 'nexus', aura: 'nexus', evo: {} };
+    cancelAnimationFrame(clEndRaf);
+    const loop = t => {
+      if ($('clEnd').hidden) return;
+      k.clearRect(0, 0, cv.width, cv.height);
+      const q = Math.min(1, (t - t0) / 900), g = k.createRadialGradient(130, 110, 0, 130, 110, 110);
+      g.addColorStop(0, 'rgba(79, 224, 255, .35)'); g.addColorStop(1, 'rgba(79, 224, 255, 0)'); k.fillStyle = g; k.fillRect(0, 0, cv.width, cv.height);
+      k.save(); k.globalAlpha = q;
+      drawAura(k, 130, 112, 2.4 * (.6 + .4 * q), 'nexus', t);
+      drawRocket(k, 130, 112, 2.4 * (.6 + .4 * q), conf, t, Math.sin(t / 900) * .08, 0);
+      k.restore();
+      clEndRaf = requestAnimationFrame(loop);
+    };
+    clEndRaf = requestAnimationFrame(loop);
+    beep(523, .2, 'triangle', .1); setTimeout(() => beep(659, .2, 'triangle', .1), 160); setTimeout(() => beep(784, .4, 'triangle', .12), 320); setTimeout(() => beep(1046, .6, 'triangle', .12), 520);
+  }
+  $('clEndGo').onclick = () => { $('clEnd').hidden = true; $('over').hidden = false; };
+
   function gameOver() {
     // série de victoires : une partie compte si on y a battu au moins un boss
     if (run.bosses > 0) { stats.serie++; stats.serieMax = Math.max(stats.serieMax, stats.serie); } else stats.serie = 0;
@@ -13064,15 +13561,18 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     state = 'over'; $('pauseBtn').hidden = true; $('powerBtn').hidden = true; $('weapons').hidden = true; $('banner').classList.remove('show');
     const record = !duo && score > run.bestBefore;
     saveRecord();
+    // Autre mode : son meilleur niveau, gardé à part (le score, lui, compte pour le même record que l'histoire)
+    if (classic) { clRec.lv = Math.max(clRec.lv, level); if (run.won) clRec.done = 1; saveClassic(); }
     $('overTitle').innerHTML = duo
       ? `Systèmes éteints…${whoHtml('Malo (Étincelle)', WHO_COL.Malo)}${typo(`«Nina, ${rocketName()}, on se relève ! On recommence ensemble !»`)}`
+      : classic && run.won ? `Victoire !${whoHtml('Nina', WHO_COL.Nina)}${typo(`«${rocketName()}, tu as battu la Reine des Perles ! On rentre en héros !»`)}`
       : `Système éteint…${whoHtml('Nina', WHO_COL.Nina)}${typo(`«Allez, ${rocketName()}, relève-toi ! Je suis encore à bord, moi !»`)}`;
     $('finalScore').textContent = score;
     creditRun(); renderAtelier();
     // l'essentiel en pastilles : record, Astros gagnés, niveau, place au classement
     const chip = (t, gold) => `<span class="chip${gold ? ' gold' : ''}">${t}</span>`;
     $('overChips').innerHTML = (duo ? chip('Partie à deux, hors record') : record ? chip('Nouveau record !', true) : chip(`Record ${Number(best).toLocaleString('fr-FR')}`))
-      + chip(`+${astros(score)}`) + chip(`Niveau ${level}`)
+      + chip(`+${astros(score)}`) + chip(classic ? `Autre mode · niveau ${level}` : `Niveau ${level}`) + (classic ? chip(clRec.done ? 'Autre mode terminé' : `Record niveau ${clRec.lv}`, !!clRec.done) : '')
       + (duo ? '' : `<button class="chip" id="overRankChip">${joueur ? 'Classement…' : 'Classement'}</button>`);
     if ($('overRankChip')) $('overRankChip').onclick = openRanking;
     // en dessous, seulement ce qui vient d'être gagné
@@ -13178,9 +13678,11 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     else if (state === 'pause') { state = 'play'; $('paused').hidden = true; $('cine').style.visibility = ''; $('toast').style.visibility = ''; last = performance.now(); }
   }
 
-  const play = () => { duo = false; if (prologueSeen(startWorld)) start(); else { initAudio(); startPrologue(startWorld); } };
+  const play = () => { duo = false; classic = false; if (prologueSeen(startWorld)) start(); else { initAudio(); startPrologue(startWorld); } };
   // partie à deux : l'histoire d'Étincelle la première fois, puis on décolle
-  const playDuo = () => { duo = true; initAudio(); duoTakeoff(() => { duo = true; start(); }, duoSeen); };
+  // Autre mode (mode classique) : une partie seul, hors histoire, avec ses 11 boss
+  const playClassic = () => { if (netRole) return; duo = false; classic = true; initAudio(); start(); };
+  const playDuo = () => { duo = true; classic = false; initAudio(); duoTakeoff(() => { duo = true; start(); }, duoSeen); };
   $('startBtn').onclick = play;
   $('duoBtn').onclick = () => openTeam();
   $('mapGo').onclick = () => { if (teamDetour) { closePanels(); return; } $('mapPanel').hidden = true; $('menu').hidden = false; state = 'menu'; play(); };
@@ -13195,7 +13697,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   $('overMenuBtn').onclick = () => {
     if (state !== 'over' || netRole) return;
     $('over').hidden = true; $('cine').hidden = true;
-    reset(); resetScenery(false); renderAtelier();
+    classic = false; reset(); resetScenery(false); renderAtelier();
     state = 'menu'; $('menu').hidden = false;
   };
   $('pauseBtn').onclick = togglePause;
@@ -13853,7 +14355,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     myReady = peerReady = false;
     $('team').hidden = true; duo = true; initAudio();
     let seen = false; try { seen = localStorage.getItem('comete-duo-ligne') === '1'; } catch (e) {}
-    duoTakeoff(() => { try { lsSet('comete-duo-ligne', '1'); } catch (e) {} duo = true; start(); }, seen);
+    duoTakeoff(() => { try { lsSet('comete-duo-ligne', '1'); } catch (e) {} duo = true; classic = false; start(); }, seen);
   }
   $('teamCreate').onclick = () => { $('teamJoinForm').hidden = true; teamCreate(); };
   $('teamJoin').onclick = () => {
@@ -14506,7 +15008,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   addEventListener('blur', () => { mouseFire = btnFire = false; moveId = penId = p2Id = null; grab = null; fireTouches.clear(); for (const k in keys) keys[k] = false; if (state === 'play') togglePause(); });
 
   // un niveau dure plus longtemps dans les mondes lointains (20 s, puis 26, 32, 38, 44)
-  const levelSecs = () => 20 + world * 6;
+  const levelSecs = () => classic ? 22 : 20 + world * 6;
 
   // --- boucle ---
   // la 2e fusée : déplacement aux flèches (ou au doigt) et tir avec Entrée / L (ou tant que le doigt est posé)
@@ -14572,6 +15074,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (bordAt && time >= bordAt) { bordAt = 0; startClacBord(); return; }
     if (zooAt && time >= zooAt) { zooAt = 0; sayLeft = 0; $('sayBubble').hidden = true; startZooFree(); return; }
     if (clacAt && time >= clacAt) { clacAt = 0; sayLeft = 0; $('sayBubble').hidden = true; startClacFilm(); return; }
+    if (clEndAt && time >= clEndAt) { clEndAt = 0; classicEnd(); return; }
     if (storyAt && time >= storyAt) { storyAt = 0; storyNext === 'world' ? startTransit() : startFinale(); return; }
     // distance parcourue (trophées « Grand voyage ») : comptée par paquets de 5 secondes de vol
     volAcc += dt; if (volAcc >= 5) { stats.vol += Math.round(volAcc); volAcc = 0; statsDirty = true; checkTrophies(); }
@@ -14584,20 +15087,38 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       // niveau fini sans perdre de vie (trophées « Vol sans faute »)
       if (!run.lvHurt) addStat('propres'); run.lvHurt = false;
       levelFx = { t: performance.now(), name: themeOf(level).name, col: themeOf(level).neb[0], col2: themeOf(level).neb[1], lv: level };
-      if (level >= 10) feat('niveau10'); if (level >= 20) feat('niveau20');
-      defi('niveau', level, true); defi('partiesNiveau', level); if (run.clean) defi('niveauPropre', level, true); if (run.noPow) defi('niveauSansPouvoir', level, true);
+      // mode classique : les niveaux vont jusqu'à 55, ils ne comptent pas pour les trophées et défis de niveau (équilibre des points)
+      if (!classic) { if (level >= 10) feat('niveau10'); if (level >= 20) feat('niveau20'); }
+      if (!classic) defi('niveau', level, true); if (!classic) { defi('partiesNiveau', level); if (run.clean) defi('niveauPropre', level, true); if (run.noPow) defi('niveauSansPouvoir', level, true); }
       // la caisse ∞ tombe une fois tous les 2 niveaux, à un moment au hasard
       infAt = level % 2 ? time + 3 + Math.random() * 12 : null;
       // la planète secrète passe au plus une fois par monde dans une partie (plus rarement si on l'a déjà trouvée)
-      if (secretAt === null && level >= 2 && !run.secrets.includes(world) && Math.random() < (stats.feats.includes('secret' + world) ? .12 : .3)) secretAt = time + 4 + Math.random() * 10;
+      if (!classic && secretAt === null && level >= 2 && !run.secrets.includes(world) && Math.random() < (stats.feats.includes('secret' + world) ? .12 : .3)) secretAt = time + 4 + Math.random() * 10;
       // Monde 2, gardien 7 : tant que les animaux ne sont pas libérés, une cinématique montre son usine avant le combat
-      if (level % 3 === 0 && !boss && zooIntroDue()) { startZooIntro(); return; }
-      if (level % 3 === 0 && !boss) spawnBoss();
+      if (classic) {
+        // mode classique : un boss tous les 5 niveaux ; le décor change à chaque nouvelle étape
+        if (level % 5 === 0 && !boss) spawnBoss();
+        else if ((level - 1) % 5 === 0) {
+          const st = clStage(level);
+          levelFx.name = `Étape ${st + 1} · ${CL_STAGES[st]}`;
+          // on entre dans le vaisseau géant, puis son réacteur saute : grosse secousse et explosions tout autour
+          if (st === 6) showBanner('Tu entres dans le vaisseau géant !', 'Tiens bon dans le couloir');
+          if (st === 8) {
+            shake = 1; flash = .8; flashColor = '255, 170, 80'; showBanner('Le vaisseau explose !', 'Fonce, sors de là !');
+            for (let i = 0; i < 6; i++) setTimeout(() => { if (state === 'play') explode(40 + Math.random() * (W - 80), 40 + Math.random() * H * .5, i % 2 ? '#ffb84a' : '#ff6a2a', 2.2); }, i * 180);
+            beep(60, 1.6, 'sawtooth', .22, 20);
+          }
+          if (st === 9) showBanner('La Lune noire', 'Le palais de la Reine est juste derrière');
+        }
+        else levelFx.name = `${CL_STAGES[clStage(level)]} · ça accélère !`;
+      }
+      else if (level % 3 === 0 && !boss && zooIntroDue()) { startZooIntro(); return; }
+      else if (level % 3 === 0 && !boss) spawnBoss();
       else levelFx.name = newSector ? `Secteur ${bossInWorld + 1} · ${WORLDS[world].bosses[bossInWorld].place}` : `${themeOf(level).name} · ça accélère !`;
       newSector = false;
       beep(660, .12, 'triangle'); setTimeout(() => beep(880, .18, 'triangle'), 110);
     }
-    speed = 1 + (level - 1) * .22 + world * .35 + lvT / (200 + world * 60);
+    speed = classic ? 1 + Math.min(level - 1, 60) * .11 + cycle * .4 + lvT / 200 : 1 + (level - 1) * .22 + world * .35 + lvT / (200 + world * 60);
 
     const pid = power.def.id;
     const on = power.active > 0;
@@ -15122,7 +15643,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // tirs de la fusée : des traits d'énergie avec une tête brûlante et une queue qui s'efface
   // la 2e fusée (Étincelle), son nom au-dessus et sa jauge de munitions en dessous
   // ===== Super-pouvoirs du mode Solo (gagnés avec les défis du Duel des Gardiens) =====
-  const soloPw = { essT: 0, appelT: 0, appelG: 'spectre', quake: null };
+  const soloPw = { essT: 0, appelT: 0, appelG: 'spectre', quake: null, orbT: 0, beams: [] };
   function soloPowerFx(dt, foes) {
     const on = power.active > 0 && !player.ko, pid = power.def.id;
     // Mur de givre : un mur de glace devant la fusée arrête les tirs ennemis
@@ -15148,6 +15669,17 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         shots.push({ x: player.x, y: player.y - 10, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, dmg: 1 + .25 * up('puissance'), seek: '#ffd86b' });
       }
     }
+    // Frappe orbitale : un rayon tombe du ciel sur un ennemi toutes les 0,3 s (un boss perd un peu de vie, un alien est détruit)
+    if (on && pid === 'orbitale') {
+      soloPw.orbT -= dt;
+      if (soloPw.orbT <= 0) {
+        soloPw.orbT = .3;
+        const foes = items.filter(it => !it.dead && (it.kind === 'rock' || it.kind === 'alien') && it.y > 0 && it.y < H);
+        const tg = foes.find(it => it.boss) && Math.random() < .5 ? foes.find(it => it.boss) : foes[Math.floor(Math.random() * foes.length)];
+        if (tg) { damage(tg, tg.boss ? 3 * (1 + .25 * up('puissance')) : 99); soloPw.beams.push({ x: tg.x, y: tg.y, life: .35 }); burst(tg.x, tg.y, '#4fe0ff', 10, 200, 3); beep(1300, .12, 'sawtooth', .04, -900); }
+      }
+    }
+    if (soloPw.beams.length) { for (const b of soloPw.beams) b.life -= dt; soloPw.beams = soloPw.beams.filter(b => b.life > 0); }
     // Appel des gardiens : un gardien fantôme au-dessus de la fusée tire en éventail
     if (on && pid === 'appel') {
       soloPw.appelT -= dt;
@@ -15195,6 +15727,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         glowAt(bx, by, 16, '#ff9a3c', .8);
         ctx.fillStyle = '#ffe1a8'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, 7); ctx.fill();
       }
+    }
+    for (const b of soloPw.beams) {
+      const k = b.life / .35;
+      ctx.save(); ctx.globalAlpha = k; ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createLinearGradient(b.x - 10, 0, b.x + 10, 0); g.addColorStop(0, 'rgba(79, 224, 255, 0)'); g.addColorStop(.5, 'rgba(200, 250, 255, .9)'); g.addColorStop(1, 'rgba(79, 224, 255, 0)');
+      ctx.fillStyle = g; ctx.fillRect(b.x - 10 * k, 0, 20 * k, b.y); ctx.restore();
+      glowAt(b.x, b.y, 30 * k, '#4fe0ff', .9);
     }
     if (on && pid === 'appel') {
       const em = guardEmblem(soloPw.appelG), gy = y - 84 + Math.sin(t / 300) * 4;
@@ -17599,6 +18138,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       showBanner('Partie à deux', matchMedia('(pointer: coarse)').matches ? 'Un doigt chacun, de son côté de l\'écran' : 'J1 : ZQSD + F · J2 : flèches + Entrée');
       return;
     }
+    if (classic) { showBanner('Autre mode', `Étape 1 · ${CL_STAGES[0]}`); return; }
     showBanner(world ? `Monde ${world + 1} · ${WORLDS[world].name}` : 'Secteur 1', WORLDS[world].bosses[0].place);
   }
   function updateLaunch(dt) {
@@ -18622,11 +19162,24 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { name: 'Spirale noire', top: '#030006', bottom: '#140620', neb: ['#7a3ac8', '#2a8aa8'], feature: 'blackhole' },
     { name: 'Dernier souffle', top: '#020202', bottom: '#121018', neb: ['#6a6a8a', '#a04a8a'], feature: 'glitch' },
     { name: 'Seuil du Dévoreur', top: '#040004', bottom: '#1c0418', neb: ['#c83a9a', '#4a1a8a'], feature: 'blackhole' },
+    // mode classique : un décor par étape de 5 niveaux (voir CL_STAGES et classicLayer)
+    { name: 'Autoroute stellaire', top: '#040818', bottom: '#101a3a', neb: ['#4fe0ff', '#ff4fd8'], feature: 'none' },
+    { name: 'Cité-anneau', top: '#060a18', bottom: '#14203a', neb: ['#7ad8ff', '#ffd88a'], feature: 'none' },
+    { name: 'Jardin quantique', top: '#080a24', bottom: '#1d2a5a', neb: ['#4fe0ff', '#c8a0ff'], feature: 'pulsar' },
+    { name: 'Mer d\'hologrammes', top: '#020e10', bottom: '#082a2a', neb: ['#4fe0c8', '#7affd8'], feature: 'none' },
+    { name: 'Chantier orbital', top: '#0a0c14', bottom: '#1e2232', neb: ['#8a9ab8', '#ffb84a'], feature: 'none' },
+    { name: 'Coque du vaisseau géant', top: '#08090e', bottom: '#181a24', neb: ['#5a6080', '#ff3a4a'], feature: 'none' },
+    { name: 'Dans le vaisseau géant', top: '#060608', bottom: '#14141c', neb: ['#ff3a4a', '#4fe0ff'], feature: 'none' },
+    { name: 'Cœur du réacteur', top: '#140604', bottom: '#2a1008', neb: ['#ff8a3a', '#ffd86b'], feature: 'none' },
+    { name: 'Le vaisseau explose', top: '#1a0604', bottom: '#2a0a06', neb: ['#ff6a2a', '#ffd86b'], feature: 'embers' },
+    { name: 'La Lune noire', top: '#030008', bottom: '#120624', neb: ['#9a3aff', '#ff4fd8'], feature: 'none' },
+    { name: 'Palais de la Reine', top: '#12041a', bottom: '#2e0a30', neb: ['#ff6ad5', '#9a5ae0'], feature: 'none' },
   ];
+  const CL_THEME0 = THEMES.length - 11;
   let bgIdx = 0, bgPrev = 0, bgStart = -1e9, levelFx = null;
   const vignette = { w: 0, h: 0, g: null };
   // le monde 1 parcourt les 12 premiers décors, chaque autre monde a les siens
-  const themeIndex = lv => { const l = WORLDS[world].themes; return l ? l[(lv - 1) % l.length] : (lv - 1) % 12; };
+  const themeIndex = lv => { if (classic) return CL_THEME0 + clStage(lv); const l = WORLDS[world].themes; return l ? l[(lv - 1) % l.length] : (lv - 1) % 12; };
   const themeOf = lv => THEMES[themeIndex(lv)];
   function setTheme(lv, instant) {
     const i = themeIndex(lv);
@@ -18879,6 +19432,228 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 
   // ===== Décor propre à chaque monde (derrière le jeu, avec un fondu quand on change de monde) =====
   // une image fixe par monde, dessinée une seule fois à la taille de l'écran, et quelques éléments animés par-dessus
+
+  // ===== Mode classique : un voyage dans des endroits ultra futuristes, un grand décor par étape (5 niveaux) =====
+  // l'autoroute stellaire, la cité-anneau, le chantier orbital, puis on entre dans un vaisseau géant, on fait sauter son réacteur,
+  // on fuit l'explosion, on passe la Lune noire et on arrive au palais de la Reine des Perles
+  // le dessin fixe est peint une fois (bords et bas de l'écran, pour que le milieu reste lisible), le reste bouge en direct
+  const CL_STAGES = ['Autoroute stellaire', 'Cité-anneau', 'Jardin quantique', 'Mer d\'hologrammes', 'Chantier orbital', 'Coque du vaisseau géant',
+    'Dans le vaisseau géant', 'Cœur du réacteur', 'Le vaisseau explose', 'La Lune noire', 'Palais de la Reine'];
+  const clStage = lv => Math.floor((Math.max(1, lv) - 1) / 5) % CL_STAGES.length;
+  function classicLayer(s, k, S) {
+    const R = i => seeded(s * 1000 + i);
+    const glowDot = (x, y, r, col, a) => { const g = k.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, col + '00'); k.globalAlpha = a; k.fillStyle = g; k.fillRect(x - r, y - r, r * 2, r * 2); k.globalAlpha = 1; };
+    const lin = (x0, y0, x1, y1, stops) => { const g = k.createLinearGradient(x0, y0, x1, y1); for (const [o, c] of stops) g.addColorStop(o, c); return g; };
+    k.lineCap = 'round'; k.lineJoin = 'round';
+    if (s === 0) {
+      // Autoroute stellaire : deux rails de lumière qui filent vers l'horizon, en perspective
+      const vx = W / 2, vy = H * .18;
+      glowDot(vx, vy, S * .35, '#4fe0ff', .3);
+      for (const [x, col] of [[-W * .1, '#4fe0ff'], [W * 1.1, '#ff4fd8'], [W * .12, '#4fe0ff'], [W * .88, '#ff4fd8']]) {
+        k.globalAlpha = .7; k.strokeStyle = col; k.lineWidth = 4; k.shadowColor = col; k.shadowBlur = 12; k.beginPath(); k.moveTo(x, H + 10); k.lineTo(vx + (x - vx) * .04, vy); k.stroke(); k.shadowBlur = 0;
+      }
+      k.globalAlpha = .25; k.strokeStyle = '#9fdfff'; k.lineWidth = 1;
+      for (let i = 1; i < 10; i++) { const y = vy + (H - vy) * Math.pow(i / 10, 2); k.beginPath(); k.moveTo(0, y); k.lineTo(W, y); k.stroke(); }
+    } else if (s === 1) {
+      // Cité-anneau : un anneau-monde immense qui traverse le ciel, couvert de villes illuminées
+      k.save(); k.translate(W / 2, H * .5); k.rotate(-.35);
+      const rx = Math.max(W, H) * .75, ry = rx * .22;
+      for (const [w, col, a] of [[S * .08, '#1a2a4a', .9], [S * .05, '#2a4a7a', .8], [S * .012, '#7ad8ff', .6]]) { k.globalAlpha = a; k.strokeStyle = col; k.lineWidth = w; k.beginPath(); k.ellipse(0, 0, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.95); k.stroke(); }
+      k.globalAlpha = .8;
+      for (let i = 0; i < 260; i++) { const a = Math.PI * (1.05 + R(i) * .9), d = (R(i + 300) - .5) * S * .07; k.fillStyle = R(i + 600) < .7 ? '#ffd88a' : '#7ad8ff'; k.fillRect(Math.cos(a) * (rx + d), Math.sin(a) * (ry + d * .3), 1.6, 1.6); }
+      k.restore();
+      glowDot(W * .8, H * .25, S * .2, '#ffd88a', .25);
+      // tours de la ville tout en bas
+      for (let i = 0; i < 18; i++) {
+        const x = W * (i / 18) + R(i + 900) * 10, w = 14 + R(i + 910) * 20, h = H * (.05 + R(i + 920) * .12);
+        k.globalAlpha = .75; k.fillStyle = lin(0, H - h, 0, H, [[0, '#1a1a3a'], [1, '#06060f']]); k.fillRect(x, H - h, w, h);
+        k.fillStyle = '#7ad8ff'; k.globalAlpha = .5; for (let j = 0; j < 6; j++) k.fillRect(x + 3 + R(i * 7 + j) * (w - 6), H - h + 6 + R(i * 9 + j) * (h - 10), 2, 2);
+        k.fillStyle = '#ff4fd8'; k.globalAlpha = .7; k.fillRect(x + w / 2 - 1, H - h - 6, 2, 6);
+      }
+    } else if (s === 2) {
+      // Jardin quantique : grandes aiguilles de cristal lumineux qui sortent du bas et des côtés
+      const crystal = (x, y, a, L, w, c1, c2) => {
+        const dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
+        k.fillStyle = lin(x + nx * w, y + ny * w, x - nx * w, y - ny * w, [[0, c1], [.5, mixHex(c1, '#ffffff', .5)], [1, c2]]);
+        k.beginPath(); k.moveTo(x + nx * w, y + ny * w); k.lineTo(x + dx * L * .82 + nx * w, y + dy * L * .82 + ny * w); k.lineTo(x + dx * L, y + dy * L);
+        k.lineTo(x + dx * L * .82 - nx * w, y + dy * L * .82 - ny * w); k.lineTo(x - nx * w, y - ny * w); k.closePath(); k.fill();
+        k.strokeStyle = 'rgba(255, 255, 255, .5)'; k.lineWidth = 1; k.beginPath(); k.moveTo(x, y); k.lineTo(x + dx * L, y + dy * L); k.stroke();
+      };
+      k.globalAlpha = .5;
+      for (let i = 0; i < 16; i++) { const left = i % 2 === 0, base = left ? R(i) * W * .25 : W - R(i) * W * .25; crystal(base, H + 10, -Math.PI / 2 + (R(i + 30) - .5) * .9, S * (.12 + R(i + 60) * .22), 6 + R(i + 90) * 8, i % 3 ? '#4fe0ff' : '#c8a0ff', '#1a2a7a'); }
+      for (let i = 0; i < 6; i++) { const left = i % 2 === 0; crystal(left ? -6 : W + 6, H * (.25 + R(i + 120) * .4), (left ? 0 : Math.PI) + (R(i + 130) - .5) * .8, S * (.08 + R(i + 140) * .1), 5 + R(i + 150) * 4, '#9fb8ff', '#3a2a8a'); }
+      glowDot(W * .5, H, S * .5, '#4fe0ff', .25);
+    } else if (s === 3) {
+      // Mer d'hologrammes : un sol quadrillé lumineux en perspective et des planètes en fil de fer
+      const hy = H * .62;
+      k.globalAlpha = .55; k.strokeStyle = '#4fe0c8'; k.lineWidth = 1.4; k.shadowColor = '#4fe0c8'; k.shadowBlur = 6;
+      for (let i = 0; i < 12; i++) { const y = hy + (H - hy) * Math.pow(i / 11, 1.8); k.beginPath(); k.moveTo(0, y); k.lineTo(W, y); k.stroke(); }
+      for (let i = -12; i <= 12; i++) { k.beginPath(); k.moveTo(W / 2 + i * W * .02, hy); k.lineTo(W / 2 + i * W * .16, H); k.stroke(); }
+      k.shadowBlur = 0; glowDot(W / 2, hy, S * .5, '#4fe0c8', .3);
+      for (const [x, y, r] of [[W * .14, H * .22, S * .09], [W * .86, H * .4, S * .06]]) {
+        k.globalAlpha = .35; k.strokeStyle = '#7affd8';
+        k.beginPath(); k.arc(x, y, r, 0, 7); k.stroke();
+        for (let j = 1; j < 4; j++) { k.beginPath(); k.ellipse(x, y, r, r * j / 4, 0, 0, 7); k.stroke(); k.beginPath(); k.ellipse(x, y, r * j / 4, r, 0, 0, 7); k.stroke(); }
+      }
+    } else if (s === 4) {
+      // Chantier orbital : de grands échafaudages en treillis sur les côtés, avec une coque de vaisseau à moitié construite
+      const truss = (x, y0, y1, w) => {
+        k.strokeStyle = '#6a7a9a'; k.lineWidth = 2; k.beginPath(); k.moveTo(x, y0); k.lineTo(x, y1); k.moveTo(x + w, y0); k.lineTo(x + w, y1);
+        for (let y = y0; y < y1; y += w) { k.moveTo(x, y); k.lineTo(x + w, y + w); k.moveTo(x + w, y); k.lineTo(x, y + w); k.moveTo(x, y); k.lineTo(x + w, y); }
+        k.stroke();
+      };
+      k.globalAlpha = .45;
+      truss(W * .03, -10, H + 10, 18); truss(W * .97 - 18, -10, H + 10, 18);
+      k.beginPath(); k.strokeStyle = '#6a7a9a'; k.lineWidth = 2;
+      for (let x = W * .03 + 18; x < W * .3; x += 18) { k.moveTo(x, H * .3); k.lineTo(x + 18, H * .3 + 18); k.moveTo(x, H * .3 + 18); k.lineTo(x + 18, H * .3); }
+      k.stroke();
+      // coque inachevée : des côtes de métal, et des plaques posées sur une partie
+      k.save(); k.translate(W * .78, H * .7); k.globalAlpha = .5;
+      for (let i = 0; i < 9; i++) { k.strokeStyle = '#8a9ab8'; k.lineWidth = 3; k.beginPath(); k.ellipse(0, 0, S * .22, S * (.06 + i * .005), 0, Math.PI, 0); k.translate(-S * .025, 0); k.stroke(); }
+      k.restore();
+      k.globalAlpha = .55; k.fillStyle = lin(0, H * .62, 0, H * .72, [[0, '#9aaac8'], [1, '#3a4a6a']]); k.fillRect(W * .6, H * .64, W * .16, H * .06);
+      for (let i = 0; i < 6; i++) { k.fillStyle = '#ffb84a'; k.globalAlpha = .9; k.fillRect(W * (.08 + i * .16), H * .3 + 20, 3, 3); }
+    } else if (s === 5) {
+      // Coque du vaisseau géant : on vole au ras de sa coque grise, couverte de panneaux, de tourelles et de lumières
+      const hull = left => {
+        const x0 = left ? 0 : W, d = left ? 1 : -1, w = W * .2;
+        k.globalAlpha = .85; k.fillStyle = lin(x0, 0, x0 + d * w, 0, [[0, '#2a2e3e'], [.8, '#4a5068'], [1, '#6a7290']]);
+        k.beginPath(); k.moveTo(x0, 0); for (let y = 0; y <= H; y += 40) k.lineTo(x0 + d * w * (.7 + R(y + (left ? 0 : 99)) * .3), y); k.lineTo(x0, H); k.closePath(); k.fill();
+        k.strokeStyle = 'rgba(10, 12, 20, .6)'; k.lineWidth = 1;
+        for (let y = 0; y < H; y += 24) { k.beginPath(); k.moveTo(x0, y); k.lineTo(x0 + d * w * .7, y); k.stroke(); }
+        for (let i = 0; i < 20; i++) { k.fillStyle = R(i + (left ? 3 : 7)) < .5 ? '#ffd88a' : '#4fe0ff'; k.fillRect(x0 + d * w * R(i + 40) * .65, R(i + 80) * H, 2, 2); }
+        for (let i = 0; i < 3; i++) { const y = H * (.2 + i * .3); k.fillStyle = '#5a6080'; k.beginPath(); k.arc(x0 + d * w * .75, y, 12, 0, 7); k.fill(); k.strokeStyle = '#8a90a8'; k.lineWidth = 4; k.beginPath(); k.moveTo(x0 + d * w * .75, y); k.lineTo(x0 + d * (w * .75 + 18), y - 10); k.stroke(); }
+      };
+      hull(true); hull(false);
+    } else if (s === 6) {
+      // Dans le vaisseau géant : un couloir de métal ; les côtes défilent en direct (voir classicLive)
+      for (const left of [true, false]) {
+        const x0 = left ? 0 : W, d = left ? 1 : -1, w = W * .14;
+        k.globalAlpha = .9; k.fillStyle = lin(x0, 0, x0 + d * w, 0, [[0, '#14161f'], [.85, '#2e3244'], [1, '#4a5068']]); k.fillRect(left ? 0 : W - w, 0, w, H);
+        k.globalAlpha = .6; k.fillStyle = '#ff3a4a'; k.fillRect(left ? w - 3 : W - w, 0, 3, H);
+      }
+      k.globalAlpha = .25; k.fillStyle = lin(0, 0, 0, H, [[0, '#000000'], [.5, 'rgba(0, 0, 0, 0)'], [1, '#000000']]); k.fillRect(0, 0, W, H);
+    } else if (s === 7) {
+      // Cœur du réacteur : une immense sphère d'énergie au fond, tenue par des anneaux et des conduits
+      const cx = W / 2, cy = H * .3, r = S * .2;
+      glowDot(cx, cy, r * 3, '#ff8a3a', .35);
+      k.globalAlpha = .55; k.fillStyle = k.createRadialGradient(cx, cy, 0, cx, cy, r); k.fillStyle.addColorStop(0, '#fff2c8'); k.fillStyle.addColorStop(.5, '#ffb84a'); k.fillStyle.addColorStop(1, '#ff4a1a');
+      k.beginPath(); k.arc(cx, cy, r, 0, 7); k.fill();
+      k.strokeStyle = '#5a6080'; k.lineWidth = 8; k.globalAlpha = .6; k.beginPath(); k.ellipse(cx, cy, r * 1.5, r * .4, 0, 0, 7); k.stroke();
+      k.lineWidth = 6; k.beginPath(); k.ellipse(cx, cy, r * .4, r * 1.5, 0, 0, 7); k.stroke();
+      for (let i = 0; i < 6; i++) { const a = Math.PI * .15 + i * Math.PI * .14; k.strokeStyle = '#3a4058'; k.lineWidth = 10; k.globalAlpha = .55; k.beginPath(); k.moveTo(cx + Math.cos(a) * r * 1.3, cy + Math.sin(a) * r * 1.3); k.lineTo(cx + Math.cos(a) * S * 1.2, cy + Math.sin(a) * S * 1.2); k.stroke(); }
+    } else if (s === 8) {
+      // Le vaisseau explose : sa carcasse se brise derrière nous, en feu
+      glowDot(W / 2, H * .15, S * .7, '#ff6a2a', .45);
+      for (let i = 0; i < 9; i++) {
+        const x = R(i) * W, y = R(i + 10) * H * .5, w = 20 + R(i + 20) * 50, h = 6 + R(i + 30) * 14, a = R(i + 40) * 3;
+        k.save(); k.translate(x, y); k.rotate(a); k.globalAlpha = .55; k.fillStyle = '#3a3e50'; k.fillRect(-w / 2, -h / 2, w, h);
+        k.fillStyle = '#ff8a3a'; k.fillRect(-w / 2, h / 2 - 2, w, 2); k.restore();
+      }
+    } else if (s === 9) {
+      // La Lune noire : une lune toute noire, fendue de lumière violette, avec ses anneaux
+      const cx = W * .7, cy = H * .3, r = S * .32;
+      glowDot(cx, cy, r * 1.6, '#9a3aff', .35);
+      k.globalAlpha = .95; k.fillStyle = k.createRadialGradient(cx - r * .3, cy - r * .3, r * .1, cx, cy, r);
+      k.fillStyle.addColorStop(0, '#1a1426'); k.fillStyle.addColorStop(1, '#030206'); k.beginPath(); k.arc(cx, cy, r, 0, 7); k.fill();
+      k.save(); k.beginPath(); k.arc(cx, cy, r, 0, 7); k.clip();
+      k.strokeStyle = '#c86bff'; k.lineWidth = 2; k.globalAlpha = .7; k.shadowColor = '#c86bff'; k.shadowBlur = 8;
+      for (let i = 0; i < 7; i++) { let x = cx + (R(i) - .5) * r * 1.6, y = cy + (R(i + 9) - .5) * r * 1.6; k.beginPath(); k.moveTo(x, y); for (let j = 0; j < 6; j++) { x += (R(i * 11 + j) - .5) * r * .4; y += (R(i * 13 + j) - .5) * r * .4; k.lineTo(x, y); } k.stroke(); }
+      k.shadowBlur = 0; k.restore();
+      k.globalAlpha = .5; k.strokeStyle = '#6a4a9a'; k.lineWidth = 3; k.beginPath(); k.ellipse(cx, cy, r * 1.7, r * .28, -.25, Math.PI * .95, Math.PI * 2.05); k.stroke();
+      k.strokeStyle = '#ff4fd8'; k.lineWidth = 1; k.beginPath(); k.ellipse(cx, cy, r * 1.85, r * .32, -.25, Math.PI * .95, Math.PI * 2.05); k.stroke();
+    } else {
+      // Palais de la Reine : de grandes portes en arche lumineuses et un tourbillon rose et violet
+      k.save(); k.translate(W / 2, H * .38); k.globalAlpha = .2;
+      for (let arm = 0; arm < 4; arm++) { k.strokeStyle = arm % 2 ? '#ff6ad5' : '#9a5ae0'; k.lineWidth = S * .05; k.beginPath(); for (let a = 0; a < 5; a += .05) { const rr = S * .02 + a * S * .09, b = a + arm * Math.PI / 2; k.lineTo(Math.cos(b) * rr, Math.sin(b) * rr * .7); } k.stroke(); }
+      k.restore(); glowDot(W / 2, H * .38, S * .3, '#ffc8f0', .25);
+      for (let i = 0; i < 3; i++) { const w = W * (.9 - i * .2), h = H * (.7 - i * .14); k.globalAlpha = .3 - i * .06; k.strokeStyle = i % 2 ? '#ffd88a' : '#ff6ad5'; k.lineWidth = 6 - i; k.beginPath(); k.moveTo(W / 2 - w / 2, H); k.lineTo(W / 2 - w / 2, H - h * .6); k.quadraticCurveTo(W / 2 - w / 2, H - h, W / 2, H - h); k.quadraticCurveTo(W / 2 + w / 2, H - h, W / 2 + w / 2, H - h * .6); k.lineTo(W / 2 + w / 2, H); k.stroke(); }
+    }
+    k.globalAlpha = 1;
+  }
+  function classicLive(s, t, a) {
+    const T = reduce ? 0 : t / 1000, S = Math.min(W, H), R = i => seeded(s * 1000 + 500 + i);
+    ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round';
+    if (s === 0) {
+      // véhicules de lumière sur l'autoroute : ils foncent de l'horizon vers nous
+      const vx = W / 2, vy = H * .18;
+      for (let i = 0; i < 12; i++) {
+        const q = (R(i) + T * (.25 + R(i + 20) * .2)) % 1, e = q * q, side = i % 2 ? 1 : -1, lane = .2 + R(i + 40) * .5, x = vx + side * lane * W * .9 * e, y = vy + (H - vy) * e;
+        ctx.globalAlpha = a * .7 * q; ctx.strokeStyle = i % 2 ? '#ff4fd8' : '#4fe0ff'; ctx.lineWidth = 1 + q * 3;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(vx + side * lane * W * .9 * e * .85, vy + (H - vy) * e * .85); ctx.stroke();
+      }
+    } else if (s === 1) {
+      // navettes qui suivent l'anneau, petites lumières clignotantes
+      for (let i = 0; i < 5; i++) { const u = (T * .03 + R(i)) % 1, x = u * W, y = H * .5 - (u - .5) * W * .35 + Math.sin(u * 6) * 8; ctx.globalAlpha = a * .8; ctx.drawImage(softSprite(i % 2 ? '#ffd88a' : '#7ad8ff'), x - 5, y - 5, 10, 10); }
+    } else if (s === 2) {
+      // éclats quantiques qui flottent et brillent
+      for (let i = 0; i < 9; i++) {
+        const x = R(i) * W, y = ((R(i + 20) + T * .015 * (1 + R(i + 40))) % 1) * (H + 40) - 20, z = 5 + R(i + 60) * 7;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(T * (.4 + R(i + 70)) + i); ctx.globalAlpha = a * .45; ctx.fillStyle = i % 2 ? '#4fe0ff' : '#d8c0ff';
+        ctx.beginPath(); ctx.moveTo(0, -z); ctx.lineTo(z * .45, 0); ctx.lineTo(0, z); ctx.lineTo(-z * .45, 0); ctx.closePath(); ctx.fill();
+        if (Math.sin(T * 3 + i * 2) > .9) { ctx.globalAlpha = a * .8; ctx.drawImage(softSprite('#ffffff'), -z, -z, z * 2, z * 2); }
+        ctx.restore();
+      }
+    } else if (s === 3) {
+      // une ligne de balayage passe sur le sol holographique
+      const y = H * .62 + ((T * .15) % 1) * H * .38;
+      ctx.globalAlpha = a * .35; ctx.fillStyle = '#7affd8'; ctx.fillRect(0, y, W, 2);
+    } else if (s === 4) {
+      // étincelles de soudure sur le chantier
+      for (let i = 0; i < 4; i++) {
+        const x = W * (.08 + i * .27), y = H * (.3 + R(i) * .5), on = Math.sin(T * 7 + i * 3) > .3;
+        if (!on) continue;
+        ctx.globalAlpha = a * .9; ctx.drawImage(softSprite('#ffe8a0'), x - 8, y - 8, 16, 16);
+        ctx.fillStyle = '#ffd86b'; for (let j = 0; j < 5; j++) ctx.fillRect(x + Math.sin(T * 20 + j * 2) * 10, y + ((T * 3 + j * .2) % 1) * 20, 1.4, 1.4);
+      }
+    } else if (s === 5) {
+      // lumières de la coque qui défilent et tourelles qui clignotent
+      for (let i = 0; i < 10; i++) { const left = i % 2 === 0, y = ((R(i) + T * .2) % 1) * H, x = left ? W * .18 : W * .82; ctx.globalAlpha = a * .7; ctx.drawImage(softSprite(i % 3 ? '#ff3a4a' : '#ffd88a'), x - 4, y - 4, 8, 8); }
+    } else if (s === 6) {
+      // couloir : les côtes de métal défilent vite, alarmes rouges qui tournent
+      const step = 90, off = (T * 260) % step;
+      for (let y = -step + off; y < H + step; y += step) {
+        for (const left of [true, false]) {
+          const x0 = left ? 0 : W, d = left ? 1 : -1;
+          ctx.globalAlpha = a * .75; ctx.fillStyle = '#5a6080'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + d * W * .2, y + 10); ctx.lineTo(x0 + d * W * .2, y + 20); ctx.lineTo(x0, y + 26); ctx.closePath(); ctx.fill();
+          ctx.globalAlpha = a * .9; ctx.fillStyle = '#4fe0ff'; ctx.fillRect(left ? W * .2 - 3 : W * .8, y + 12, 3, 6);
+        }
+      }
+      const al = (Math.sin(T * 5) + 1) / 2;
+      ctx.globalAlpha = a * .12 * al; ctx.fillStyle = '#ff2a3a'; ctx.fillRect(0, 0, W, H);
+    } else if (s === 7) {
+      // décharges d'énergie autour du réacteur
+      const cx = W / 2, cy = H * .3, r = S * .2;
+      ctx.globalAlpha = a * (.4 + .3 * Math.sin(T * 6)); ctx.drawImage(softSprite('#ffd86b'), cx - r * 1.4, cy - r * 1.4, r * 2.8, r * 2.8);
+      ctx.strokeStyle = '#fff2c8'; ctx.lineWidth = 1.6;
+      for (let i = 0; i < 3; i++) { const a0 = T * 2 + i * 2.1; let x = cx + Math.cos(a0) * r, y = cy + Math.sin(a0) * r; ctx.globalAlpha = a * .6; ctx.beginPath(); ctx.moveTo(x, y); for (let j = 0; j < 5; j++) { x += Math.cos(a0) * r * .2 + (seeded(Math.floor(T * 12) + i * 7 + j) - .5) * 20; y += Math.sin(a0) * r * .2 + (seeded(Math.floor(T * 12) + i * 9 + j + 3) - .5) * 20; ctx.lineTo(x, y); } ctx.stroke(); }
+    } else if (s === 8) {
+      // l'onde de choc grandit derrière nous, les débris et les flammes passent
+      const q = (T * .25) % 1;
+      ctx.globalAlpha = a * .5 * (1 - q); ctx.strokeStyle = '#ffb84a'; ctx.lineWidth = 6 + q * 10; ctx.beginPath(); ctx.ellipse(W / 2, H * .1, q * S * 1.4, q * S * .5, 0, 0, 7); ctx.stroke();
+      for (let i = 0; i < 14; i++) {
+        const x = R(i) * W, y = ((R(i + 20) + T * (.25 + R(i + 40) * .3)) % 1) * (H + 60) - 30, z = 4 + R(i + 60) * 10;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(T * 3 + i); ctx.globalAlpha = a * .6; ctx.fillStyle = '#4a4e60'; ctx.fillRect(-z, -z * .4, z * 2, z * .8); ctx.restore();
+        ctx.globalAlpha = a * .5; ctx.drawImage(softSprite(i % 2 ? '#ff6a2a' : '#ffd86b'), x - z, y - z * 2.5, z * 2, z * 2);
+      }
+    } else if (s === 9) {
+      // les fissures de la Lune noire respirent
+      const cx = W * .7, cy = H * .3, r = S * .32;
+      ctx.globalAlpha = a * (.15 + .15 * Math.sin(T * 1.5)); ctx.drawImage(softSprite('#c86bff'), cx - r, cy - r, r * 2, r * 2);
+      for (let i = 0; i < 3; i++) { const u = (T * .05 + i / 3) % 1, ang = Math.PI * (.95 + u * 1.1), x = cx + Math.cos(ang) * r * 1.7, y = cy + Math.sin(ang) * r * .28 - Math.cos(ang) * r * .28 * -.25; ctx.globalAlpha = a * .8; ctx.drawImage(softSprite('#ff4fd8'), x - 4, y - 4, 8, 8); }
+    } else {
+      // colliers de perles qui pendent des coins du haut et se balancent
+      for (let c = 0; c < 4; c++) {
+        const left = c < 2, x0 = left ? 0 : W, sag = H * (.16 + c % 2 * .12), sw = Math.sin(T * .7 + c) * 12;
+        for (let j = 0; j <= 14; j++) {
+          const u = j / 14, x = left ? x0 + u * W * .28 + sw * u : x0 - u * W * .28 - sw * u, y = -6 + Math.sin(u * Math.PI) * sag * .6 + u * sag * .5;
+          ctx.globalAlpha = a * .45; ctx.drawImage(softSprite(j % 3 ? '#ffe0a0' : '#ff9ad8'), x - 6, y - 6, 12, 12);
+          ctx.fillStyle = j % 3 ? '#ffe8c0' : '#ffc0e8'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
   const decorCache = {};
   let decorW = 0, decorPrev = 0, decorStart = -1e9;
   // relief irrégulier (montagnes, volcans) : hauteur entre 0 et 1 pour une position u entre 0 et 1
@@ -18889,7 +19664,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const c = document.createElement('canvas'); c.width = Math.ceil(W * DPR); c.height = Math.ceil(H * DPR);
     const k = c.getContext('2d'); k.scale(DPR, DPR);
     const S = Math.min(W, H);
-    if (w === 0) {
+    if (typeof w === 'string') classicLayer(+w.slice(1), k, S);
+    else if (w === 0) {
       // Voie lactée : une grande bande de poussière d'étoiles en diagonale, avec son cœur lumineux et une traînée sombre
       k.save(); k.translate(W / 2, H / 2); k.rotate(-.55);
       const L = Math.hypot(W, H) * .65, B = S * .2;
@@ -19023,6 +19799,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // lianes de la jungle, fixées une fois : position, longueur, couleur des fleurs
   const VINES = Array.from({ length: 9 }, (_, i) => ({ u: (i + .5) / 9 + (seeded(i + 900) - .5) * .06, len: .12 + seeded(i + 910) ** 1.5 * .3, ph: seeded(i + 920) * 6.28, fl: ['#ff7aa8', '#ffd86b', '#c86bff'][i % 3] }));
   function drawDecorLive(w, t, a) {
+    if (typeof w === 'string') { classicLive(+w.slice(1), t, a); return; }
     const T = reduce ? 0 : t / 1000, S = Math.min(W, H);
     ctx.save();
     if (w === 0) {
@@ -19110,7 +19887,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // far : la Voie lactée du monde 1 est très loin, derrière tout le reste ; les autres décors sont devant les planètes
   function drawWorldDecor(t, on, far) {
-    const w = Math.max(0, Math.min(WORLDS.length - 1, world));
+    const w = classic && state !== 'menu' ? 'c' + clStage(level) : Math.max(0, Math.min(WORLDS.length - 1, world));
     if (w !== decorW) { decorPrev = decorW; decorW = w; decorStart = t; }
     const k = Math.min(1, Math.max(0, (t - decorStart) / 2000)), A = on ? 1 : 0;
     for (const [ww, a] of [[decorPrev, (1 - k) * A], [decorW, k * A]]) {
@@ -21700,6 +22477,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const toNext = CHEST_EVERY - ((stats.points || 0) % CHEST_EVERY);
     set('coffre', shop.chests > 0, shop.chests > 0 ? `${shop.chests} à ouvrir` : `${mFmt(toNext)} pts`, false, shop.chests > 1 ? String(Math.min(99, shop.chests)) : '!');
     const ns = newSkins();
+    $('mOtherRec').textContent = clRec.done ? 'Terminé !' : clRec.lv ? `Record niv. ${clRec.lv}` : '55 niveaux';
     set('cadeau', ns > 0, ns > 0 ? `${ns} nouveau${ns > 1 ? 'x' : ''}` : 'Aucun', !ns, ns > 1 ? String(Math.min(99, ns)) : '!');
   }
   // les 3 défis en cours : le défi du jour, puis les 2 trophées les plus proches d'être gagnés
@@ -21836,6 +22614,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const b = e.target.closest('button[data-q]'); if (!b) return;
     const q = b.dataset.q;
     if (q === 'coffre' || q === 'cadeau') mTab('boutique');
+    if (q === 'autre') playClassic();
   };
   $('mDefis').onclick = e => { const b = e.target.closest('button[data-go]'); if (!b) return; if (b.dataset.go === 'defi') mSheet('defi'); else mTab('trophees'); };
   // Multijoueur : aperçu du Duel, deux gardiens face à face
