@@ -2767,6 +2767,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const depthOf = () => DEPTH[Math.max(0, Math.min(DEPTH.length - 1, world))];
   const farL = { cv: null, k: null, s: 1 }, midL = { cv: null, k: null, s: 1 };
   let bgL = null, bgDim = 0, bgDimT = 0, farSkip = false;
+  // hyperpropulsion : warpK monte de 0 à 1 (la fusée accélère), warpD = distance parcourue en plus par le décor
+  let warpK = 0, warpD = 0, warpT = 0;
   function layerStart(L, s, clear) {
     const w = Math.ceil((W + 40) * s), h = Math.ceil((H + 40) * s);
     if (!L.cv) { L.cv = document.createElement('canvas'); L.k = L.cv.getContext('2d'); }
@@ -3358,7 +3360,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { id: 'quintuple', name: 'Tempête de feu', desc: 'Cinq canons en éventail qui couvrent tout l\'écran.', info: 'cadence moyenne', rate: .28, mag: 9, reload: 2.1, barrels: [[0, -24, -.4], [0, -24, -.2], [0, -24, 0], [0, -24, .2], [0, -24, .4]] },
   ];
   const POWERS = [
-    { id: 'hyper', name: 'Hyperpropulsion', desc: 'Tu deviens invincible et tu pulvérises tout ce que tu touches.', dur: 1.8, cd: 9, role: 'Attaque', force: 3, col: '#ff9a3c', tip: 'Fonce dans un groupe d\'astéroïdes : tout explose à ton contact.' },
+    { id: 'hyper', name: 'Hyperpropulsion', desc: 'Pendant 11 secondes, ta fusée passe en vitesse lumière : invincible, elle pulvérise tout ce qu\'elle touche.', dur: 11, cd: 30, role: 'Attaque', force: 3, col: '#ff9a3c', tip: 'Fonce dans un groupe d\'astéroïdes : tout explose à ton contact.' },
     { id: 'temps', name: 'Ralenti', desc: 'Tout ralentit autour de toi, sauf ta fusée et tes tirs.', dur: 4, cd: 12, role: 'Contrôle', force: 2, col: '#7ad8ff', tip: 'Parfait pour passer entre les tirs serrés d\'un boss.' },
     { id: 'aimant', name: 'Aimant', desc: 'Les étoiles proches foncent vers toi.', dur: 6, cd: 11, role: 'Soutien', force: 1, col: '#ffd86b', tip: 'Lance-le quand l\'écran est plein d\'étoiles pour monter ton combo.' },
     { id: 'laser', name: 'Laser', desc: 'Un rayon détruit tout ce qui est devant toi.', dur: 1.4, cd: 7, role: 'Attaque', force: 2, col: '#ff4f6d', tip: 'Place-toi juste sous le boss avant de l\'activer.' },
@@ -12982,7 +12984,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     power.active = d.dur; power.cd = power.maxCd; bump('pouvoirs');
     run.noPow = false; if (boss) { run.bossPow = true; defi('pouvoirBoss'); }
     showBanner(d.name, duo && p2 ? (duoNames()[mateIn ? 1 : 0]) : '');
-    if (d.id === 'hyper') { beep(200, .5, 'sawtooth', .12, 900); }
+    if (d.id === 'hyper') { beep(200, .5, 'sawtooth', .12, 900); beep(90, 1.6, 'sawtooth', .07, 700); shake = Math.max(shake, .35); flash = .3; flashColor = '255, 170, 80'; }
     else if (d.id === 'temps') { beep(600, .6, 'sine', .14, -450); flash = .25; flashColor = '122, 216, 255'; }
     else if (d.id === 'aimant') { beep(330, .3, 'triangle', .12, 330); }
     else if (d.id === 'laser') { beep(900, .5, 'square', .07, -500); }
@@ -15150,13 +15152,60 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       ctx.restore();
     }
   }
+  // hyperpropulsion : traits de vitesse qui défilent (forts sur les bords, discrets au milieu pour bien voir le jeu) et lueur orange sur les côtés
+  const WARP_LINES = Array.from({ length: 46 }, (_, i) => { const u = ((i * 0.618034) % 1), side = i % 2 ? 1 : -1; return { u: .5 + side * Math.pow(u, .55) * .5, v: (i * 0.3819) % 1, sp: .7 + ((i * 7) % 5) * .15, w: 1 + (i % 3) * .8, hot: i % 4 === 0 }; });
+  function drawWarpFx() {
+    if (warpK <= .02) return;
+    const k = warpK;
+    ctx.save();
+    const vg = ctx.createRadialGradient(W / 2, H * .55, Math.min(W, H) * .32, W / 2, H * .55, Math.max(W, H) * .78);
+    vg.addColorStop(0, 'rgba(255, 154, 60, 0)'); vg.addColorStop(1, `rgba(255, 120, 40, ${.32 * k})`);
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    if (!reduce) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      const span = H + 400;
+      // sur un écran étroit (téléphone), moitié moins de traits pour que le jeu reste lisible
+      const step = W < 600 ? 2 : 1;
+      for (let i = 0; i < WARP_LINES.length; i++) {
+        if (step > 1 && (i >> 1) % 2) continue;
+        const l = WARP_LINES[i], x = l.u * W, edge = Math.min(1, Math.abs(x - W / 2) / (W * .36));
+        const len = (60 + 260 * k) * l.sp, y = ((l.v * span + warpD * 1.6 * l.sp) % span) - 200;
+        ctx.globalAlpha = k * (.04 + .52 * edge * edge);
+        ctx.strokeStyle = l.hot ? '#ffb45a' : '#eaf4ff'; ctx.lineWidth = l.w * (.6 + .6 * k);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + len); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
   // ce qui entoure une fusée pendant son super-pouvoir (traînée d'hyperpropulsion, clones, couronne de supernova)
   function drawPowAura(t) {
     const on = power.active > 0, pid = power.def.id;
     drawSoloPow(t);
-    if (on && pid === 'hyper' && !reduce) {
-      ctx.globalAlpha = .3;
-      drawRocket(ctx, player.x - player.vx * .03, player.y + 14, 1, cfg, t, player.tilt, 0);
+    if (on && pid === 'hyper') {
+      // montée en puissance au début, extinction sur la dernière seconde
+      const k = Math.min(1, (power.def.dur - power.active) / 1.2) * Math.min(1, power.active / .9);
+      const x = player.x, y = player.y, fl = flameColsOf(cfg.flame, t);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      // grande flamme du réacteur qui s'allonge avec la vitesse
+      const L = 50 + 170 * k + Math.random() * 20 * k, w = 10 + 6 * k;
+      const g = ctx.createLinearGradient(0, y + 14, 0, y + 14 + L);
+      g.addColorStop(0, 'rgba(255, 255, 255, .95)'); g.addColorStop(.18, fl[1]); g.addColorStop(.55, 'rgba(255, 122, 42, .45)'); g.addColorStop(1, 'rgba(255, 90, 30, 0)');
+      ctx.fillStyle = g; ctx.globalAlpha = .55 + .35 * k;
+      ctx.beginPath(); ctx.moveTo(x - w, y + 14); ctx.quadraticCurveTo(x - w * .6, y + 14 + L * .5, x, y + 14 + L); ctx.quadraticCurveTo(x + w * .6, y + 14 + L * .5, x + w, y + 14); ctx.closePath(); ctx.fill();
+      // onde de choc devant le nez : l'air (ou le vide !) qui est fendu
+      if (!reduce) {
+        for (let i = 0; i < 3; i++) {
+          const r = 30 + i * 9 + Math.sin(t / 60 + i) * 2;
+          ctx.globalAlpha = k * (.55 - i * .15); ctx.strokeStyle = i ? '#ff9a3c' : '#fff2c0'; ctx.lineWidth = 3 - i * .7;
+          ctx.beginPath(); ctx.arc(x, y + 8 + i * 6, r, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+        }
+      }
+      ctx.restore();
+      // images fantômes laissées derrière la fusée
+      if (!reduce) for (let i = 1; i <= 3; i++) {
+        ctx.globalAlpha = (.34 - i * .08) * k;
+        drawRocket(ctx, x - player.vx * .02 * i, y + 16 * i * (.4 + k), 1, cfg, t, player.tilt, 0);
+      }
       ctx.globalAlpha = 1;
     }
     if (on && pid === 'clone') {
@@ -19023,8 +19072,17 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const on2 = playing && duo && p2 && power2 && power2.active > 0, pid2 = power2 ? power2.def.id : '';
     const slow = (on && pid === 'gel') || (on2 && pid2 === 'gel') ? .03 : (on && pid === 'temps') || (on2 && pid2 === 'temps') ? .35 : 1;
 
+    // hyperpropulsion : le décor accélère doucement (environ 1,5 s), file à toute vitesse, puis ralentit à la fin
+    {
+      const wd = Math.min(.1, Math.max(0, (t - warpT) / 1000)); warpT = t;
+      const hp = pw => pw && pw.active > 0 && pw.def.id === 'hyper' ? Math.min(1, pw.active / .9) : 0;
+      const goal = playing && state === 'play' ? Math.max(on ? hp(power) : 0, on2 ? hp(power2) : 0) : 0;
+      warpK += (goal - warpK) * Math.min(1, wd * (goal > warpK ? 1.6 : 3));
+      if (warpK < .002) warpK = 0;
+      warpD += wd * warpK * warpK * (reduce ? 500 : 1500);
+    }
     // nuages de nébuleuse qui dérivent lentement (couleurs du niveau)
-    const drift = playing ? time * 40 * speed : t * .01;
+    const drift = (playing ? time * 40 * speed : t * .01) + warpD;
     // le décor se décale un peu quand la fusée bouge (effet de profondeur)
     const par = playing && player && !reduce ? (W / 2 - player.x) * .05 : 0;
     if (!farSkip) {
@@ -19049,7 +19107,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       ctx.globalAlpha = (.25 + s.z * .6) * tw * (toned ? .6 : 1);
       const col = s.col || (s.col = STAR_TINTS[Math.floor(Math.random() * STAR_TINTS.length)]);
       ctx.fillStyle = col;
-      if (((on && pid === 'hyper') || (on2 && pid2 === 'hyper')) && !reduce) ctx.fillRect(x, y, s.z * 1.5, s.z * 18);
+      if (warpK > .05 && !reduce) { const L = s.z * (6 + 70 * warpK); ctx.globalAlpha = Math.min(1, ctx.globalAlpha * (1 + warpK)); ctx.fillRect(x, y - L, s.z * 1.6, L); }
       else if (s.z > .85 && !toned) {
         // étoile brillante : halo doux et fines aigrettes qui s'estompent
         ctx.drawImage(softSprite(col), x - 7, y - 7, 15, 15);
@@ -19288,6 +19346,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       // l'animal de l'espace, à côté de la fusée (sa bulle brille quand elle est prête)
       const pd = petNow();
       if (pd && ['play', 'pause', 'talk'].includes(state)) drawPet(ctx, pd.id, pet.x, pet.y, pd.id === 'nuage' ? 1.25 : 1.4, t, { guard: pd.guard && pet.guardT <= 0 });
+      drawWarpFx();
       // fusée
       const blink = player.hurt > 0 && Math.floor(player.hurt * 12) % 2;
       if (!blink && state !== 'over' && state !== 'dying') {
@@ -19301,6 +19360,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
           ctx.strokeStyle = hyper ? '#ffd86b' : '#7ad8ff'; ctx.lineWidth = 3;
           ctx.globalAlpha = !hyper && shield < 1.5 ? (Math.sin(t / 60) + 1) / 2 : .9;
           ctx.beginPath(); ctx.arc(player.x, player.y, 28, 0, 7); ctx.stroke();
+          // l'anneau sert aussi de minuteur : il se vide pendant l'hyperpropulsion
+          if (hyper) { ctx.globalAlpha = .35; ctx.lineWidth = 6; ctx.strokeStyle = '#ff9a3c'; ctx.beginPath(); ctx.arc(player.x, player.y, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * power.active / power.def.dur); ctx.stroke(); }
           ctx.globalAlpha = 1;
         }
       }
