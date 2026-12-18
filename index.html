@@ -11724,7 +11724,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     else if (litSpent < LIT_MS * .5 && ++litCalm > 30) { litEvery = Math.max(1, litEvery - 1); litCalm = 0; }
     litSpent = 0; litDone = 0; litMiss = false;
     // les images des aliens disparus (ou plus dessinés) sont rendues, pour servir aux suivants
-    for (const c of litUsed) if (litTick - c.used > 2) { if (c.own._lit === c) c.own._lit = null; c.own = null; litUsed.delete(c); litFree.push(c); }
+    for (const c of litUsed) if (litTick - c.used > 2) {
+      const o = c.own;
+      if (o._lit === c) o._lit = null;
+      // une roche qui n'est plus dessinée rend aussi sa texture
+      if (o.kind === 'rock' && o.tex) { rockTexFree.push(o.tex); o.tex = null; }
+      c.own = null; litUsed.delete(c); litFree.push(c);
+    }
     if (state === 'play') frameEma = frameEma * .97 + dt * 1000 * .03;
     if (litOK && (litEma > 8 || (frameEma > 28 && litEma > 2.5))) litOK = false;
   }
@@ -11782,12 +11788,18 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     main.restore();
   }
   // garde une copie de l'alien éclairé (L.c, cadre w × h posé en ox, oy), avec son halo, pour les images suivantes
-  function litKeep(own, L, w, h, ox, oy, Q, T, cut, glow, blur) {
+  // la petite image gardée par un alien ou un astéroïde (prise dans la réserve, rendue quand il n'est plus dessiné)
+  function litSlot(own) {
     let c = own._lit;
     if (!c) {
       c = litFree.pop() || (() => { const cv = document.createElement('canvas'); return { cv, k: cv.getContext('2d') }; })();
       c.own = own; own._lit = c; litUsed.add(c);
     }
+    c.used = litTick;
+    return c;
+  }
+  function litKeep(own, L, w, h, ox, oy, Q, T, cut, glow, blur) {
+    const c = litSlot(own);
     // marge autour pour le halo flou
     const pad = glow ? Math.ceil(blur * 1.5) + 2 : 0, W2 = w + pad * 2, H2 = h + pad * 2;
     if (c.cv.width < W2 || c.cv.height < H2) { c.cv.width = Math.max(c.cv.width, W2); c.cv.height = Math.max(c.cv.height, H2); }
@@ -14979,10 +14991,17 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // la roche est peinte une seule fois dans une petite image (teinte, taches, grains, fonds de cratères), puis tournée à chaque image ;
   // la lumière, elle, ne tourne pas : elle vient toujours d'en haut à gauche
+  // (les images des roches disparues sont réutilisées : créer une image en pleine partie fait des à-coups sur téléphone)
+  const rockTexFree = [];
   function rockTex(it) {
-    const r = it.r, S = r * 2.6, c = document.createElement('canvas'), R = Math.random;
-    c.width = c.height = Math.ceil(S * DPR);
-    const k = c.getContext('2d'); k.scale(DPR, DPR); k.translate(S / 2, S / 2);
+    const r = it.r, S = r * 2.6, R = Math.random, n = Math.ceil(S * DPR);
+    let c = rockTexFree.pop();
+    if (!c) c = document.createElement('canvas');
+    if (c.width < n || c.height < n) c.width = c.height = Math.max(c.width, n);
+    const k = c.getContext('2d');
+    k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, c.width, c.height);
+    it.texN = n;
+    k.scale(DPR, DPR); k.translate(S / 2, S / 2);
     rockPath(k, it, r, 0); k.fillStyle = ['#6d6684', '#736a66', '#5f6274'][Math.floor(R() * 3)]; k.fill();
     k.save(); k.clip();
     for (let i = 0; i < 14; i++) {
@@ -15003,12 +15022,39 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     return c;
   }
   // astéroïde réaliste : roche tachée et granuleuse, cratères creusés, éclairée par le haut à gauche, côté nuit dans le noir
+  // fluidité : l'astéroïde éclairé (roche, lumière, cratères, liseré) est peint dans une petite image gardée,
+  // qu'on se contente de tourner à chaque image ; on ne la repeint que quand il a tourné d'environ 8°
+  // (la lumière glisse alors d'aussi peu, ça ne se voit pas) ou si la taille de l'écran a changé
+  const ROCK_TURN = .14;
   function drawAsteroid(it) {
     const r = it.r, S = r * 2.6;
-    if (!it.cr) it.cr = Array.from({ length: 3 + Math.floor(r / 10) }, () => [Math.random() * 7, Math.random() * .6, .1 + Math.random() * .16]);
-    if (!it.tex || it.texR !== r) { it.tex = rockTex(it); it.texR = r; }
+    if (!litOK) { drawAsteroidRaw(it); return; }
+    const T = ctx.getTransform(), sc = Math.hypot(T.a, T.b) || 1;
+    let c = it._lit;
+    if (!c || c.r !== r || c.sc !== sc || Math.abs(it.rot - c.rot) > ROCK_TURN) {
+      c = litSlot(it);
+      const n = Math.ceil(S * sc) + 2;
+      if (c.cv.width < n || c.cv.height < n) { c.cv.width = Math.max(c.cv.width, n); c.cv.height = Math.max(c.cv.height, n); }
+      const k = c.k, prev = ctx;
+      k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, n, n);
+      k.setTransform(sc, 0, 0, sc, n / 2, n / 2);
+      ctx = k;
+      try { drawAsteroidRaw({ ...it, x: 0, y: 0, tex: it.tex, cr: it.cr, texR: it.texR }, it); } finally { ctx = prev; }
+      Object.assign(c, { r, sc, rot: it.rot, n });
+    }
+    c.used = litTick;
+    ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.rot - c.rot);
+    ctx.drawImage(c.cv, 0, 0, c.n, c.n, -c.n / sc / 2, -c.n / sc / 2, c.n / sc, c.n / sc);
+    ctx.restore();
+  }
+  // le dessin complet de l'astéroïde (src : l'objet du jeu, où garder sa texture et ses cratères)
+  function drawAsteroidRaw(it, src = it) {
+    const r = it.r, S = r * 2.6;
+    if (!src.cr) src.cr = Array.from({ length: 3 + Math.floor(r / 10) }, () => [Math.random() * 7, Math.random() * .6, .1 + Math.random() * .16]);
+    if (!src.tex || src.texR !== r) { src.tex = rockTex(src); src.texR = r; }
+    it.cr = src.cr; it.tex = src.tex;
     ctx.save(); ctx.translate(it.x, it.y);
-    ctx.save(); ctx.rotate(it.rot); ctx.drawImage(it.tex, -S / 2, -S / 2, S, S); ctx.restore();
+    ctx.save(); ctx.rotate(it.rot); ctx.drawImage(it.tex, 0, 0, src.texN, src.texN, -S / 2, -S / 2, S, S); ctx.restore();
     rockPath(ctx, it, r, it.rot);
     ctx.save(); ctx.clip();
     const g = ctx.createRadialGradient(-r * .45, -r * .5, r * .05, -r * .2, -r * .2, r * 1.5);
