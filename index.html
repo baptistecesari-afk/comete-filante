@@ -11715,9 +11715,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // fluidité avec beaucoup d'ennemis : chaque alien garde sa dernière image éclairée et la déplace avec lui.
   // L'éclairage (le plus cher) n'a droit qu'à LIT_MS millisecondes par image : tant que l'appareil y arrive,
   // chaque alien est refait à chaque image (rien ne change) ; sinon on les refait chacun son tour
-  // (une image sur 2, 3… au plus LIT_MAX) : leurs petites animations (yeux, ailes) vont un peu moins vite,
+  // (une image sur 2 ou 3 au plus, LIT_MAX) : leurs petites animations (yeux, ailes) vont un peu moins vite,
   // mais ils se déplacent toujours à pleine vitesse et le jeu reste fluide.
-  const LIT_MS = 4, LIT_MAX = 6, litFree = [], litUsed = new Set();
+  const LIT_MS = 4, LIT_MAX = 3, litFree = [], litUsed = new Set();
   let litTick = 0, litEvery = 1, litSpent = 0, litDone = 0, litMiss = false, litCalm = 0;
   function litCheck(t, dt) {
     litEma = litEma * .95 + litFrame * .05; litFrame = 0;
@@ -11773,8 +11773,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function drawLitKept(x, y, glow, blur, opt) {
     const own = opt.keep, c = own._lit, main = opt.target || ctx, T = main.getTransform();
     // pas encore d'image, coupé par le bord de l'écran ou caméra qui change de taille : on le refait tout de suite
-    if (!c || c.cut || c.a !== T.a || c.b !== T.b || c.c !== T.c || c.d !== T.d || c.glow !== glow || c.blur !== blur) return false;
-    c.used = litTick;
+    if (!c || c.own !== own || c.cut || c.a !== T.a || c.b !== T.b || c.c !== T.c || c.d !== T.d || c.glow !== glow || c.blur !== blur) return false;
+    litSlot(own);
     if (litTick - c.at >= litEvery) {
       // son tour : on le refait s'il reste du temps dans cette image (sinon il garde la sienne encore une image)
       if (litSpent < LIT_MS || litDone < 2) return false;
@@ -11793,6 +11793,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // la petite image gardée par un alien ou un astéroïde (prise dans la réserve, rendue quand il n'est plus dessiné)
   function litSlot(own) {
     let c = own._lit;
+    // une image qui n'est plus à lui (rendue à la réserve, puis prise par un autre) : il en prend une nouvelle
+    if (c && c.own !== own) c = own._lit = null;
     if (!c) {
       c = litFree.pop() || (() => { const cv = document.createElement('canvas'); return { cv, k: cv.getContext('2d') }; })();
       c.own = own; own._lit = c; litUsed.add(c);
@@ -11805,7 +11807,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // marge autour pour le halo flou
     const pad = glow ? Math.ceil(blur * 1.5) + 2 : 0, W2 = w + pad * 2, H2 = h + pad * 2;
     if (c.cv.width < W2 || c.cv.height < H2) { c.cv.width = Math.max(c.cv.width, W2); c.cv.height = Math.max(c.cv.height, H2); }
-    else c.k.clearRect(0, 0, W2, H2);
+    // (l'image a pu servir à un astéroïde, qui laisse son propre agrandissement : on repart d'un dessin neutre)
+    c.k.setTransform(1, 0, 0, 1, 0, 0); c.k.globalAlpha = 1; c.k.globalCompositeOperation = 'source-over';
+    c.k.clearRect(0, 0, W2, H2);
     c.k.save();
     if (glow) { c.k.shadowColor = glow; c.k.shadowBlur = blur; }
     c.k.drawImage(L.c, 0, 0, w, h, pad, pad, w, h);
@@ -13407,7 +13411,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // --- ce que l'hôte envoie ---
   // les objets du jeu partent tels quels, sauf les liens entre eux ; un boss ou une espèce d'alien part sous son numéro
   const netRep = (k, v) => {
-    if (k === 'tg' || k === 'pierce' || (k === 'boss' && typeof v === 'object')) return undefined;
+    if (k === 'tg' || k === 'pierce' || k === '_lit' || (k === 'boss' && typeof v === 'object')) return undefined;
     // les images déjà dessinées (texture d'un astéroïde…) se refont chez le pote
     if (v && typeof v === 'object' && (v instanceof HTMLCanvasElement || v instanceof HTMLImageElement || (window.OffscreenCanvas && v instanceof OffscreenCanvas) || (window.CanvasPattern && v instanceof CanvasPattern) || (window.CanvasGradient && v instanceof CanvasGradient))) return undefined;
     if (v && typeof v === 'object' && !Array.isArray(v)) {
@@ -13608,6 +13612,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       const p = o.n && by.get(o.n);
       if (!p) continue;
       for (const k in p) if (!(k in o)) o[k] = p[k];
+      // l'image déjà éclairée (alien, astéroïde) passe au nouvel objet
+      if (o._lit && o._lit.own === p) o._lit.own = o;
       o.hx = o.x; o.hy = o.y;
       if (Math.abs(p.x - o.x) < d && Math.abs(p.y - o.y) < d) { o.x = p.x; o.y = p.y; if (typeof p.rot === 'number') o.rot = p.rot; }
     }
@@ -15025,15 +15031,15 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // astéroïde réaliste : roche tachée et granuleuse, cratères creusés, éclairée par le haut à gauche, côté nuit dans le noir
   // fluidité : l'astéroïde éclairé (roche, lumière, cratères, liseré) est peint dans une petite image gardée,
-  // qu'on se contente de tourner à chaque image ; on ne la repeint que quand il a tourné d'environ 8°
+  // qu'on se contente de tourner à chaque image ; on ne la repeint que quand il a tourné d'environ 4°
   // (la lumière glisse alors d'aussi peu, ça ne se voit pas) ou si la taille de l'écran a changé
-  const ROCK_TURN = .14;
+  const ROCK_TURN = .07;
   function drawAsteroid(it) {
     const r = it.r, S = r * 2.6;
     if (!litOK) { drawAsteroidRaw(it); return; }
     const T = ctx.getTransform(), sc = Math.hypot(T.a, T.b) || 1;
     let c = it._lit;
-    if (!c || c.r !== r || c.sc !== sc || Math.abs(it.rot - c.rot) > ROCK_TURN) {
+    if (!c || c.own !== it || c.r !== r || c.sc !== sc || Math.abs(it.rot - c.rot) > ROCK_TURN) {
       c = litSlot(it);
       const n = Math.ceil(S * sc) + 2;
       if (c.cv.width < n || c.cv.height < n) { c.cv.width = Math.max(c.cv.width, n); c.cv.height = Math.max(c.cv.height, n); }
@@ -15044,7 +15050,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       try { drawAsteroidRaw({ ...it, x: 0, y: 0, tex: it.tex, cr: it.cr, texR: it.texR }, it); } finally { ctx = prev; }
       Object.assign(c, { r, sc, rot: it.rot, n });
     }
-    c.used = litTick;
+    litSlot(it);
     ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.rot - c.rot);
     ctx.drawImage(c.cv, 0, 0, c.n, c.n, -c.n / sc / 2, -c.n / sc / 2, c.n / sc, c.n / sc);
     ctx.restore();
