@@ -3360,7 +3360,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { id: 'quintuple', name: 'Tempête de feu', desc: 'Cinq canons en éventail qui couvrent tout l\'écran.', info: 'cadence moyenne', rate: .28, mag: 9, reload: 2.1, barrels: [[0, -24, -.4], [0, -24, -.2], [0, -24, 0], [0, -24, .2], [0, -24, .4]] },
   ];
   const POWERS = [
-    { id: 'hyper', name: 'Hyperpropulsion', desc: 'Pendant 11 secondes, ta fusée passe en vitesse lumière : invincible, elle pulvérise tout ce qu\'elle touche.', dur: 11, cd: 30, role: 'Attaque', force: 3, col: '#ff9a3c', tip: 'Fonce dans un groupe d\'astéroïdes : tout explose à ton contact.' },
+    { id: 'hyper', name: 'Hyperpropulsion', desc: 'Pendant 11 secondes, ta fusée passe en vitesse lumière : invincible, elle pulvérise tout et saute une partie du niveau. Puis il faut 50 s pour refaire le plein d\'énergie.', dur: 11, cd: 50, role: 'Attaque', force: 3, col: '#ff9a3c', tip: 'Fonce dans un groupe d\'astéroïdes : tout explose à ton contact.' },
     { id: 'temps', name: 'Ralenti', desc: 'Tout ralentit autour de toi, sauf ta fusée et tes tirs.', dur: 4, cd: 12, role: 'Contrôle', force: 2, col: '#7ad8ff', tip: 'Parfait pour passer entre les tirs serrés d\'un boss.' },
     { id: 'aimant', name: 'Aimant', desc: 'Les étoiles proches foncent vers toi.', dur: 6, cd: 11, role: 'Soutien', force: 1, col: '#ffd86b', tip: 'Lance-le quand l\'écran est plein d\'étoiles pour monter ton combo.' },
     { id: 'laser', name: 'Laser', desc: 'Un rayon détruit tout ce qui est devant toi.', dur: 1.4, cd: 7, role: 'Attaque', force: 2, col: '#ff4f6d', tip: 'Place-toi juste sous le boss avant de l\'activer.' },
@@ -7506,8 +7506,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const pw = netRole === 'guest' && power2 ? power2 : power;
     let cls, label, p;
     if (pw.active > 0) { cls = 'active'; label = 'En cours'; p = pw.active / pw.def.dur; }
-    else if (pw.cd > 0) { cls = ''; label = Math.ceil(pw.cd) + ' s'; p = 1 - pw.cd / pw.maxCd; }
-    else { cls = 'ready'; label = coarse.matches ? 'Prêt' : 'Prêt · Espace'; p = 1; }
+    else if (pw.cd > 0) { cls = ''; p = 1 - pw.cd / pw.maxCd; label = pw.def.id === 'hyper' ? 'Énergie ' + Math.floor(p * 100) + ' %' : Math.ceil(pw.cd) + ' s'; }
+    else { cls = 'ready'; label = pw.def.id === 'hyper' ? (coarse.matches ? 'Énergie pleine' : 'Énergie pleine · Espace') : coarse.matches ? 'Prêt' : 'Prêt · Espace'; p = 1; }
     b.style.setProperty('--p', p.toFixed(3));
     const key = cls + label;
     if (key !== lastPowerUi) {
@@ -12996,7 +12996,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     power.active = d.dur; power.cd = power.maxCd; bump('pouvoirs');
     run.noPow = false; if (boss) { run.bossPow = true; defi('pouvoirBoss'); }
     showBanner(d.name, duo && p2 ? (duoNames()[mateIn ? 1 : 0]) : '');
-    if (d.id === 'hyper') { beep(200, .5, 'sawtooth', .12, 900); beep(90, 1.6, 'sawtooth', .07, 700); shake = Math.max(shake, .35); flash = .3; flashColor = '255, 170, 80'; }
+    if (d.id === 'hyper') { if (!boss) pop(player.x, player.y - 50, 'Vitesse lumière !', '#ffb45a'); beep(200, .5, 'sawtooth', .12, 900); beep(90, 1.6, 'sawtooth', .07, 700); shake = Math.max(shake, .35); flash = .3; flashColor = '255, 170, 80'; }
     else if (d.id === 'temps') { beep(600, .6, 'sine', .14, -450); flash = .25; flashColor = '122, 216, 255'; }
     else if (d.id === 'aimant') { beep(330, .3, 'triangle', .12, 330); }
     else if (d.id === 'laser') { beep(900, .5, 'square', .07, -500); }
@@ -14570,7 +14570,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // distance parcourue (trophées « Grand voyage ») : comptée par paquets de 5 secondes de vol
     volAcc += dt; if (volAcc >= 5) { stats.vol += Math.round(volAcc); volAcc = 0; statsDirty = true; checkTrophies(); }
     // le chrono du niveau s'arrête tant que le boss est en vie
-    if (!boss && !(bonusT > 0)) lvT += dt;
+    // pendant l'hyperpropulsion, la fusée file 3 fois plus vite dans le niveau : on en saute une partie
+    const warpRun = [power, duo && p2 ? power2 : null].some(pw => pw && pw.active > 0 && pw.def.id === 'hyper');
+    if (!boss && !(bonusT > 0)) lvT += dt * (warpRun ? 3 : 1);
     if (lvT >= levelSecs()) {
       lvT = 0; level++; updateHud(); setTheme(level);
       // niveau fini sans perdre de vie (trophées « Vol sans faute »)
@@ -14596,7 +14598,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     for (const pw of [power, duo && p2 ? power2 : null]) {
       if (!pw) continue;
       if (pw.active > 0) pw.active = Math.max(0, pw.active - dt);
-      if (pw.cd > 0) pw.cd = Math.max(0, pw.cd - dt);
+      // l'énergie de l'hyperpropulsion ne se recharge qu'une fois le pouvoir fini
+      if (pw.cd > 0 && !(pw.active > 0 && pw.def.id === 'hyper')) {
+        pw.cd = Math.max(0, pw.cd - dt);
+        // hyperpropulsion : on prévient quand l'énergie est de nouveau pleine
+        if (pw.cd <= 0 && pw.def.id === 'hyper') { const pl = pw === power ? player : p2; if (pl && !pl.ko) pop(pl.x, pl.y - 44, 'Énergie pleine !', '#ffd86b'); beep(660, .12, 'triangle', .08, 440); setTimeout(() => beep(990, .18, 'triangle', .08), 110); }
+      }
     }
     // les pouvoirs en cours, fusée par fusée (le gel et le ralenti du temps profitent à toute l'équipe)
     const pwPairs = [[player, power]];
@@ -15227,6 +15234,22 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function drawPowAura(t) {
     const on = power.active > 0, pid = power.def.id;
     drawSoloPow(t);
+    // hyperpropulsion : jauge d'énergie sous la fusée (se vide pendant le pouvoir, se remplit pendant la recharge)
+    if (pid === 'hyper' && (on || power.cd > 0) && !player.ko) {
+      const e = on ? power.active / power.def.dur : 1 - power.cd / power.maxCd;
+      const bw = 56, bh = 7, bx = player.x - bw / 2, by = player.y + 40;
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 8, 30, .7)'; ctx.strokeStyle = on ? '#ffb45a' : 'rgba(255, 216, 107, .7)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 5); ctx.fill(); ctx.stroke();
+      const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+      gr.addColorStop(0, '#ff7b2a'); gr.addColorStop(1, '#ffd86b');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.roundRect(bx, by, Math.max(2, bw * e), bh, 3); ctx.fill();
+      // petit éclair devant la jauge
+      ctx.fillStyle = on ? '#fff2c0' : '#ffd86b'; ctx.beginPath();
+      const lx = bx - 12, ly = by - 3;
+      ctx.moveTo(lx + 5, ly); ctx.lineTo(lx, ly + 7); ctx.lineTo(lx + 4, ly + 7); ctx.lineTo(lx + 2, ly + 13); ctx.lineTo(lx + 8, ly + 5); ctx.lineTo(lx + 4, ly + 5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
     if (on && pid === 'hyper') {
       // montée en puissance au début, extinction sur la dernière seconde
       const k = Math.min(1, (power.def.dur - power.active) / 1.2) * Math.min(1, power.active / .9);
