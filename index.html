@@ -9211,26 +9211,42 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // œil réaliste : globe humide ombré, iris strié, pupille qui suit la fusée, paupière qui fait de l'ombre en haut
   function realEye(it, x, y, r, pc = '#0b0820', white = '#ffffff', iris = null) {
-    const scl = white === '#ffffff' || white === '#f4efe4' || white === '#f8f2ff' ? '#f7f3ec' : white;
-    const irisCol = iris || (scl === '#f7f3ec' ? '#6a4a2a' : mixHex(scl, '#7a3a00', .35));
-    // creux sombre autour de l'œil
-    ctx.fillStyle = rgr(x, y, r * .8, r * 1.35, [[0, 'rgba(10, 0, 20, .45)'], [1, 'rgba(10, 0, 20, 0)']]); ctx.beginPath(); ctx.arc(x, y, r * 1.35, 0, 7); ctx.fill();
-    ctx.fillStyle = rgr(x, y, r * .1, r, [[0, scl], [.7, mixHex(scl, '#b8a8c8', .25)], [1, mixHex(scl, '#4a3a5a', .55)]], x - r * .3, y - r * .35);
+    const scl = white === '#ffffff' || white === '#f4efe4' || white === '#f8f2ff' ? '#f3ecdc' : white;
+    const hot = it.rage || (it.pw && it.pw.t < it.pw.warn);
+    const irisCol = iris || (hot ? '#ff3a1a' : scl === '#f3ecdc' ? '#c8a020' : mixHex(scl, '#ff5a00', .45));
+    // orbite creusée et cerne : l'œil paraît enfoncé et fatigué de rage
+    ctx.fillStyle = rgr(x, y + r * .15, r * .75, r * 1.55, [[0, 'rgba(8, 0, 14, .7)'], [1, 'rgba(8, 0, 14, 0)']]); ctx.beginPath(); ctx.arc(x, y + r * .15, r * 1.55, 0, 7); ctx.fill();
+    ctx.fillStyle = rgr(x, y, r * .1, r, [[0, scl], [.65, mixHex(scl, '#c8b0a0', .3)], [1, mixHex(scl, '#5a2a30', .6)]], x - r * .3, y - r * .35);
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-    // petits vaisseaux sanguins sur un œil blanc
-    if (scl === '#f7f3ec') { ctx.strokeStyle = 'rgba(200, 60, 80, .25)'; ctx.lineWidth = .4; ctx.beginPath(); for (const a of [.3, 2.6, 3.8]) { ctx.moveTo(x + Math.cos(a) * r * .95, y + Math.sin(a) * r * .95); ctx.lineTo(x + Math.cos(a + .2) * r * .6, y + Math.sin(a + .2) * r * .6); } ctx.stroke(); }
-    const dx = player.x - (it.x + x), dy = player.y - (it.y + y), d = Math.hypot(dx, dy) || 1, px = x + dx / d * r * .38, py = y + dy / d * r * .38, ir = r * .58;
+    // veines rouges qui partent du bord et se ramifient (plus nombreuses en colère)
+    if (r > 3.5) {
+      ctx.strokeStyle = hot ? 'rgba(220, 20, 40, .65)' : 'rgba(200, 40, 60, .42)'; ctx.lineWidth = Math.max(.3, r * .045); ctx.lineCap = 'round'; ctx.beginPath();
+      const nv = hot ? 9 : 6;
+      for (let i = 0; i < nv; i++) {
+        const a = i / nv * 6.28 + .3, x0 = x + Math.cos(a) * r * .97, y0 = y + Math.sin(a) * r * .97, xm = x + Math.cos(a + .25) * r * .72, ym = y + Math.sin(a + .25) * r * .72;
+        ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x + Math.cos(a - .1) * r * .85, y + Math.sin(a - .1) * r * .85, xm, ym);
+        ctx.moveTo(x + Math.cos(a + .1) * r * .85, y + Math.sin(a + .1) * r * .85); ctx.lineTo(x + Math.cos(a + .45) * r * .66, y + Math.sin(a + .45) * r * .66);
+      }
+      ctx.stroke();
+    }
+    const dx = player.x - (it.x + x), dy = player.y - (it.y + y), d = Math.hypot(dx, dy) || 1, px = x + dx / d * r * .36, py = y + dy / d * r * .36, ir = r * .6;
     ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip();
-    ctx.fillStyle = rgr(px, py, ir * .2, ir, [[0, mixHex(irisCol, '#ffe9a0', .45)], [.6, irisCol], [1, mixHex(irisCol, '#000000', .6)]]); ctx.beginPath(); ctx.arc(px, py, ir, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(0, 0, 0, .25)'; ctx.lineWidth = .35; ctx.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; ctx.moveTo(px + Math.cos(a) * ir * .4, py + Math.sin(a) * ir * .4); ctx.lineTo(px + Math.cos(a) * ir * .95, py + Math.sin(a) * ir * .95); } ctx.stroke();
-    ctx.fillStyle = pc; ctx.beginPath(); ctx.arc(px, py, ir * .48, 0, 7); ctx.fill();
-    // ombre de la paupière en haut
-    ctx.fillStyle = lgr(0, y - r, 0, y - r * .2, [[0, 'rgba(20, 0, 30, .55)'], [1, 'rgba(20, 0, 30, 0)']]); ctx.fillRect(x - r, y - r, r * 2, r);
+    // iris qui brille de l'intérieur, cerclé de noir, avec des stries
+    ctx.fillStyle = rgr(px, py, ir * .15, ir, [[0, mixHex(irisCol, '#fff6a0', .55)], [.55, irisCol], [.88, mixHex(irisCol, '#2a0000', .55)], [1, '#0a0004']]); ctx.beginPath(); ctx.arc(px, py, ir, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(30, 0, 0, .35)'; ctx.lineWidth = .35; ctx.beginPath(); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; ctx.moveTo(px + Math.cos(a) * ir * .32, py + Math.sin(a) * ir * .32); ctx.lineTo(px + Math.cos(a + .08) * ir * .92, py + Math.sin(a + .08) * ir * .92); } ctx.stroke();
+    // pupille fendue de prédateur (elle s'ouvre un peu plus quand il prépare un coup)
+    const pw = ir * (hot ? .22 : .16);
+    ctx.fillStyle = pc === '#ff4f6d' ? '#2a0008' : pc; ctx.beginPath(); ctx.ellipse(px, py, pw, ir * .82, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 200, 80, .25)'; ctx.beginPath(); ctx.ellipse(px, py, pw * 2.2, ir * .9, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = pc === '#ff4f6d' ? '#2a0008' : pc; ctx.beginPath(); ctx.ellipse(px, py, pw, ir * .82, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = lgr(0, y - r, 0, y - r * .1, [[0, 'rgba(20, 0, 20, .7)'], [1, 'rgba(20, 0, 20, 0)']]); ctx.fillRect(x - r, y - r, r * 2, r);
     ctx.restore();
-    // reflet humide (fenêtre de lumière) et petit reflet secondaire
-    ctx.fillStyle = 'rgba(255, 255, 255, .92)'; ctx.beginPath(); ctx.ellipse(px - ir * .35, py - ir * .42, ir * .26, ir * .18, -.5, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, .5)'; ctx.beginPath(); ctx.arc(px + ir * .35, py + ir * .3, ir * .09, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(20, 0, 30, .55)'; ctx.lineWidth = Math.max(.6, r * .1); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+    if (hot) glowAt(px, py, ir * 1.4, '#ff3a1a', .35);
+    ctx.fillStyle = 'rgba(255, 255, 255, .92)'; ctx.beginPath(); ctx.ellipse(px - ir * .4, py - ir * .45, ir * .22, ir * .14, -.5, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, .45)'; ctx.beginPath(); ctx.arc(px + ir * .38, py + ir * .32, ir * .08, 0, 7); ctx.fill();
+    // bord humide rougi en bas de l'œil
+    ctx.strokeStyle = 'rgba(180, 30, 50, .55)'; ctx.lineWidth = Math.max(.5, r * .1); ctx.beginPath(); ctx.arc(x, y, r * .98, .35, Math.PI - .35); ctx.stroke();
+    ctx.strokeStyle = 'rgba(20, 0, 30, .7)'; ctx.lineWidth = Math.max(.6, r * .1); ctx.beginPath(); ctx.arc(x, y, r, Math.PI + .2, -.2); ctx.stroke();
   }
   function shine(x, y, rx, ry, rot, a = .6) { ctx.fillStyle = `rgba(255, 255, 255, ${a})`; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, 7); ctx.fill(); }
   // une dent plate (peigne des boss en gelée)
@@ -9260,19 +9276,25 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     return { blink, hurt: it.hitT > 0 ? 1 : 0, rage: it.rage ? 1 : 0, power: it.pw && it.pw.t < it.pw.warn ? 1 : 0 };
   }
   // une dent qui a du volume : émail clair sur la gauche, ombre à droite, pointe un peu transparente, petite ligne d'usure
-  function fang(x0, y0, x1, y1, tx, ty, col = '#fff6e6') {
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + tx) / 2 - (x1 - x0) * .15, (y0 + ty) / 2, tx, ty); ctx.quadraticCurveTo((x1 + tx) / 2 + (x1 - x0) * .15, (y1 + ty) / 2, x1, y1); ctx.closePath();
-    ctx.fillStyle = lgr(x0, 0, x1, 0, [[0, mixHex(col, '#ffffff', .5)], [.45, col], [1, mixHex(col, '#7a6050', .45)]]); ctx.fill();
-    ctx.fillStyle = lgr(0, y0, 0, ty, [[0, 'rgba(120, 30, 40, .35)'], [.3, 'rgba(120, 30, 40, 0)'], [1, 'rgba(255, 255, 255, 0)']]); ctx.fill();
-    ctx.strokeStyle = 'rgba(70, 40, 30, .55)'; ctx.lineWidth = .6; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 255, 255, .8)'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(x0 + (x1 - x0) * .28, y0 + (ty - y0) * .15); ctx.lineTo(x0 + (x1 - x0) * .38 + (tx - x0) * .2, y0 + (ty - y0) * .6); ctx.stroke();
+  function fang(x0, y0, x1, y1, tx, ty, col = '#fff6e6', chip = 0) {
+    const w = x1 - x0, h = ty - (y0 + y1) / 2, ex = tx + (chip ? w * .18 : 0), ey = ty - (chip ? h * .22 : 0);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.bezierCurveTo(x0 + w * .05, y0 + h * .45, tx - w * .12, ty - h * .2, tx, ty);
+    if (chip) ctx.lineTo(ex, ey);
+    ctx.bezierCurveTo(tx + w * .3, ty - h * .35, x1 - w * .02, y1 + h * .3, x1, y1); ctx.closePath();
+    ctx.fillStyle = lgr(x0, 0, x1, 0, [[0, mixHex(col, '#ffffff', .55)], [.4, col], [1, mixHex(col, '#6a5040', .5)]]); ctx.fill();
+    // base jaunie et un peu sale, pointe claire
+    ctx.fillStyle = lgr(0, y0, 0, ty, [[0, 'rgba(150, 110, 30, .55)'], [.35, 'rgba(180, 150, 60, .15)'], [.8, 'rgba(255, 255, 255, 0)'], [1, 'rgba(255, 255, 255, .5)']]); ctx.fill();
+    ctx.strokeStyle = 'rgba(60, 30, 20, .7)'; ctx.lineWidth = .55; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, .9)'; ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(x0 + w * .3, y0 + h * .1); ctx.quadraticCurveTo(x0 + w * .3, y0 + h * .5, tx - w * .05, ty - h * .2); ctx.stroke();
+    if (Math.abs(w) > 3) { ctx.strokeStyle = 'rgba(80, 50, 30, .5)'; ctx.lineWidth = .4; ctx.beginPath(); ctx.moveTo(x0 + w * .62, y0 + h * .15); ctx.lineTo(x0 + w * .55, y0 + h * .4); ctx.lineTo(x0 + w * .64, y0 + h * .55); ctx.stroke(); }
   }
   // rangée de dents entre deux points (haut : pointes vers le bas, bas : pointes vers le haut), un peu irrégulières
   function teethRow(x0, x1, y, n, h, up = false, col, seed = 1) {
     const w = (x1 - x0) / n;
     for (let i = 0; i < n; i++) {
-      const hh = h * (.75 + seeded(seed + i) * .45) * (i === 0 || i === n - 1 ? .7 : 1), a = x0 + i * w + w * .06, b = a + w * .88, m = (a + b) / 2 + (seeded(seed + i + 9) - .5) * w * .2;
-      fang(a, y, b, y, m, up ? y - hh : y + hh, col);
+      const canine = n > 3 && (i === 1 || i === n - 2), edge = i === 0 || i === n - 1;
+      const hh = h * (.7 + seeded(seed + i) * .5) * (canine ? 1.65 : edge ? .6 : 1), a = x0 + i * w + w * .04, b = a + w * .92, m = (a + b) / 2 + (seeded(seed + i + 9) - .5) * w * .3;
+      fang(a, y, b, y, m, up ? y - hh : y + hh, col, !canine && seeded(seed + i + 17) < .22 ? 1 : 0);
     }
   }
   // l'intérieur d'une bouche : gorge très sombre au fond, gencives rouges au bord, langue en volume, filet de salive brillant
@@ -9296,34 +9318,55 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // paupière de la couleur du monstre : elle couvre le haut de l'œil (plus quand il cligne, plisse ou se fâche), avec des cils
   function eyeLid(x, y, r, skin, m, side = 1, lash = true) {
-    const shut = m.blink ? 1 : m.hurt ? .7 : m.rage ? .38 : m.power ? .05 : .22, tilt = (m.rage ? .45 : m.hurt ? -.15 : 0) * side;
+    const shut = m.blink ? 1 : m.hurt ? .7 : m.rage ? .42 : m.power ? .12 : .3, tilt = (m.rage ? .55 : m.hurt ? -.1 : .3) * side;
     ctx.save(); ctx.beginPath(); ctx.arc(x, y, r + .6, 0, 7); ctx.clip();
     ctx.translate(x, y); ctx.rotate(tilt);
     const ly = -r + shut * r * 2;
-    ctx.fillStyle = lgr(0, -r, 0, ly, [[0, mixHex(skin, '#ffffff', .2)], [1, skin]]); ctx.fillRect(-r * 1.5, -r * 1.5, r * 3, ly + r * 1.5);
-    ctx.fillStyle = 'rgba(0, 0, 0, .35)'; ctx.fillRect(-r * 1.5, ly, r * 3, Math.max(.8, r * .14));
+    ctx.fillStyle = lgr(0, -r, 0, ly, [[0, mixHex(skin, '#ffffff', .15)], [.7, skin], [1, mixHex(skin, '#000000', .3)]]); ctx.fillRect(-r * 1.5, -r * 1.5, r * 3, ly + r * 1.5);
+    ctx.fillStyle = 'rgba(0, 0, 0, .45)'; ctx.fillRect(-r * 1.5, ly, r * 3, Math.max(1, r * .2));
     if (m.hurt || m.blink) { ctx.fillStyle = skin; ctx.fillRect(-r * 1.5, r * (1 - (m.blink ? 1 : .35)), r * 3, r * 2); }
     ctx.restore();
-    // bord de la paupière et cils
+    // cerne sombre sous l'œil
+    ctx.strokeStyle = 'rgba(40, 0, 40, .35)'; ctx.lineWidth = Math.max(1, r * .28); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y + r * .15, r * 1.12, .5, Math.PI - .5); ctx.stroke();
     ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
     const ly2 = -r + shut * r * 2, half = Math.sqrt(Math.max(0, r * r - ly2 * ly2));
-    ctx.strokeStyle = mixHex(skin, '#000000', .55); ctx.lineWidth = Math.max(.8, r * .16); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-half, ly2); ctx.quadraticCurveTo(0, ly2 + r * .08, half, ly2); ctx.stroke();
-    if (lash && r > 3.5) { ctx.lineWidth = Math.max(.5, r * .08); ctx.beginPath(); for (let i = 0; i < 5; i++) { const u = (i + .5) / 5 * 2 - 1, lx = u * half; ctx.moveTo(lx, ly2); ctx.lineTo(lx * 1.25, ly2 - r * (.3 + (1 - Math.abs(u)) * .15)); } ctx.stroke(); }
+    ctx.strokeStyle = mixHex(skin, '#000000', .6); ctx.lineWidth = Math.max(.9, r * .18);
+    ctx.beginPath(); ctx.moveTo(-half, ly2); ctx.quadraticCurveTo(0, ly2 + r * .1, half, ly2); ctx.stroke();
+    if (lash && r > 3.5) {
+      // cils du haut : fins, effilés, recourbés vers l'extérieur, plus longs au milieu
+      const n = r > 7 ? 11 : 8;
+      ctx.fillStyle = '#0a0410';
+      for (let i = 0; i < n; i++) {
+        const u = (i + .5) / n * 2 - 1, lx = u * half * .95, L = r * (.32 + (1 - Math.abs(u)) * .28), a = -Math.PI / 2 + u * .9, bx = lx, by = ly2 + r * .02;
+        const tx = bx + Math.cos(a) * L, ty = by + Math.sin(a) * L, cxp = bx + Math.cos(a - .5 * Math.sign(u || 1)) * L * .6, cyp = by + Math.sin(a - .5 * Math.sign(u || 1)) * L * .6, wb = Math.max(.35, r * .05);
+        ctx.beginPath(); ctx.moveTo(bx - wb, by); ctx.quadraticCurveTo(cxp, cyp, tx + u * L * .25, ty - L * .12); ctx.quadraticCurveTo(cxp + wb * .6, cyp + wb, bx + wb, by); ctx.closePath(); ctx.fill();
+      }
+      // cils du bas : courts et clairsemés
+      ctx.strokeStyle = 'rgba(10, 4, 16, .8)'; ctx.lineWidth = Math.max(.3, r * .04); ctx.beginPath();
+      for (let i = 0; i < 5; i++) { const a = Math.PI * (.25 + i * .125), bx = Math.cos(a) * r, by = Math.sin(a) * r; ctx.moveTo(bx, by); ctx.lineTo(bx * 1.18, by * 1.22); }
+      ctx.stroke();
+    }
     ctx.restore();
   }
   // sourcil : touffe de laine (feutrine), arête taillée (bois) ou bourrelet brillant (gelée) ; il se fronce en colère
   function brow(x, y, len, skin, mat, m, side = 1) {
-    const ang = (m.rage ? .45 : m.hurt ? -.25 : m.power ? -.2 : 0) * side, lift = m.power ? -2 : m.hurt ? -1 : 0;
+    const ang = (m.rage ? .55 : m.hurt ? -.2 : m.power ? -.15 : .3) * side, lift = m.power ? -2 : m.hurt ? -1 : 1;
     ctx.save(); ctx.translate(x, y + lift); ctx.rotate(ang); ctx.lineCap = 'round';
+    // ombre que le sourcil jette sur l'œil
+    ctx.fillStyle = rgr(0, 3, 0, len * .6, [[0, 'rgba(10, 0, 20, .35)'], [1, 'rgba(10, 0, 20, 0)']]); ctx.beginPath(); ctx.ellipse(0, 3, len * .6, len * .25, 0, 0, 7); ctx.fill();
     if (mat === 'felt') {
-      for (let i = 0; i < 9; i++) { const u = i / 8 - .5; ctx.strokeStyle = i % 2 ? mixHex(skin, '#000000', .55) : mixHex(skin, '#000000', .35); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(u * len, 1); ctx.lineTo(u * len * 1.1 + 1.5, -2 - (1 - Math.abs(u) * 2) * 2); ctx.stroke(); }
+      // touffe de laine emmêlée : des brins de longueurs et d'angles différents, plus épais au milieu
+      for (let i = 0; i < 22; i++) {
+        const q = seeded(i * 3.1 + len), u = (i / 21 - .5) + (q - .5) * .08, hgt = (1.6 + (1 - Math.abs(u) * 2) * 3) * (.7 + seeded(i + 40.7) * .6), bend = (seeded(i + 80.3) - .3) * 3;
+        ctx.strokeStyle = mixHex(skin, '#000000', .35 + seeded(i + 11.9) * .35); ctx.lineWidth = .6 + seeded(i + 5.5) * .7;
+        ctx.beginPath(); ctx.moveTo(u * len, 1.6); ctx.quadraticCurveTo(u * len + 1.5 + bend * .4, -hgt * .45, u * len + 3.5 + bend, -hgt * .6); ctx.stroke();
+      }
     } else if (mat === 'wood') {
-      ctx.fillStyle = mixHex(skin, '#000000', .35); ctx.beginPath(); ctx.moveTo(-len / 2, 1.5); ctx.lineTo(len / 2, 1.5); ctx.lineTo(len / 2 - 2, -2.5); ctx.lineTo(-len / 2 + 2, -2.5); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 240, 210, .55)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-len / 2 + 2, -2.5); ctx.lineTo(len / 2 - 2, -2.5); ctx.stroke();
+      ctx.fillStyle = mixHex(skin, '#000000', .45); ctx.beginPath(); ctx.moveTo(-len / 2, 2); ctx.lineTo(len / 2, 2); ctx.lineTo(len / 2 - 2, -3); ctx.lineTo(-len / 2 + 2, -3); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 240, 210, .55)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-len / 2 + 2, -3); ctx.lineTo(len / 2 - 2, -3); ctx.stroke();
     } else {
-      ctx.fillStyle = lgr(0, -3, 0, 3, [[0, mixHex(skin, '#ffffff', .45)], [1, mixHex(skin, '#200040', .35)]]); ctx.beginPath(); ctx.ellipse(0, 0, len / 2, 2.6, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, .6)'; ctx.beginPath(); ctx.ellipse(-len * .12, -1, len * .25, .8, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = lgr(0, -3, 0, 3, [[0, mixHex(skin, '#ffffff', .4)], [1, mixHex(skin, '#200040', .5)]]); ctx.beginPath(); ctx.ellipse(0, 0, len / 2, 3, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, .6)'; ctx.beginPath(); ctx.ellipse(-len * .12, -1.2, len * .25, .8, 0, 0, 7); ctx.fill();
     }
     ctx.restore();
   }
