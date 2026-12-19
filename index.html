@@ -9253,6 +9253,85 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   const limbF = (...a) => limb(...a.slice(0, 9), 'felt', a[0] * 7 + a[1]), limbW = (...a) => limb(...a.slice(0, 9), 'wood', a[0] * 7 + a[1]), limbG = (...a) => limb(...a.slice(0, 9), 'gloss', 1);
   const C_GLOSS = ['#c58aff', '#7b3fd6'];
+  // ===== visages de l'Autre mode : bouches profondes, vraies dents, paupières, sourcils, joues, expressions =====
+  // humeur du boss : 0 calme, il cligne de temps en temps ; touché il plisse les yeux ; en colère les sourcils se froncent ; pendant son pouvoir il écarquille
+  function clMood(it) {
+    const blink = Math.sin(it.t * .9 + (it.idx || 0) * 2) > .985 ? 1 : 0;
+    return { blink, hurt: it.hitT > 0 ? 1 : 0, rage: it.rage ? 1 : 0, power: it.pw && it.pw.t < it.pw.warn ? 1 : 0 };
+  }
+  // une dent qui a du volume : émail clair sur la gauche, ombre à droite, pointe un peu transparente, petite ligne d'usure
+  function fang(x0, y0, x1, y1, tx, ty, col = '#fff6e6') {
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + tx) / 2 - (x1 - x0) * .15, (y0 + ty) / 2, tx, ty); ctx.quadraticCurveTo((x1 + tx) / 2 + (x1 - x0) * .15, (y1 + ty) / 2, x1, y1); ctx.closePath();
+    ctx.fillStyle = lgr(x0, 0, x1, 0, [[0, mixHex(col, '#ffffff', .5)], [.45, col], [1, mixHex(col, '#7a6050', .45)]]); ctx.fill();
+    ctx.fillStyle = lgr(0, y0, 0, ty, [[0, 'rgba(120, 30, 40, .35)'], [.3, 'rgba(120, 30, 40, 0)'], [1, 'rgba(255, 255, 255, 0)']]); ctx.fill();
+    ctx.strokeStyle = 'rgba(70, 40, 30, .55)'; ctx.lineWidth = .6; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, .8)'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(x0 + (x1 - x0) * .28, y0 + (ty - y0) * .15); ctx.lineTo(x0 + (x1 - x0) * .38 + (tx - x0) * .2, y0 + (ty - y0) * .6); ctx.stroke();
+  }
+  // rangée de dents entre deux points (haut : pointes vers le bas, bas : pointes vers le haut), un peu irrégulières
+  function teethRow(x0, x1, y, n, h, up = false, col, seed = 1) {
+    const w = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) {
+      const hh = h * (.75 + seeded(seed + i) * .45) * (i === 0 || i === n - 1 ? .7 : 1), a = x0 + i * w + w * .06, b = a + w * .88, m = (a + b) / 2 + (seeded(seed + i + 9) - .5) * w * .2;
+      fang(a, y, b, y, m, up ? y - hh : y + hh, col);
+    }
+  }
+  // l'intérieur d'une bouche : gorge très sombre au fond, gencives rouges au bord, langue en volume, filet de salive brillant
+  function mouthIn(path, cx, cy, rx, ry, opt = {}) {
+    ctx.save(); ctx.beginPath(); path(); ctx.fillStyle = rgr(cx, cy + ry * .2, 0, Math.max(rx, ry) * 1.1, [[0, '#050006'], [.55, '#2a0418'], [1, opt.gum || '#8a1a3a']]); ctx.fill();
+    ctx.clip();
+    if (opt.tongue !== false) {
+      const tw = rx * .55, ty = cy + ry * .55;
+      ctx.fillStyle = rgr(cx + rx * .1, ty, 1, tw, [[0, '#ff8aa8'], [.6, '#d8405e'], [1, '#6a0a24']], cx, ty - ry * .3);
+      ctx.beginPath(); ctx.ellipse(cx + rx * .1, ty, tw, Math.max(2, ry * .55), 0, Math.PI, 0); ctx.lineTo(cx + rx * .1 + tw, ty + ry); ctx.lineTo(cx + rx * .1 - tw, ty + ry); ctx.fill();
+      ctx.strokeStyle = 'rgba(90, 0, 30, .5)'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(cx + rx * .1, ty - ry * .45); ctx.lineTo(cx + rx * .1, ty + ry * .3); ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 220, 230, .5)'; ctx.beginPath(); ctx.ellipse(cx - tw * .2, ty - ry * .3, tw * .3, Math.max(.8, ry * .12), 0, 0, 7); ctx.fill();
+    }
+    // ombre portée par la lèvre du haut
+    ctx.fillStyle = lgr(0, cy - ry, 0, cy, [[0, 'rgba(0, 0, 0, .7)'], [1, 'rgba(0, 0, 0, 0)']]); ctx.fillRect(cx - rx * 1.2, cy - ry * 1.2, rx * 2.4, ry * 1.2);
+    if (opt.drool !== false && ry > 3) { ctx.strokeStyle = 'rgba(230, 240, 255, .55)'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(cx - rx * .4, cy - ry * .7); ctx.quadraticCurveTo(cx - rx * .35, cy + ry * .1, cx - rx * .3, cy + ry * .8); ctx.stroke(); }
+    ctx.restore();
+    // lèvre : un liseré sombre et un reflet humide en bas
+    ctx.strokeStyle = 'rgba(30, 0, 20, .7)'; ctx.lineWidth = 1.2; ctx.beginPath(); path(); ctx.stroke();
+    if (opt.wet !== false) { ctx.strokeStyle = 'rgba(255, 255, 255, .35)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.ellipse(cx, cy + ry * .2, rx * .8, ry * 1.1, 0, .5, Math.PI - .5); ctx.stroke(); }
+  }
+  // paupière de la couleur du monstre : elle couvre le haut de l'œil (plus quand il cligne, plisse ou se fâche), avec des cils
+  function eyeLid(x, y, r, skin, m, side = 1, lash = true) {
+    const shut = m.blink ? 1 : m.hurt ? .7 : m.rage ? .38 : m.power ? .05 : .22, tilt = (m.rage ? .45 : m.hurt ? -.15 : 0) * side;
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, r + .6, 0, 7); ctx.clip();
+    ctx.translate(x, y); ctx.rotate(tilt);
+    const ly = -r + shut * r * 2;
+    ctx.fillStyle = lgr(0, -r, 0, ly, [[0, mixHex(skin, '#ffffff', .2)], [1, skin]]); ctx.fillRect(-r * 1.5, -r * 1.5, r * 3, ly + r * 1.5);
+    ctx.fillStyle = 'rgba(0, 0, 0, .35)'; ctx.fillRect(-r * 1.5, ly, r * 3, Math.max(.8, r * .14));
+    if (m.hurt || m.blink) { ctx.fillStyle = skin; ctx.fillRect(-r * 1.5, r * (1 - (m.blink ? 1 : .35)), r * 3, r * 2); }
+    ctx.restore();
+    // bord de la paupière et cils
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+    const ly2 = -r + shut * r * 2, half = Math.sqrt(Math.max(0, r * r - ly2 * ly2));
+    ctx.strokeStyle = mixHex(skin, '#000000', .55); ctx.lineWidth = Math.max(.8, r * .16); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-half, ly2); ctx.quadraticCurveTo(0, ly2 + r * .08, half, ly2); ctx.stroke();
+    if (lash && r > 3.5) { ctx.lineWidth = Math.max(.5, r * .08); ctx.beginPath(); for (let i = 0; i < 5; i++) { const u = (i + .5) / 5 * 2 - 1, lx = u * half; ctx.moveTo(lx, ly2); ctx.lineTo(lx * 1.25, ly2 - r * (.3 + (1 - Math.abs(u)) * .15)); } ctx.stroke(); }
+    ctx.restore();
+  }
+  // sourcil : touffe de laine (feutrine), arête taillée (bois) ou bourrelet brillant (gelée) ; il se fronce en colère
+  function brow(x, y, len, skin, mat, m, side = 1) {
+    const ang = (m.rage ? .45 : m.hurt ? -.25 : m.power ? -.2 : 0) * side, lift = m.power ? -2 : m.hurt ? -1 : 0;
+    ctx.save(); ctx.translate(x, y + lift); ctx.rotate(ang); ctx.lineCap = 'round';
+    if (mat === 'felt') {
+      for (let i = 0; i < 9; i++) { const u = i / 8 - .5; ctx.strokeStyle = i % 2 ? mixHex(skin, '#000000', .55) : mixHex(skin, '#000000', .35); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(u * len, 1); ctx.lineTo(u * len * 1.1 + 1.5, -2 - (1 - Math.abs(u) * 2) * 2); ctx.stroke(); }
+    } else if (mat === 'wood') {
+      ctx.fillStyle = mixHex(skin, '#000000', .35); ctx.beginPath(); ctx.moveTo(-len / 2, 1.5); ctx.lineTo(len / 2, 1.5); ctx.lineTo(len / 2 - 2, -2.5); ctx.lineTo(-len / 2 + 2, -2.5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 240, 210, .55)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-len / 2 + 2, -2.5); ctx.lineTo(len / 2 - 2, -2.5); ctx.stroke();
+    } else {
+      ctx.fillStyle = lgr(0, -3, 0, 3, [[0, mixHex(skin, '#ffffff', .45)], [1, mixHex(skin, '#200040', .35)]]); ctx.beginPath(); ctx.ellipse(0, 0, len / 2, 2.6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, .6)'; ctx.beginPath(); ctx.ellipse(-len * .12, -1, len * .25, .8, 0, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // joues roses diffuses, et petites narines
+  function cheek(x, y, r, a = .35) { ctx.fillStyle = rgr(x, y, 0, r, [[0, `rgba(255, 90, 140, ${a})`], [1, 'rgba(255, 90, 140, 0)']]); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  function nostrils(x, y, gap, r = 1.2) { for (const s of [-1, 1]) { ctx.fillStyle = 'rgba(20, 0, 20, .7)'; ctx.beginPath(); ctx.ellipse(x + s * gap, y, r, r * .7, s * .4, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255, 255, 255, .25)'; ctx.beginPath(); ctx.ellipse(x + s * gap - .3, y - r * .7, r * .8, r * .3, 0, 0, 7); ctx.fill(); } }
+  // reflet de larme ou de sueur quand il est très abîmé
+  function sweat(it, x, y) { if (!(it.maxHp > 0) || it.hp / it.maxHp > .35) return; const q = (it.t * .6) % 1; ctx.globalAlpha = 1 - q; ctx.fillStyle = rgr(x, y + q * 10, 0, 2.6, [[0, '#ffffff'], [1, '#7ac8ff']], x - .8, y + q * 10 - 1); ctx.beginPath(); ctx.moveTo(x, y + q * 10 - 3.5); ctx.quadraticCurveTo(x + 2.4, y + q * 10 + 1, x, y + q * 10 + 2.2); ctx.quadraticCurveTo(x - 2.4, y + q * 10 + 1, x, y + q * 10 - 3.5); ctx.fill(); ctx.globalAlpha = 1; }
   const CLASSIC_BOSSES = [
     { id: 'c_asterie', name: 'Astérie Quatre-Yeux', place: 'Autoroute stellaire', col: '#b06bff', r: 44, stage: 0,
       quote: 'Quatre yeux, cinq bras… et zéro pitié !', desc: 'Tourne sur elle-même et lance des étoiles par ses cinq bras.',
@@ -9262,7 +9341,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.aimT <= 0) { aimed(it.x, it.y, 250 * bs, '#ffd86b', 5); it.aimT = 1.6; }
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const sp = it.spin || 0, arm = k => { const a = sp * .25 + k / 5 * Math.PI * 2 - Math.PI / 2, w = Math.sin(it.t * 3 + k) * .12 * wob; return [a + w, 52 + Math.sin(it.t * 2.4 + k * 1.3) * 4 * wob]; };
         const path = () => {
           const P = [];
@@ -9275,10 +9354,14 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         feltFill(path, '#c08cf0', '#4a1f86', 46, 11);
         // les quatre yeux colorés et le sourire
         for (const [x, y, r, ring] of [[-12, -14, 7, '#7dff8a'], [12, -14, 7, '#ff6ad5'], [-2, 2, 6.4, '#ff6ad5'], [16, 4, 5.6, '#ffb84a']]) {
-          ellS(x, y, r * 1.4, r * 1.4, ring); realEye(it, x, y, r, '#0b0820', '#ffe27a');
+          ellS(x, y, r * 1.4, r * 1.4, ring); realEye(it, x, y, r, '#0b0820', '#ffe27a'); eyeLid(x, y, r, '#b07ae0', m, x < 0 ? -1 : 1);
         }
-        ctx.fillStyle = '#2a0a30'; ctx.beginPath(); ctx.moveTo(-10, 14); ctx.quadraticCurveTo(0, 30, 12, 15); ctx.quadraticCurveTo(0, 20, -10, 14); ctx.fill();
-        ellS(2, 21, 4, 2.4, '#ff7aa8');
+        brow(-12, -25, 11, '#b07ae0', 'felt', m, -1); brow(12, -25, 11, '#b07ae0', 'felt', m, 1);
+        cheek(-22, 10, 7); cheek(26, 14, 6);
+        const om = m.power || m.rage ? 4 : 0;
+        mouthIn(() => { ctx.moveTo(-11, 14); ctx.quadraticCurveTo(0, 30 + om, 13, 15); ctx.quadraticCurveTo(0, 19, -11, 14); }, 1, 19 + om * .3, 11, 4 + om * .4, { gum: '#a0306a' });
+        teethRow(-6, 8, 16.5, 4, 2.6, false, '#fff6e6', 3);
+        sweat(it, -24, -6);
       } },
     { id: 'c_arche', name: 'Arche Velue', place: 'Cité-anneau', col: '#3fc0a0', r: 44, stage: 1,
       quote: 'Je suis doux comme une chaussette… et aussi méchant !', desc: 'Son long cou plonge vers toi et crache des pelotes qui éclatent.',
@@ -9289,7 +9372,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.altT <= 0) { minions(it, 2, 50); it.altT = 5.5; }
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const nod = Math.sin(it.t * 1.6) * 4 * wob;
         // patte violette qui dépasse derrière
         limbF(-22, 18, -40, 4, -50, -18 + nod * .5, 12, 8, '#9a5ae0'); ellS(-50, -20 + nod * .5, 8, 5, '#b67cf0', -.6);
@@ -9298,7 +9381,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         limbF(14, -2, 40, -40, 10, -46 + nod, 22, 16, '#2ea88a');
         feltFill(() => { ctx.ellipse(10, -48 + nod, 16, 12, -.3, 0, 7); }, '#6af0d0', '#1a6a58', 16, 37, 10, -48 + nod);
         ellS(-6, 26, 5, 6, '#8fe06a'); shine(-7, 24, 2, 1.2, 0, .5);
-        realEye(it, 14, -52 + nod, 6, '#0b0820', '#ffd86b');
+        realEye(it, 14, -52 + nod, 6, '#0b0820', '#ffd86b'); eyeLid(14, -52 + nod, 6, '#5ad8b8', m, 1);
+        brow(13, -60 + nod, 11, '#3fc0a0', 'felt', m, 1);
+        nostrils(24, -50 + nod, 2, .9); cheek(4, -44 + nod, 5);
+        const oa = 2 + (m.power || m.rage ? 3 : Math.abs(Math.sin(it.t * 1.6)) * 1.2);
+        mouthIn(() => { ctx.moveTo(10, -42 + nod); ctx.quadraticCurveTo(18, -40 + nod - 1, 24, -43 + nod); ctx.quadraticCurveTo(18, -40 + nod + oa * 1.4, 10, -42 + nod); }, 17, -41.5 + nod + oa * .3, 7, oa * .6, { tongue: oa > 3 });
+        teethRow(12, 22, -42.2 + nod, 4, 1.8, false, '#fff6e6', 5);
+        sweat(it, 2, -54 + nod);
       } },
     { id: 'c_piquebec', name: 'Pique-Bec', place: 'Jardin quantique', col: '#ff5f9e', r: 42, stage: 2,
       quote: 'Pic ! Pic ! Pic ! Je vais te trouer la carlingue !', desc: 'Court d\'un bord à l\'autre et pique avec des aiguilles très rapides.',
@@ -9310,7 +9399,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.fireT <= 0) { ringO(it.x, it.y, 12, 130 * bs, it.t, '#ff5f9e', 6); it.fireT = 3; }
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const kick = Math.sin(it.t * 6) * 8 * wob;
         // jambes : une tendue, une repliée en crochet
         limbF(-8, 20, -24, 38, -38, 44, 14, 12, '#d8407e'); ellS(-42, 44, 10, 6, '#e8508c');
@@ -9319,7 +9408,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         // bec pointu et crête
         feltFill(() => { ctx.moveTo(-4, -40); ctx.lineTo(-24, -52); ctx.lineTo(-10, -32); ctx.closePath(); }, '#ff9ac8', '#a0204e', 20, 61, -10, -40);
         feltFill(() => { ctx.moveTo(4, -36); ctx.lineTo(30, -40); ctx.lineTo(12, -26); ctx.closePath(); }, '#ff9ac8', '#a0204e', 20, 71, 12, -34);
-        realEye(it, 0, -28, 5, '#0b0820', '#ffffff');
+        // bouche dans le creux entre les deux becs (elle s'ouvre quand il charge)
+        const ob = m.power || m.rage ? 3 : 1;
+        mouthIn(() => { ctx.moveTo(-6, -37); ctx.lineTo(-16, -42 - ob); ctx.lineTo(10, -33 + ob * .4); ctx.lineTo(-2, -33); ctx.closePath(); }, -4, -37, 8, 2 + ob, { tongue: false, wet: false });
+        ellS(-15, -46, 1.6, 1, '#4a0a20', -.5);
+        realEye(it, 0, -28, 5, '#0b0820', '#ffffff'); eyeLid(0, -28, 5, '#ff8cc0', m, 1);
+        brow(0, -35, 10, '#ff5f9e', 'felt', m, 1); cheek(10, -20, 5); sweat(it, 8, -34);
         // bouton jaune cousu sur le ventre
         pearl(-2, 4, 6, '#ffb84a'); strokeLine('rgba(80, 30, 0, .6)', 1, [[-4, 2], [0, 6]]);
       } },
@@ -9332,7 +9426,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.fireT <= 0) { for (let i = 0; i < 6; i++) shot(it.x - 30, it.y + 20, (i % 2 ? 1 : -1) * 90, 200 * bs, '#7ab8ff', 5, { ax: (i % 2 ? -1 : 1) * 260 }); it.fireT = 1.8; }
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const L = it.lunge > 0 ? Math.sin(Math.min(1, it.lunge) * Math.PI) * 14 : 0, bob = Math.sin(it.t * 2) * 3 * wob;
         // queue en pointe, deux gros pieds ronds
         limbF(-18, 20, -40, 28, -62, 36, 10, 1, '#6a8ccc');
@@ -9344,10 +9438,14 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         // tête : grande bouche pleine de dents pointues
         const hy = -48 + bob + L, open = 5 + (it.lunge > 0 ? 6 : Math.abs(Math.sin(it.t * 2.2)) * 3);
         feltFill(() => { blobPath([[-6, hy - 10], [16, hy - 12], [32, hy - 4], [30, hy + 6 + open], [8, hy + 10 + open], [-6, hy + 6]]); }, '#a8d4f8', '#2a5090', 22, 97, 10, hy);
-        ctx.fillStyle = '#3a0a20'; ctx.beginPath(); ctx.moveTo(6, hy + 2); ctx.lineTo(30, hy); ctx.lineTo(28, hy + 2 + open); ctx.lineTo(8, hy + 4 + open * .7); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#ffe9a8';
-        for (let i = 0; i < 5; i++) { const x = 9 + i * 4.4; poly('#ffe9a8', [[x, hy + 1.5], [x + 2.2, hy + 1.5], [x + 1.1, hy + 5]]); poly('#ffd070', [[x + 1, hy + 3 + open], [x + 3, hy + 3 + open], [x + 2, hy - 1 + open]]); }
-        realEye(it, 6, hy - 6, 5, '#0b0820', '#ffd86b');
+        const mp = () => { ctx.moveTo(6, hy + 2); ctx.lineTo(30, hy); ctx.lineTo(28, hy + 2 + open); ctx.lineTo(8, hy + 4 + open * .7); ctx.closePath(); };
+        mouthIn(mp, 18, hy + 1 + open * .5, 12, open * .5 + 1);
+        ctx.save(); ctx.beginPath(); mp(); ctx.clip();
+        teethRow(7, 30, hy + .6, 6, 4.4, false, '#ffe9c0', 31); teethRow(8, 28, hy + 3.4 + open * .85, 5, 3.8, true, '#ffd890', 41);
+        ctx.restore();
+        nostrils(27, hy - 6, 1.6, .8);
+        realEye(it, 6, hy - 6, 5, '#0b0820', '#ffd86b'); eyeLid(6, hy - 6, 5, '#a8d4f8', m, 1);
+        brow(6, hy - 13, 11, '#5fa8e0', 'felt', m, 1); sweat(it, -2, hy - 4);
       } },
     { id: 'c_rampeur', name: 'Rampeur Doré', place: 'Chantier orbital', col: '#ffb83a', r: 46, stage: 4,
       quote: 'Ouuuh… je rampe… et je te rattrape…', desc: 'Rampe de côté, devient transparent et jette ses griffes violettes.',
@@ -9360,7 +9458,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.rage && it.aimT <= 0) { ringO(it.x, it.y, 8, 150 * bs, it.t, '#c88aff', 5); it.aimT = 1.6; }
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const cr = Math.sin(it.t * 3) * 4 * wob;
         // dos qui fait une boucle, bras et jambes à genoux, griffes violettes
         feltFill(() => { blobPath([[-50, 34], [-44, 20], [-30, 6], [-20, -30], [-6, -36], [4, -20], [4, 0], [22, -8], [34, 4], [46, 6 + cr], [52, 26], [40, 30], [24, 22], [6, 32], [-20, 30]]); }, '#ffd27a', '#a86a10', 46, 131, 0, 4);
@@ -9368,8 +9466,18 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         ctx.fillStyle = '#ffcf6a'; ctx.beginPath(); ctx.arc(8, -12, 4.5, 0, 7); ctx.fill();
         for (let i = 0; i < 4; i++) limbF(46, 18 + cr * .5, 54 + i * 2, 30 + i * 3, 50 + i * 5, 44 + i * 2, 4, 1, i % 2 ? '#7a3ac8' : '#a05ae8');
         // visage de fantôme : deux trous noirs
-        ellS(-17, -24, 3, 4.4, '#2a1000', -.2); ellS(-8, -26, 3, 4.4, '#2a1000', -.2);
-        if (it.rage) { ctx.fillStyle = 'rgba(255, 80, 60, .8)'; ctx.beginPath(); ctx.arc(-17, -23, 1.4, 0, 7); ctx.arc(-8, -25, 1.4, 0, 7); ctx.fill(); }
+        // visage de fantôme : deux orbites creusées dans la laine, une petite lumière au fond qui suit la fusée
+        for (const [x, y] of [[-17, -24], [-8, -26]]) {
+          ctx.fillStyle = rgr(x, y, .5, 5.5, [[0, '#000000'], [.6, '#2a1000'], [1, 'rgba(120, 70, 0, 0)']]); ctx.beginPath(); ctx.ellipse(x, y, 4, 5.6, -.2, 0, 7); ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 230, 160, .45)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.ellipse(x, y, 4, 5.6, -.2, 1.8, 3.6); ctx.stroke();
+          const dx = player.x - (it.x + x), dy = player.y - (it.y + y), d = Math.hypot(dx, dy) || 1, gx = x + dx / d * 1.6, gy = y + dy / d * 2;
+          glowAt(gx, gy, 3.6, it.rage || m.power ? '#ff503c' : '#ffe8a0', .9); ctx.fillStyle = it.rage || m.power ? '#ff8a6a' : '#fff6d8'; ctx.beginPath(); ctx.arc(gx, gy, 1.1, 0, 7); ctx.fill();
+        }
+        brow(-17, -32, 8, '#ffb83a', 'felt', m, -1); brow(-8, -34, 8, '#ffb83a', 'felt', m, 1);
+        // bouche de fantôme qui ondule, sans dents
+        const or = 2.4 + Math.abs(Math.sin(it.t * 2.4)) * 1.6 + (m.power ? 2 : 0);
+        mouthIn(() => { ctx.ellipse(-12, -14, 4.2, or, -.15, 0, 7); }, -12, -14, 4.2, or, { tongue: false });
+        sweat(it, -22, -18);
       } },
     { id: 'c_perroquet', name: 'Perroquet Taillé', place: 'Coque du vaisseau géant', col: '#e8502a', r: 46, stage: 5,
       quote: 'Coupé dans le bois le plus dur ! Tu vas te casser les dents !', desc: 'Ouvre son bec anguleux pour cracher des éclats et bat de l\'aile.',
@@ -9382,8 +9490,10 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.aimT <= 0) { aimed(it.x, it.y - 30, 280 * bs, '#ffffff', 5); it.aimT = 1.1; }
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const j = (it.jaw || 0) * 10, f = (it.flap || 0) * .5 + Math.sin(it.t * 2) * .08 * wob;
+        // l'intérieur du bec : visible quand la mâchoire s'ouvre
+        if (j > .5) mouthIn(() => { ctx.moveTo(-24, 2); ctx.lineTo(-6, -6); ctx.lineTo(14, -12); ctx.lineTo(22, -4); ctx.lineTo(22, 4 + j); ctx.lineTo(-24, 8 + j); ctx.closePath(); }, 0, -2 + j * .5, 22, j * .5 + 3, { gum: '#6a1a0a' });
         // aile bleue en galet
         ctx.save(); ctx.translate(-34, 2); ctx.rotate(-.25 - f); woodFill(() => { ctx.ellipse(0, 0, 11, 22, 0, 0, 7); }, '#3a8ad8', 22, 7); ctx.restore();
         // haut du corps taillé en facettes (avec l'œil), puis la mâchoire du bas qui s'ouvre
@@ -9394,7 +9504,11 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         // facettes plus claires, comme une figurine taillée au couteau
         poly('rgba(255, 220, 190, .16)', [[-28, -36], [-6, -48], [-8, -24]]); poly('rgba(60, 10, 0, .18)', [[32, -24], [22, -6], [14, -14]]);
         ellS(-14, -30, 12, 12, '#f4efe4'); ctx.strokeStyle = 'rgba(60, 30, 10, .5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(-14, -30, 12, 0, 7); ctx.stroke();
-        realEye(it, -14, -30, 10, '#0b0820', '#f4efe4');
+        realEye(it, -14, -30, 10, '#0b0820', '#f4efe4'); eyeLid(-14, -30, 10, '#e8502a', m, -1, false);
+        brow(-14, -44, 18, '#e8502a', 'wood', m, -1);
+        ellS(24, -32, 2.2, 1.4, '#3a0a00', .3); sweat(it, -26, -22);
+        // marques de couteau sur le bois autour de l'œil
+        ctx.strokeStyle = 'rgba(60, 20, 0, .35)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-28, -24); ctx.lineTo(-22, -20); ctx.moveTo(-2, -38); ctx.lineTo(4, -34); ctx.stroke();
         strokeLine('#3a3a3a', 1.4, [[-16, -42], [-24, -58]]); ellS(32, 40 + j, 4, 6, '#3a8ad8');
       } },
     { id: 'c_brochette', name: 'Brochette Zigzag', place: 'Dans le vaisseau géant', col: '#f2c230', r: 44, stage: 6,
@@ -9408,7 +9522,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.rage) it.aimT -= sp * .4;
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const sh = Math.sin(it.t * 5) * 2 * wob;
         // socle en pyramide, corps en tour, bras en équerre et le bras qui tient la brochette
         woodFill(() => { ctx.moveTo(-34, 48); ctx.lineTo(-8, 22); ctx.lineTo(10, 26); ctx.lineTo(34, 48); ctx.closePath(); }, '#e0b020', 34, 201, 0, 36);
@@ -9417,7 +9531,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         strokeLine('#6a6a6a', 1.6, [[26, -4], [64, -24 + sh]]);
         if (!(it.beads > 0)) for (const [k, c] of [[.35, '#3a7ae8'], [.62, '#3ac87a'], [.88, '#e84a3a']]) pearl(26 + 38 * k, -4 + (-20 + sh) * k, 5, c);
         realEye(it, -9, -32, 4.4, '#0b0820', '#f4efe4'); realEye(it, 3, -32, 4.4, '#0b0820', '#f4efe4');
-        strokeLine('#2a1400', 1.8, [[-10, -20], [-7, -24], [-4, -20], [-1, -24], [2, -20], [5, -24]]);
+        eyeLid(-9, -32, 4.4, '#f2c230', m, -1, false); eyeLid(3, -32, 4.4, '#f2c230', m, 1, false);
+        brow(-9, -39, 8, '#f2c230', 'wood', m, -1); brow(3, -39, 8, '#f2c230', 'wood', m, 1);
+        // bouche en zigzag creusée dans le bois
+        const oz = 1.6 + Math.abs(Math.sin(it.t * 3)) * 1.2 + (m.rage || m.power ? 2.4 : 0), zz = [[-10, -20], [-7, -24], [-4, -20], [-1, -24], [2, -20], [5, -24]];
+        mouthIn(() => { zz.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); for (let i = zz.length - 1; i >= 0; i--) ctx.lineTo(zz[i][0], zz[i][1] + oz); ctx.closePath(); }, -2.5, -22 + oz / 2, 8, oz / 2 + 1, { tongue: false, wet: false, gum: '#5a2a08' });
+        strokeLine('rgba(255, 236, 190, .6)', .8, zz.map(([x, y]) => [x, y + oz + .8]));
+        sweat(it, -16, -28);
       } },
     { id: 'c_escargot', name: 'Escargot Périscope', place: 'Cœur du réacteur', col: '#9a5ae0', r: 46, stage: 7,
       quote: 'Je te vois de très, très haut… et je vise très, très bien.', desc: 'Son œil en périscope vise longtemps, puis sa coquille tourne et tire en spirale.',
@@ -9433,7 +9553,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.spinT > 0) { it.spinT -= sp; spiral(it, 3, 150 * bs, '#3ac8b0', .1); }
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const sw = Math.sin(it.t * 1.3) * 6 * wob, spn = it.spinT > 0 ? it.t * 6 : 0;
         // pied et long cou violet qui ondule
         woodFill(() => { ctx.moveTo(-36, 40); ctx.quadraticCurveTo(-36, 28, -20, 28); ctx.lineTo(32, 28); ctx.quadraticCurveTo(40, 40, 30, 46); ctx.lineTo(-30, 46); ctx.closePath(); }, '#7a3ac8', 36, 241, 0, 38);
@@ -9450,6 +9570,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         // œil en haut du périscope ; il devient rouge quand il vise
         ellS(18 + sw * .6, -54, 12, 12, '#5a2aa0');
         realEye(it, 18 + sw * .6, -54, 10, it.aiming > 0 ? '#ff4f6d' : '#0b0820', '#f4efe4');
+        eyeLid(18 + sw * .6, -54, 10, '#6a32b8', it.aiming > 0 ? { ...m, rage: 1 } : m, 1, false);
+        brow(18 + sw * .6, -64.5, 13, '#9a5ae0', 'wood', it.aiming > 0 ? { ...m, rage: 1 } : m, 1);
+        // petite bouche en dessous de l'œil, qui sourit en visant
+        const oe = 1.2 + (m.power ? 2 : 0);
+        mouthIn(() => { ctx.moveTo(14 + sw * .55, -36); ctx.quadraticCurveTo(20 + sw * .55, -33 + oe * 1.5, 26 + sw * .55, -37); ctx.quadraticCurveTo(20 + sw * .55, -34, 14 + sw * .55, -36); }, 20 + sw * .55, -35, 6, oe, { tongue: false, gum: '#4a0a40' });
+        sweat(it, 6 + sw * .6, -58);
         strokeLine('#4a4a4a', 1.4, [[26 + sw * .6, -60], [34 + sw * .6, -70]]);
         if (it.aiming > 0 && !inCine(it)) { ctx.globalAlpha = .4 + .4 * Math.sin(it.t * 30); strokeLine('#ff4f6d', 1, [[18 + sw * .6, -54], [it.tx - it.x, it.ty - it.y]]); ctx.globalAlpha = 1; }
       } },
@@ -9464,7 +9590,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.rage && it.aimT <= 0 && !(it.curl > 0)) { ringO(it.x, it.y + 40, 10, 140 * bs, it.t, '#c86bff', 6); it.aimT = 2; }
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const w = Math.sin(it.t * 2) * wob, curl = it.curl > 0 ? .3 : 0;
         const tentacle = (x0, y0, cx, cy, x1, y1, w0, sgn) => {
           limbG(x0, y0, cx, cy, x1, y1, w0, 8, C_GLOSS[0]);
@@ -9476,11 +9602,14 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         glossFill(() => { blobPath([[-26, 36], [-30, 0], [-26, -34], [-8, -52], [10, -46], [20, -28], [36, -14], [20, -6], [14, 10], [40, 8], [36, 22], [0, 26]]); }, C_GLOSS[0], C_GLOSS[1], 46, -6, -10);
         tentacle(-8, -40, 6, -76, 24 + w * 4, -66, 14, -1);
         const open = 4 + Math.abs(Math.sin(it.t * 3)) * 5;
-        ctx.fillStyle = '#2a0430'; ctx.beginPath(); ctx.moveTo(14, -24); ctx.quadraticCurveTo(28, -24, 36, -18); ctx.lineTo(34, -10 + open); ctx.quadraticCurveTo(22, -12 + open, 14, -12); ctx.closePath(); ctx.fill();
-        for (let i = 0; i < 3; i++) poly('#fff2e0', [[18 + i * 6, -23], [22 + i * 6, -23], [20 + i * 6, -17]]);
-        for (let i = 0; i < 4; i++) poly('#fff2e0', [[16 + i * 5, -10 + open], [20 + i * 5, -10 + open], [18 + i * 5, -15 + open]]);
+        const mc = () => { ctx.moveTo(14, -24); ctx.quadraticCurveTo(28, -24, 36, -18); ctx.lineTo(34, -10 + open); ctx.quadraticCurveTo(22, -12 + open, 14, -12); ctx.closePath(); };
+        mouthIn(mc, 25, -17 + open * .3, 11, 5 + open * .4, { gum: '#a02a7a' });
+        ctx.save(); ctx.beginPath(); mc(); ctx.clip();
+        teethRow(15, 36, -23.5, 4, 6, false, '#fff2e0', 81); teethRow(14, 35, -10.5 + open, 4, 5, true, '#ffe8d8', 91);
+        ctx.restore();
         shine(-16, -26, 6, 14, -.3, .45); shine(-20, 10, 3, 8, -.2, .3);
-        ellS(-2, -30, 11, 11, '#f8f2ff'); realEye(it, -2, -30, 10);
+        ellS(-2, -30, 11, 11, '#f8f2ff'); realEye(it, -2, -30, 10); eyeLid(-2, -30, 10, '#b880f0', m, -1);
+        brow(-2, -45, 18, '#c58aff', 'gloss', m, -1); cheek(-18, -12, 7, .3); sweat(it, -16, -36);
       } },
     { id: 'c_sourire', name: 'Grand Sourire', place: 'La Lune noire', col: '#e07aff', r: 50, stage: 9,
       quote: 'Cinq yeux pour te voir, cent dents pour sourire !', desc: 'Chacun de ses cinq yeux tire à son tour, puis son sourire lâche un mur de dents.',
@@ -9492,7 +9621,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         enrage(it, 'Le Grand Sourire ne rit plus !');
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const sw = Math.sin(it.t * 1.7) * wob;
         // queue qui remonte, petits bras en ressort
         limbG(26, 52, 66, 56, 58 + sw * 4, 10, 20, 2, C_GLOSS[1]);
@@ -9507,9 +9636,15 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
           const a = -Math.PI / 2 + (k - 2) * .5, L = 32 + (k % 2 ? 4 : 0) + Math.sin(it.t * 3 + k) * 3 * wob, x = Math.cos(a) * L * 1.15, y = -30 + Math.sin(a) * L;
           strokeLine('rgba(214, 160, 255, .9)', 2.6, [[x * .35, -30], [x, y]]);
           realEye(it, x, y - 4, 5.6, it.rage ? '#ff4f6d' : '#0b0820');
+          eyeLid(x, y - 4, 5.6, '#b88af8', it.blink === k && it.aimT > .2 ? { ...m, blink: 1 } : m, k < 2 ? -1 : 1);
         }
-        ctx.fillStyle = '#1a0420'; ctx.beginPath(); ctx.ellipse(0, -14, 32, 9, 0, 0, 7); ctx.fill();
-        combTeeth(-26, 26, -21, -7, 7);
+        cheek(-34, -10, 8, .3); cheek(34, -10, 8, .3);
+        const os = 9 + (m.power || m.rage ? 3 : 0), ms = () => ctx.ellipse(0, -14, 32, os, 0, 0, 7);
+        mouthIn(ms, 0, -14, 32, os, { gum: '#a02a6a' });
+        ctx.save(); ctx.beginPath(); ms(); ctx.clip();
+        teethRow(-30, 30, -14 - os, 9, os * .9, false, '#fff2e0', 101); teethRow(-28, 28, -14 + os, 8, os * .75, true, '#ffe8d8', 111);
+        ctx.restore();
+        sweat(it, -40, -20);
         shine(-22, -26, 10, 4, -.2, .5);
       } },
     { id: 'c_reine', name: 'Reine des Perles', place: 'Palais de la Reine', col: '#ff6ad5', r: 58, stage: 10,
@@ -9524,7 +9659,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (it.rage && !it.called) { it.called = true; minions(it, 4, 40); }
       },
       draw(it, t, wob) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; const m = clMood(it);
         const T = it.t, w = k => Math.sin(T * 1.6 + k) * wob;
         // nœud de tentacules sous la tête (dessiné d'abord, derrière)
         const cols = ['#ff7ac0', '#c070ff', '#7a9aff', '#ff9a6a', '#e070ff', '#9a7aff'];
@@ -9539,16 +9674,25 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         // grande bouche en anneau, dents en peigne et langue
         glossFill(() => { ctx.ellipse(0, 4, 56, 17, 0, 0, 7); }, '#d880ff', '#8a3ad0', 56, -10, -2);
         const open = 6 + Math.abs(Math.sin(T * 2)) * 3 * wob;
-        ctx.fillStyle = '#1a0420'; ctx.beginPath(); ctx.ellipse(2, 5, 42, open, 0, 0, 7); ctx.fill();
-        combTeeth(-34, 38, 5 - open, 5 + open * .6, 10);
-        ellS(8, 5 + open * .5, 18, 5, '#c0306a'); shine(4, 3 + open * .5, 7, 1.6, 0, .35);
+        const oq = open + (m.power || m.rage ? 3 : 0), mq = () => ctx.ellipse(2, 5, 42, oq, 0, 0, 7);
+        mouthIn(mq, 2, 5, 42, oq, { gum: '#b02a7a' });
+        ctx.save(); ctx.beginPath(); mq(); ctx.clip();
+        teethRow(-40, 44, 5 - oq, 12, oq * .95, false, '#fff2e0', 121); teethRow(-36, 40, 5 + oq, 11, oq * .7, true, '#ffe8d8', 131);
+        ctx.restore();
         // tête en chapeau : bords recourbés comme deux crosses, couverte de perles
         glossFill(() => {
           ctx.moveTo(-30, -6); ctx.quadraticCurveTo(-26, -22, -36, -30); ctx.quadraticCurveTo(-50, -36, -48, -52); ctx.quadraticCurveTo(-44, -72, -20, -70);
           ctx.quadraticCurveTo(0, -80, 20, -70); ctx.quadraticCurveTo(44, -72, 48, -52); ctx.quadraticCurveTo(50, -36, 36, -30); ctx.quadraticCurveTo(26, -22, 30, -6); ctx.closePath();
         }, '#c890ff', '#7a3ad0', 52, -8, -50);
-        ctx.fillStyle = '#12021a';
-        for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 26, -44, 8, 13, s * .3, 0, 7); ctx.fill(); }
+        // orbites profondes dans la gelée, avec une pupille de lumière qui suit la fusée
+        for (const s of [-1, 1]) {
+          ctx.fillStyle = rgr(s * 26, -44, 1, 14, [[0, '#000000'], [.7, '#12021a'], [1, '#4a1a6a']]); ctx.beginPath(); ctx.ellipse(s * 26, -44, 8, 13, s * .3, 0, 7); ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 200, 250, .6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(s * 26, -44, 8, 13, s * .3, Math.PI * .9, Math.PI * 1.6); ctx.stroke();
+          const dx = player.x - (it.x + s * 26), dy = player.y - (it.y - 44), d = Math.hypot(dx, dy) || 1, gx = s * 26 + dx / d * 3, gy = -44 + dy / d * 6, hot = it.rage || m.power;
+          glowAt(gx, gy, 7, hot ? '#ff4f6d' : '#ff9ad8', .9); ctx.fillStyle = hot ? '#ffd0d8' : '#fff0fa'; ctx.beginPath(); ctx.ellipse(gx, gy, 1.8, 2.6, 0, 0, 7); ctx.fill();
+          brow(s * 26, -60, 16, '#c890ff', 'gloss', m, s);
+        }
+        sweat(it, -36, -36);
         strokeLine('#ff9ad8', 2.4, [[0, -78], [-4, -88]]); strokeLine('#ff9ad8', 2.4, [[0, -78], [5, -88]]);
         let n = 0;
         for (const [x, y, r] of [[-40, -56, 5], [-34, -66, 4.4], [-22, -72, 4.6], [-8, -76, 4.4], [8, -76, 4.4], [22, -72, 4.6], [34, -66, 4.4], [40, -56, 5], [-44, -44, 4.6], [44, -44, 4.6],
