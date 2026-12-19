@@ -9234,11 +9234,11 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // iris qui brille de l'intérieur, cerclé de noir, avec des stries
     ctx.fillStyle = rgr(px, py, ir * .15, ir, [[0, mixHex(irisCol, '#fff6a0', .55)], [.55, irisCol], [.88, mixHex(irisCol, '#2a0000', .55)], [1, '#0a0004']]); ctx.beginPath(); ctx.arc(px, py, ir, 0, 7); ctx.fill();
     ctx.strokeStyle = 'rgba(30, 0, 0, .35)'; ctx.lineWidth = .35; ctx.beginPath(); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; ctx.moveTo(px + Math.cos(a) * ir * .32, py + Math.sin(a) * ir * .32); ctx.lineTo(px + Math.cos(a + .08) * ir * .92, py + Math.sin(a + .08) * ir * .92); } ctx.stroke();
-    // pupille fendue de prédateur (elle s'ouvre un peu plus quand il prépare un coup)
+    // pupille ronde (elle s'ouvre un peu plus quand il prépare un coup)
     const pw = ir * (hot ? .22 : .16);
-    ctx.fillStyle = pc === '#ff4f6d' ? '#2a0008' : pc; ctx.beginPath(); ctx.ellipse(px, py, pw, ir * .82, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255, 200, 80, .25)'; ctx.beginPath(); ctx.ellipse(px, py, pw * 2.2, ir * .9, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = pc === '#ff4f6d' ? '#2a0008' : pc; ctx.beginPath(); ctx.ellipse(px, py, pw, ir * .82, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = pc === '#ff4f6d' ? '#2a0008' : pc; ctx.beginPath(); ctx.arc(px, py, ir * (hot ? .5 : .44), 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 200, 80, .22)'; ctx.beginPath(); ctx.arc(px, py, ir * .62, 0, 7); ctx.fill();
+    ctx.fillStyle = pc === '#ff4f6d' ? '#2a0008' : pc; ctx.beginPath(); ctx.arc(px, py, ir * (hot ? .5 : .44), 0, 7); ctx.fill();
     ctx.fillStyle = lgr(0, y - r, 0, y - r * .1, [[0, 'rgba(20, 0, 20, .7)'], [1, 'rgba(20, 0, 20, 0)']]); ctx.fillRect(x - r, y - r, r * 2, r);
     ctx.restore();
     if (hot) glowAt(px, py, ir * 1.4, '#ff3a1a', .35);
@@ -9703,46 +9703,83 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       },
       draw(it, t, wob) {
         ctx.shadowBlur = 0; const m = clMood(it);
-        const T = it.t, w = k => Math.sin(T * 1.6 + k) * wob;
-        // nœud de tentacules sous la tête (dessiné d'abord, derrière)
-        const cols = ['#ff7ac0', '#c070ff', '#7a9aff', '#ff9a6a', '#e070ff', '#9a7aff'];
-        for (let k = 0; k < 6; k++) {
-          const x0 = -30 + k * 12, x1 = -50 + k * 20 + w(k) * 8, y1 = 54 + (k % 3) * 8;
-          limbG(x0, 10, x0 + (k % 2 ? 26 : -26), 30 + w(k + 2) * 6, x1, y1, 13, 5, cols[k]);
-          ellS(x1, y1, 3, 3, mixHex(cols[k], '#ffffff', .4));
+        const T = it.t, w = k => Math.sin(T * 1.4 + k) * wob, hot = it.rage || m.power;
+        // gelée duveteuse : brillante comme un bonbon, avec un fin duvet par-dessus (comme sur le modèle)
+        const fuzz = (path, R, fx, fy) => { const pat = matPat('felt'); if (!pat) return; ctx.save(); ctx.beginPath(); path(); ctx.clip(); ctx.globalAlpha *= .35; ctx.fillStyle = pat; ctx.fillRect(fx - R * 1.5, fy - R * 1.5, R * 3, R * 3); ctx.restore(); };
+        const goo = (pts, w0, w1, c1, c2) => {
+          // un long boyau de gelée lisse qui serpente : contour, corps dégradé, ombre, reflets ; il s'affine vers le bout
+          const n = pts.length, mid = i => [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+          const seg = (k, wd) => { ctx.lineWidth = wd; ctx.beginPath(); const [ax, ay] = k ? mid(k - 1) : pts[0]; ctx.moveTo(ax, ay); const [bx, by] = k < n - 2 ? mid(k) : pts[n - 1]; ctx.quadraticCurveTo(pts[k][0], pts[k][1], bx, by); ctx.stroke(); };
+          const wid = k => w0 + (w1 - w0) * (k / (n - 1));
+          const g = ctx.createLinearGradient(pts[0][0], pts[0][1], pts[n - 1][0], pts[n - 1][1]); g.addColorStop(0, c1); g.addColorStop(1, c2);
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.strokeStyle = mixHex(c1, '#1a0030', .55); for (let k = 0; k < n - 1; k++) seg(k, wid(k) + 3);
+          ctx.strokeStyle = g; for (let k = 0; k < n - 1; k++) seg(k, wid(k));
+          // les passes transparentes en un seul trait continu (sinon des points apparaissent aux jointures)
+          const full = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 0; k < n - 1; k++) { const [bx, by] = k < n - 2 ? mid(k) : pts[n - 1]; ctx.quadraticCurveTo(pts[k][0], pts[k][1], bx, by); } ctx.stroke(); };
+          const wa = (w0 + w1) / 2;
+          ctx.save(); ctx.translate(1.4, 2); ctx.globalAlpha *= .3; ctx.strokeStyle = '#2a0050'; ctx.lineWidth = wa * .45; full(); ctx.restore();
+          ctx.save(); ctx.translate(-wa * .15, -wa * .2); ctx.globalAlpha *= .45; ctx.strokeStyle = mixHex(c1, '#ffffff', .55); ctx.lineWidth = wa * .35; full(); ctx.restore();
+          ctx.save(); ctx.translate(-wa * .2, -wa * .26); ctx.globalAlpha *= .8; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(.6, wa * .1); full(); ctx.restore();
+          const [ex, ey] = pts[n - 1]; ellS(ex, ey, w1 * .62, w1 * .7, mixHex(c2, '#ffffff', .1));
+        };
+        // la masse de tentacules emmêlés sous la bouche (rose, violet, bleu, orange)
+        const S = [
+          [[[-10, 14], [-40, 18], [-56, 36], [-62, 56], [-40, 58], [-30, 44], [-44, 74], [-58, 92], [-40, 100]], 19, 10, '#ff6ac0', '#ff9a6a'],
+          [[[10, 14], [40, 16], [56, 30], [66, 54], [48, 62], [36, 48], [44, 76], [60, 94], [50, 104]], 18, 9, '#e070ff', '#ff8a7a'],
+          [[[-16, 20], [-22, 42], [-8, 50], [-4, 66], [-24, 70], [-34, 82], [-18, 94]], 15, 8, '#b070ff', '#7aa0ff'],
+          [[[14, 20], [24, 40], [10, 52], [8, 68], [26, 74], [32, 88], [18, 98]], 15, 8, '#c070ff', '#6a9aff'],
+          [[[0, 22], [-2, 40], [14, 46], [18, 60], [0, 62], [-10, 76], [4, 90], [0, 104]], 13, 7, '#ff80d0', '#9a7aff'],
+          [[[-26, 16], [-50, 26], [-46, 48], [-26, 54], [-16, 40], [-10, 58], [-26, 84]], 11, 6, '#ff70c8', '#b070ff'],
+          [[[26, 16], [50, 24], [46, 46], [28, 52], [18, 38], [12, 58], [30, 84]], 11, 6, '#ff9a7a', '#e070ff'],
+        ];
+        S.forEach(([pts, w0, w1, c1, c2], k) => goo(pts.map(([x, y], i) => [x + (i ? w(k + i) * (1.5 + i * .9) : 0), y + (i ? Math.cos(T * 1.2 + k + i) * wob * i * .5 : 0)]), w0, w1, c1, c2));
+        // le cou de gelée qui tient la bouche
+        glossFill(() => { ctx.ellipse(0, 18, 24, 12, 0, 0, 7); }, '#c880ff', '#7a3ad0', 24, -4, 14, null);
+        // la bouche : un gros anneau de gelée, des dents droites comme un peigne, et la langue qui dépasse derrière la lèvre du bas
+        const open = 9 + Math.abs(Math.sin(T * 2)) * 2 * wob + (hot ? 4 : 0), RX = 60, RY = 21, IX = 46, IY = open;
+        const ring = () => { ctx.ellipse(0, 4, RX, RY, 0, 0, 7); };
+        glossFill(ring, '#e070ff', '#8a3ad0', RX, -12, -4, '#ff5fd2'); fuzz(ring, RX, 0, 4);
+        const hole = () => { ctx.ellipse(0, 4, IX, IY, 0, 0, 7); };
+        mouthIn(hole, 0, 4, IX, IY, { gum: '#a02a7a', tongue: false });
+        ctx.save(); ctx.beginPath(); hole(); ctx.clip();
+        for (let i = 0; i < 12; i++) {
+          const x = -IX + 6 + i * (IX * 2 - 12) / 11, tw = 2.8;
+          ctx.fillStyle = lgr(x - tw, 0, x + tw, 0, [[0, '#fff8ec'], [.45, '#f4e2c8'], [1, '#b8a080']]); ctx.beginPath(); ctx.roundRect(x - tw, 4 - IY - 2, tw * 2, IY * 2 + 4, 1.6); ctx.fill();
+          ctx.strokeStyle = 'rgba(80, 50, 30, .45)'; ctx.lineWidth = .5; ctx.stroke(); ctx.fillStyle = 'rgba(255, 255, 255, .7)'; ctx.fillRect(x - tw * .55, 4 - IY, .8, IY * 2);
         }
-        ctx.save(); ctx.globalAlpha *= .9;
-        for (let k = 0; k < 4; k++) limbG(-36 + k * 22, 26, -10 + k * 8 + w(k + 4) * 10, 44, -40 + k * 26, 30 + w(k) * 4, 9, 6, cols[(k + 3) % 6]);
         ctx.restore();
-        // grande bouche en anneau, dents en peigne et langue
-        glossFill(() => { ctx.ellipse(0, 4, 56, 17, 0, 0, 7); }, '#d880ff', '#8a3ad0', 56, -10, -2);
-        const open = 6 + Math.abs(Math.sin(T * 2)) * 3 * wob;
-        const oq = open + (m.power || m.rage ? 3 : 0), mq = () => ctx.ellipse(2, 5, 42, oq, 0, 0, 7);
-        mouthIn(mq, 2, 5, 42, oq, { gum: '#b02a7a' });
-        ctx.save(); ctx.beginPath(); mq(); ctx.clip();
-        teethRow(-40, 44, 5 - oq, 12, oq * .95, false, '#fff2e0', 121); teethRow(-36, 40, 5 + oq, 11, oq * .7, true, '#ffe8d8', 131);
+        // la langue, posée sur la lèvre du bas
+        ctx.fillStyle = rgr(8, 4 + IY * .7, 1, 22, [[0, '#ff8ac0'], [.6, '#d0408a'], [1, '#7a1050']], 2, 2 + IY * .4);
+        ctx.beginPath(); ctx.ellipse(8, 4 + IY * .75, 22, 7 + (hot ? 2 : 0), 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = 'rgba(255, 220, 240, .45)'; ctx.beginPath(); ctx.ellipse(2, 4 + IY * .5, 9, 1.6, 0, 0, 7); ctx.fill();
+        // lèvre du bas, devant la langue
+        const lip = () => { ctx.ellipse(0, 4, RX, RY, 0, 0, Math.PI); ctx.ellipse(0, 4, IX, IY, 0, Math.PI, 0, true); ctx.closePath(); };
+        glossFill(lip, '#e880ff', '#8a3ad0', RX, -10, 14, null); fuzz(lip, RX, 0, 14);
+        // le chapeau : un dôme qui retombe en deux grandes crosses de chaque côté (on voit le fond à travers les deux arches)
+        const hat = () => {
+          ctx.moveTo(-18, -10); ctx.bezierCurveTo(-20, -28, -20, -48, -28, -54); ctx.bezierCurveTo(-36, -58, -42, -50, -40, -40);
+          ctx.bezierCurveTo(-38, -30, -38, -22, -42, -16); ctx.bezierCurveTo(-46, -10, -58, -12, -60, -22);
+          ctx.bezierCurveTo(-64, -38, -60, -62, -46, -74); ctx.bezierCurveTo(-30, -86, 30, -86, 46, -74);
+          ctx.bezierCurveTo(60, -62, 64, -38, 60, -22); ctx.bezierCurveTo(58, -12, 46, -10, 42, -16);
+          ctx.bezierCurveTo(38, -22, 38, -30, 40, -40); ctx.bezierCurveTo(42, -50, 36, -58, 28, -54);
+          ctx.bezierCurveTo(20, -48, 20, -28, 18, -10); ctx.quadraticCurveTo(0, -6, -18, -10); ctx.closePath();
+        };
+        glossFill(hat, '#c890ff', '#7a3ad0', 62, -12, -60, '#ff5fd2'); fuzz(hat, 62, 0, -50);
+        // reflets bleutés et roses dans la gelée du chapeau
+        ctx.save(); ctx.beginPath(); hat(); ctx.clip();
+        ctx.fillStyle = rgr(-4, -40, 0, 22, [[0, 'rgba(120, 170, 255, .45)'], [1, 'rgba(120, 170, 255, 0)']]); ctx.fillRect(-40, -70, 80, 60);
+        ctx.fillStyle = rgr(-50, -30, 0, 18, [[0, 'rgba(255, 150, 200, .4)'], [1, 'rgba(255, 150, 200, 0)']]); ctx.fillRect(-70, -50, 40, 40);
         ctx.restore();
-        // tête en chapeau : bords recourbés comme deux crosses, couverte de perles
-        glossFill(() => {
-          ctx.moveTo(-30, -6); ctx.quadraticCurveTo(-26, -22, -36, -30); ctx.quadraticCurveTo(-50, -36, -48, -52); ctx.quadraticCurveTo(-44, -72, -20, -70);
-          ctx.quadraticCurveTo(0, -80, 20, -70); ctx.quadraticCurveTo(44, -72, 48, -52); ctx.quadraticCurveTo(50, -36, 36, -30); ctx.quadraticCurveTo(26, -22, 30, -6); ctx.closePath();
-        }, '#c890ff', '#7a3ad0', 52, -8, -50);
-        // orbites profondes dans la gelée, avec une pupille de lumière qui suit la fusée
-        for (const s of [-1, 1]) {
-          ctx.fillStyle = rgr(s * 26, -44, 1, 14, [[0, '#000000'], [.7, '#12021a'], [1, '#4a1a6a']]); ctx.beginPath(); ctx.ellipse(s * 26, -44, 8, 13, s * .3, 0, 7); ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 200, 250, .6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(s * 26, -44, 8, 13, s * .3, Math.PI * .9, Math.PI * 1.6); ctx.stroke();
-          const dx = player.x - (it.x + s * 26), dy = player.y - (it.y - 44), d = Math.hypot(dx, dy) || 1, gx = s * 26 + dx / d * 3, gy = -44 + dy / d * 6, hot = it.rage || m.power;
-          glowAt(gx, gy, 7, hot ? '#ff4f6d' : '#ff9ad8', .9); ctx.fillStyle = hot ? '#ffd0d8' : '#fff0fa'; ctx.beginPath(); ctx.ellipse(gx, gy, 1.8, 2.6, 0, 0, 7); ctx.fill();
-          brow(s * 26, -60, 16, '#c890ff', 'gloss', m, s);
-        }
-        sweat(it, -36, -36);
-        strokeLine('#ff9ad8', 2.4, [[0, -78], [-4, -88]]); strokeLine('#ff9ad8', 2.4, [[0, -78], [5, -88]]);
+        // petite pousse en V sur le dessus
+        strokeLine('#c070ff', 3.2, [[0, -82], [-2, -90], [-7, -96]]); strokeLine('#c070ff', 3.2, [[0, -82], [3, -91], [8, -95]]);
+        strokeLine('#ff9ad8', 1.4, [[0, -82], [-2, -90], [-7, -96]]); strokeLine('#ff9ad8', 1.4, [[0, -82], [3, -91], [8, -95]]);
+        // les perles : en arc sur le bord du chapeau et des crosses, en grille sur le milieu
         let n = 0;
-        for (const [x, y, r] of [[-40, -56, 5], [-34, -66, 4.4], [-22, -72, 4.6], [-8, -76, 4.4], [8, -76, 4.4], [22, -72, 4.6], [34, -66, 4.4], [40, -56, 5], [-44, -44, 4.6], [44, -44, 4.6],
-          [-12, -60, 4.4], [0, -62, 4.6], [12, -60, 4.4], [-12, -46, 4.2], [0, -48, 4.4], [12, -46, 4.2], [-10, -32, 4], [2, -34, 4.2], [14, -32, 4], [-2, -20, 3.8], [10, -20, 3.8]]) {
-          pearl(x, y, r + Math.sin(T * 3 + n++) * .3 * wob, it.rage && n % 3 === 0 ? '#ff6a8a' : n % 2 ? '#ffc86a' : '#ffe0a0');
-        }
-        shine(-26, -60, 8, 3, -.5, .4);
+        const P = [[-54, -26, 5.6], [-58, -38, 5], [-56, -52, 4.6], [-48, -64, 4.4], [-36, -73, 4.4], [-22, -78, 4.6], [-7, -80, 4.4], [8, -80, 4.4], [22, -78, 4.6], [36, -73, 4.4], [48, -64, 4.4], [56, -52, 4.6], [58, -38, 5], [54, -26, 5.6],
+          [-12, -62, 4.4], [0, -63, 4.4], [12, -62, 4.4], [-13, -50, 4.2], [0, -50, 4.4], [13, -50, 4.2], [-12, -38, 4], [1, -38, 4.2], [13, -38, 4], [-11, -25, 3.8], [1, -25, 4], [12, -25, 3.8]];
+        for (const [x, y, r] of P) { n++; pearl(x, y, r + Math.sin(T * 3 + n) * .3 * wob, hot && n % 3 === 0 ? '#ff6a8a' : n % 4 === 0 ? '#ffc0d0' : n % 2 ? '#ffc86a' : '#ffe0a0'); }
+        sweat(it, -30, -40);
       } },
   ];
   // l'astuce que chacun utilise quand il charge son attaque spéciale
