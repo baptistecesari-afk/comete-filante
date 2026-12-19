@@ -17008,6 +17008,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const k = state === 'play' ? speed : .6, m = reduce ? .3 : 1;
     // partie en équipe, chez le pote : le décor (planètes, vaisseaux, comètes…) vient de l'hôte, on ne l'invente pas ici
     if (netRole === 'guest' && GAME_ST.includes(state) && state !== 'film') { planetT = fightT = cruiserT = meteorT = cometT = swarmT = bigT = astreT = relicT = 99; }
+    // Autre mode : pas de flotte de l'histoire, des vaisseaux 3D jamais vus passent à la place
+    if (classic && GAME_ST.includes(state)) {
+      fightT = Math.max(fightT, 2); cruiserT = Math.max(cruiserT, 2); swarmT = Math.max(swarmT ?? 2, 2); bigT = Math.max(bigT, 7); relicT = Math.max(relicT, 2);
+      ship3dT -= dt;
+      if (ship3dT <= 0) { if (scenery.filter(o => o.type === 'ship3d').length < 2) addShip3D(); ship3dT = 7 + Math.random() * 7; }
+    }
     planetT -= dt; fightT -= dt; cruiserT -= dt; meteorT -= dt;
     if (planetT <= 0) { if (scenery.filter(o => o.type === 'planet').length < 2) randomPlanet(); planetT = 10 + Math.random() * 14; }
     if (!reduce && fightT <= 0) { addFight(); fightT = 4 + Math.random() * 5; }
@@ -17084,6 +17090,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       if (o.type === 'relic') return o.y - o.sz < H + 20;
       if (o.type === 'bigship') return o.dir > 0 ? o.x - o.len * .6 < W + 40 : o.x + o.len * .6 > -40;
       if (o.type === 'cruiser') return o.dir > 0 ? o.x - o.len < W + 40 : o.x + o.len > -40;
+      if (o.type === 'ship3d') return o.dir > 0 ? o.x < W + 260 : o.x > -260;
       return o.x > -100 && o.x < W + 100 && o.y < H + 60;
     });
   }
@@ -18569,6 +18576,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       else if (o.type === 'astre') drawAstre(o, t);
       else if (o.type === 'relic' && o.w !== 4) { ctx.globalAlpha = .8; drawRelic(o); }
       else if (o.type === 'bigship') { ctx.globalAlpha = .82; drawBigShip(o); }
+      else if (o.type === 'ship3d') { ctx.globalAlpha = 1; drawShip3D(o, t); }
       else if (o.type === 'spark') {
         ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, o.life * 2.5);
         const z = 2 + o.life * 6; ctx.drawImage(softSprite(o.col), o.x - z, o.y - z, z * 2, z * 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(o.x - .7, o.y - .7, 1.4, 1.4);
@@ -19991,6 +19999,169 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const CL_STAGES = ['Autoroute stellaire', 'Cité-anneau', 'Jardin quantique', 'Mer d\'hologrammes', 'Chantier orbital', 'Coque du vaisseau géant',
     'Dans le vaisseau géant', 'Cœur du réacteur', 'Le vaisseau explose', 'La Lune noire', 'Palais de la Reine'];
   const clStage = lv => Math.floor((Math.max(1, lv) - 1) / 5) % CL_STAGES.length;
+  // ===== Autre mode : un petit moteur 3D pour le décor (volumes à facettes, perspective, lumière, faces lumineuses) =====
+  // une face : { v: [[x, y, z]...], c: couleur, e: lumineuse (0 à 1), a: opacité, w: fil seulement }
+  const M3 = {
+    box(F, x, y, z, w, h, d, c, e = 0) {
+      const X = [x - w / 2, x + w / 2], Y = [y - h / 2, y + h / 2], Z = [z - d / 2, z + d / 2], P = (i, j, k) => [X[i], Y[j], Z[k]];
+      for (const q of [[P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0)], [P(1, 0, 1), P(0, 0, 1), P(0, 1, 1), P(1, 1, 1)], [P(0, 0, 1), P(0, 0, 0), P(0, 1, 0), P(0, 1, 1)],
+        [P(1, 0, 0), P(1, 0, 1), P(1, 1, 1), P(1, 1, 0)], [P(0, 0, 1), P(1, 0, 1), P(1, 0, 0), P(0, 0, 0)], [P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1)]]) F.push({ v: q, c, e });
+    },
+    // cylindre le long de l'axe z (rayons r0 au début, r1 à la fin : un cône si r1 = 0)
+    cyl(F, x, y, z, r0, r1, len, n, c, e = 0, caps = true) {
+      const z0 = z - len / 2, z1 = z + len / 2, A = i => i / n * Math.PI * 2;
+      for (let i = 0; i < n; i++) { const a = A(i), b = A(i + 1); F.push({ v: [[x + Math.cos(a) * r0, y + Math.sin(a) * r0, z0], [x + Math.cos(b) * r0, y + Math.sin(b) * r0, z0], [x + Math.cos(b) * r1, y + Math.sin(b) * r1, z1], [x + Math.cos(a) * r1, y + Math.sin(a) * r1, z1]], c, e }); }
+      if (caps) { if (r0 > 0) F.push({ v: Array.from({ length: n }, (_, i) => [x + Math.cos(-A(i)) * r0, y + Math.sin(-A(i)) * r0, z0]), c, e }); if (r1 > 0) F.push({ v: Array.from({ length: n }, (_, i) => [x + Math.cos(A(i)) * r1, y + Math.sin(A(i)) * r1, z1]), c, e }); }
+    },
+    sphere(F, x, y, z, r, nl, nm, c, e = 0, half = false) {
+      for (let i = 0; i < (half ? nl / 2 : nl); i++) for (let j = 0; j < nm; j++) {
+        const p = (a, b) => { const t = a / nl * Math.PI, f = b / nm * Math.PI * 2; return [x + Math.sin(t) * Math.cos(f) * r, y - Math.cos(t) * r, z + Math.sin(t) * Math.sin(f) * r]; };
+        F.push({ v: [p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)], c, e });
+      }
+    },
+    torus(F, x, y, z, R, r, n, m, c, e = 0, a0 = 0, a1 = Math.PI * 2) {
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+        const p = (a, b) => { const u = a0 + (a1 - a0) * a / n, v = b / m * Math.PI * 2; return [x + Math.cos(u) * (R + Math.cos(v) * r), y + Math.sin(v) * r, z + Math.sin(u) * (R + Math.cos(v) * r)]; };
+        F.push({ v: [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)], c, e });
+      }
+    },
+    // une forme plate (dans le plan x-z) avec une épaisseur : ailes, coques en losange
+    slab(F, pts, y, th, c, e = 0) {
+      const top = pts.map(([px, pz]) => [px, y - th / 2, pz]), bot = pts.map(([px, pz]) => [px, y + th / 2, pz]);
+      F.push({ v: top.slice().reverse(), c, e }); F.push({ v: bot, c, e });
+      for (let i = 0; i < pts.length; i++) { const j = (i + 1) % pts.length; F.push({ v: [top[i], top[j], bot[j], bot[i]], c, e }); }
+    },
+    octa(F, x, y, z, rx, ry, rz, c, e = 0, a = .8) {
+      const T = [x, y - ry, z], B = [x, y + ry, z], Q = [[x + rx, y, z], [x, y, z + rz], [x - rx, y, z], [x, y, z - rz]];
+      for (let i = 0; i < 4; i++) { const p = Q[i], q = Q[(i + 1) % 4]; F.push({ v: [T, q, p], c, e, a }); F.push({ v: [B, p, q], c, e, a }); }
+    },
+  };
+  // tourne puis projette et dessine toutes les faces, des plus lointaines aux plus proches
+  // o : { x, y (écran), s (échelle), rx, ry, rz (angles), f (focale), cz (recul de la caméra), L (lumière), rim (couleur du bord), haze (brume 0 à 1), hazeC }
+  function draw3D(k, F, o) {
+    const cx = Math.cos(o.rx || 0), sx = Math.sin(o.rx || 0), cy = Math.cos(o.ry || 0), sy = Math.sin(o.ry || 0), cz = Math.cos(o.rz || 0), sz = Math.sin(o.rz || 0);
+    const f = o.f || 700, D = o.cz ?? 400, s = o.s || 1, L = o.L || [-.45, -.7, -.55], ll = Math.hypot(...L), lx = L[0] / ll, ly = L[1] / ll, lz = L[2] / ll;
+    const rim = o.rim ? hexRgb(o.rim) : null, hz = o.haze || 0, hzC = hexRgb(o.hazeC || '#0a0818');
+    const tf = ([x, y, z]) => { let X = x * cy + z * sy, Z = -x * sy + z * cy, Y = y; const Y2 = Y * cx - Z * sx, Z2 = Y * sx + Z * cx; Y = Y2; Z = Z2; const X2 = X * cz - Y * sz, Y3 = X * sz + Y * cz; return [X2 * s, Y3 * s, Z * s]; };
+    const out = [];
+    for (const fc of F) {
+      const P = fc.v.map(tf);
+      if (P.length < 3) { out.push({ P, nx: 0, ny: 0, nz: -1, zs: (P[0][2] + P[1][2]) / 2, fc }); continue; }
+      const [a, b, c] = P, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      let zs = 0; for (const p of P) zs += p[2]; zs /= P.length;
+      const vxv = -(P[0][0]), vyv = -(P[0][1]), vzv = -(P[0][2] + D);
+      // la normale regarde toujours la caméra (les faces cachées sont recouvertes : on dessine du fond vers l'avant)
+      const back = nx * vxv + ny * vyv + nz * vzv < 0; if (back) { nx = -nx; ny = -ny; nz = -nz; }
+      if (back && o.cull) continue;
+      out.push({ P, nx, ny, nz, zs, fc });
+    }
+    out.sort((p, q) => q.zs - p.zs);
+    k.save(); k.lineJoin = 'round';
+    for (const { P, nx, ny, nz, zs, fc } of out) {
+      const pts = P.map(([x, y, z]) => { const q = f / Math.max(10, z + D); return [o.x + x * q, o.y + y * q]; });
+      const [r0, g0, b0] = hexRgb(fc.c);
+      const hx = lx, hy = ly, hzz = lz - 1, hl = Math.hypot(hx, hy, hzz) || 1;
+      const dif = Math.max(0, nx * lx + ny * ly + nz * lz), amb = .34, sp = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hzz) / hl), 24) * .55;
+      let lum = fc.e ? 1 : amb + dif * 1.05;
+      let r = r0 * lum + sp * 255, g = g0 * lum + sp * 255, b = b0 * lum + sp * 255;
+      if (rim && !fc.e) { const rk = Math.pow(1 - Math.abs(nz), 2) * Math.max(0, nx) * .7; r += rim[0] * rk; g += rim[1] * rk; b += rim[2] * rk; }
+      const hk = Math.min(.85, hz * Math.max(0, (zs + D) / (o.hazeD || D * 4)));
+      r = r * (1 - hk) + hzC[0] * hk; g = g * (1 - hk) + hzC[1] * hk; b = b * (1 - hk) + hzC[2] * hk;
+      const col = `rgb(${Math.min(255, r) | 0}, ${Math.min(255, g) | 0}, ${Math.min(255, b) | 0})`;
+      k.globalAlpha = (o.a ?? 1) * (fc.a ?? 1);
+      k.beginPath(); pts.forEach(([x, y], i) => i ? k.lineTo(x, y) : k.moveTo(x, y)); if (pts.length > 2) k.closePath();
+      if (fc.w) { k.strokeStyle = col; k.lineWidth = fc.w; k.stroke(); continue; }
+      k.fillStyle = col; k.fill(); k.strokeStyle = col; k.lineWidth = .6; k.stroke();
+      if (fc.e && fc.e > .5) { k.save(); k.globalCompositeOperation = 'lighter'; k.globalAlpha *= .35; k.lineWidth = 3; k.stroke(); k.restore(); }
+    }
+    k.restore();
+  }
+  // ===== 6 vaisseaux jamais vus, qui passent au fond dans l'Autre mode =====
+  const SHIP3D = [];
+  // 0. le Gyroscope : un anneau qui tourne autour d'une sphère, quatre rayons
+  SHIP3D.push({ name: 'gyro', spin: 'ring', build(t) {
+    const F = [];
+    M3.sphere(F, 0, 0, 0, 16, 8, 12, '#8a92b0');
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; M3.box(F, Math.cos(a) * 16.2, 0, Math.sin(a) * 16.2, 2.4, 3, 2.4, '#ffd88a', 1); }
+    const ring = []; M3.torus(ring, 0, 0, 0, 46, 5, 28, 6, '#5a6280');
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .2; M3.box(ring, Math.cos(a) * 46, -5.4, Math.sin(a) * 46, 4, 1.2, 4, '#4fe0ff', 1); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; M3.box(ring, Math.cos(a) * 30, 0, Math.sin(a) * 30, i % 2 ? 28 : 2.4, 2.4, i % 2 ? 2.4 : 28, '#6a7290'); }
+    const c = Math.cos(t * .8), s = Math.sin(t * .8);
+    for (const fc of ring) F.push({ ...fc, v: fc.v.map(([x, y, z]) => [x * c - z * s, y, x * s + z * c]) });
+    return F;
+  } });
+  // 1. la Raie : une aile plate en losange, une longue queue et une crête, des réacteurs bleus
+  SHIP3D.push({ name: 'raie', build() {
+    const F = [];
+    M3.slab(F, [[0, -50], [58, 8], [20, 18], [0, 30], [-20, 18], [-58, 8]], 0, 6, '#3a4a6a');
+    M3.slab(F, [[0, -40], [22, 4], [0, 20], [-22, 4]], -4.5, 4, '#5a6a90');
+    M3.cyl(F, 0, 0, 62, 3.2, .6, 64, 6, '#2a3450');
+    M3.slab(F, [[0, -20], [2, 10], [-2, 10]], -9, 2, '#6a7aa0');
+    for (const s of [-1, 1]) { M3.cyl(F, s * 12, 1, 22, 4.4, 4.4, 8, 8, '#4a5470'); M3.cyl(F, s * 12, 1, 26.5, 3, 3, 1, 8, '#7ad8ff', 1); }
+    for (let i = 0; i < 5; i++) M3.box(F, -30 + i * 15, -3.4, 6 - Math.abs(i - 2) * 4, 5, .8, 1.6, '#ffd88a', 1);
+    return F;
+  } });
+  // 2. la Tour de cristal : trois cristaux empilés tenus par un anneau
+  SHIP3D.push({ name: 'cristal', spin: 'all', build() {
+    const F = [];
+    M3.octa(F, 0, 0, 0, 22, 46, 22, '#7ad8ff', 0, .82);
+    M3.octa(F, 0, -52, 0, 10, 20, 10, '#c8a0ff', 0, .85); M3.octa(F, 0, 52, 0, 10, 20, 10, '#c8a0ff', 0, .85);
+    M3.torus(F, 0, 0, 0, 34, 2.6, 24, 4, '#8a92b0');
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; M3.box(F, Math.cos(a) * 34, 0, Math.sin(a) * 34, 3, 3, 3, '#ffffff', 1); }
+    return F;
+  } });
+  // 3. la Chenille : un train de capsules reliées qui ondule
+  SHIP3D.push({ name: 'chenille', build(t) {
+    const F = [];
+    for (let i = 0; i < 6; i++) {
+      const z = -55 + i * 22, x = Math.sin(t * 1.4 + i * .8) * 6, y = Math.cos(t * 1.1 + i * .7) * 2;
+      M3.cyl(F, x, y, z, 9, 9, 17, 10, i === 0 ? '#c86a3a' : '#7a6a5a'); M3.cyl(F, x, y, z + 10.5, 4, 4, 4, 6, '#3a3440', 0, false);
+      M3.box(F, x, y - 9.3, z, 12, .8, 2, '#ffe0a0', 1);
+    }
+    M3.cyl(F, Math.sin(t * 1.4) * 6, Math.cos(t * 1.1) * 2, -68, 9, 0, 10, 10, '#e88a4a');
+    return F;
+  } });
+  // 4. la Méduse mécanique : un dôme avec des bras articulés qui pendent, des lumières au bout
+  SHIP3D.push({ name: 'meduse', spin: 'y', build(t) {
+    const F = [];
+    M3.sphere(F, 0, 0, 0, 38, 10, 16, '#6a5a9a', 0, true);
+    M3.torus(F, 0, 0, 0, 38, 3, 24, 4, '#9a8ad0');
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; M3.box(F, Math.cos(a) * 30, -14, Math.sin(a) * 30, 3, 2, 3, '#ff9ad8', 1); }
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2, x = Math.cos(a) * 24, z = Math.sin(a) * 24, sw = Math.sin(t * 1.6 + i) * 6;
+      M3.box(F, x, 16, z, 2.4, 30, 2.4, '#4a4466'); M3.box(F, x + sw * .5, 40, z, 2, 22, 2, '#5a5480'); M3.box(F, x + sw, 53, z, 4, 4, 4, '#ff6ad5', 1);
+    }
+    return F;
+  } });
+  // 5. le Trident : une longue épine, trois pointes devant et quatre gros réacteurs derrière
+  SHIP3D.push({ name: 'trident', build() {
+    const F = [];
+    M3.box(F, 0, 0, 0, 10, 8, 110, '#5a6070');
+    M3.box(F, 0, -6, -10, 18, 4, 40, '#6a7080');
+    M3.box(F, 0, 0, -58, 44, 6, 8, '#4a5060');
+    for (const x of [-20, 0, 20]) M3.cyl(F, x, 0, -76, 4, 0, 30, 6, '#9aa0b8');
+    for (const [x, y] of [[-8, -6], [8, -6], [-8, 6], [8, 6]]) { M3.cyl(F, x, y, 56, 5, 5, 14, 8, '#3a3e4a'); M3.cyl(F, x, y, 63.4, 3.6, 3.6, .6, 8, '#ff8a3a', 1); }
+    for (let i = 0; i < 6; i++) M3.box(F, 5.2, -1, -40 + i * 14, .6, 2, 6, '#7ad8ff', 1);
+    return F;
+  } });
+  // un vaisseau 3D qui traverse le fond, de profil et un peu de dessus, avec la lueur de ses réacteurs
+  let ship3dT = 2;
+  function addShip3D() {
+    const left = Math.random() < .5, dep = .45 + Math.random() * .6, kind = Math.floor(Math.random() * SHIP3D.length);
+    scenery.push({ type: 'ship3d', kind, dep, x: left ? -160 : W + 160, y: H * (.12 + Math.random() * .5), vx: (left ? 1 : -1) * (28 + 40 * dep), vy: 8 * dep, life: 60, ph: Math.random() * 6, dir: left ? 1 : -1 });
+  }
+  function drawShip3D(o, t) {
+    if (o.x < -260 || o.x > W + 260) return;
+    const M = SHIP3D[o.kind], T = t / 1000 + o.ph, S = Math.min(W, H), sc = S / 520 * (.7 + o.dep * .8);
+    const F = M.build(T);
+    // le nez pointe vers -z : on le tourne dans le sens du voyage
+    const ry = o.dir > 0 ? -Math.PI / 2 + .35 : Math.PI / 2 - .35, rx = -.42 + Math.sin(T * .4) * .05;
+    const extra = M.spin === 'all' ? T * .6 : M.spin === 'y' ? T * .3 : 0;
+    // lueur sous le vaisseau, pour qu'il se détache du fond
+    glowAt(o.x, o.y, 70 * sc, CL_RIM[clStage(level)], .12);
+    draw3D(ctx, F, { x: o.x, y: o.y, s: sc, rx: M.spin === 'all' ? -.3 : rx, ry: ry + extra, rz: o.dir * .06, f: 700, cz: 380, rim: CL_RIM[clStage(level)], haze: 1 - o.dep * .6, hazeC: '#120c24', a: .55 + o.dep * .45 });
+  }
   // ===== Autre mode : couche « réaliste » des décors (nébuleuses en volume, métal en plaques, astres éclairés) =====
   // fond : un ciel profond avec des nuages de gaz éclairés de l'intérieur, propre à chaque étape
   const CL_SKY = [['#1a3a7a', '#7a2a8a'], ['#2a3a6a', '#8a6a3a'], ['#1a4a6a', '#4a2a8a'], ['#0a4a4a', '#1a2a6a'], ['#3a3a4a', '#6a3a1a'],
@@ -20106,33 +20277,11 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     } else if (s === 3) {
       clHaze(k, H * .5, H * .66, '#4fe0c8', .25);
     } else if (s === 4) {
-      // échafaudages en volume par-dessus les traits, et coque de vaisseau en vraies plaques
-      clTruss(k, W * .03, -10, H + 10, 18); clTruss(k, W * .97 - 18, -10, H + 10, 18);
-      k.save(); k.globalAlpha = .9; let n = 400;
-      for (let y = H * .64; y < H * .78; y += 16) for (let x = W * .58; x < W * .58 + W * (.18 - (y - H * .64) / H * .5); x += 22) clPlate(k, x, y, 22, 16, '#6a7490', R, n += 6);
-      k.restore();
       clHaze(k, H * .8, H, '#0a1a3a', .5);
     } else if (s === 5) {
-      clHullWall(k, true, W * .22, '#4a5068', R, 500); clHullWall(k, false, W * .22, '#4a5068', R, 700);
-      // tourelles en volume (dôme ombré + canon)
-      for (const left of [true, false]) for (let i = 0; i < 3; i++) {
-        const x = left ? W * .17 : W * .83, y = H * (.2 + i * .3), d = left ? 1 : -1;
-        let g = k.createRadialGradient(x - 4, y - 5, 1, x, y, 14); g.addColorStop(0, '#c8d0e8'); g.addColorStop(.5, '#5a6080'); g.addColorStop(1, '#1a1c28');
-        k.globalAlpha = 1; k.fillStyle = g; k.beginPath(); k.arc(x, y, 13, 0, 7); k.fill();
-        k.strokeStyle = '#2a2e40'; k.lineWidth = 6; k.beginPath(); k.moveTo(x, y); k.lineTo(x + d * 22, y - 12); k.stroke(); k.strokeStyle = '#9aa4c0'; k.lineWidth = 2; k.beginPath(); k.moveTo(x, y - 2); k.lineTo(x + d * 22, y - 14); k.stroke();
-      }
+      clHaze(k, 0, H, '#0a0c14', .25);
     } else if (s === 6) {
-      // couloir en perspective : sol et plafond qui fuient vers le fond, murs en plaques, néons
-      const vx = W / 2, vy = H * .3, w = W * .16;
-      clHullWall(k, true, w, '#3a3e52', R, 900, 'flat'); clHullWall(k, false, w, '#3a3e52', R, 950, 'flat');
-      k.globalAlpha = .9;
-      for (const left of [true, false]) {
-        const x0 = left ? w : W - w;
-        const g = k.createLinearGradient(x0, 0, vx, 0); g.addColorStop(0, 'rgba(60, 66, 90, .6)'); g.addColorStop(1, 'rgba(10, 10, 16, 0)');
-        k.fillStyle = g; k.beginPath(); k.moveTo(x0, 0); k.lineTo(vx + (left ? -1 : 1) * W * .06, vy - H * .05); k.lineTo(vx + (left ? -1 : 1) * W * .06, vy + H * .05); k.lineTo(x0, H); k.fill();
-        k.strokeStyle = '#ff3a4a'; k.lineWidth = 2; k.shadowColor = '#ff3a4a'; k.shadowBlur = 10; k.beginPath(); k.moveTo(x0, H * .9); k.lineTo(vx + (left ? -1 : 1) * W * .06, vy + H * .04); k.stroke(); k.shadowBlur = 0;
-      }
-      const lg = k.createRadialGradient(vx, vy, 0, vx, vy, S * .25); lg.addColorStop(0, 'rgba(160, 220, 255, .55)'); lg.addColorStop(1, 'rgba(160, 220, 255, 0)'); k.fillStyle = lg; k.fillRect(vx - S * .25, vy - S * .25, S * .5, S * .5);
+      clHaze(k, H * .85, H, '#000000', .5); clHaze(k, 0, H * .15, '#000000', .5);
     } else if (s === 7) {
       // réacteur : plasma qui bouillonne (granulation), anneaux de métal ombrés
       const cx = W / 2, cy = H * .3, r = S * .2;
@@ -20140,13 +20289,6 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       for (let i = 0; i < 90; i++) { const a = R(i + 5000) * 6.28, d = R(i + 5100) * r, rr = r * (.05 + R(i + 5200) * .12); const g = k.createRadialGradient(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 0, cx + Math.cos(a) * d, cy + Math.sin(a) * d, rr); g.addColorStop(0, '#fff8d8'); g.addColorStop(1, 'rgba(255, 120, 30, 0)'); k.fillStyle = g; k.fillRect(cx - r, cy - r, r * 2, r * 2); }
       const sh = k.createRadialGradient(cx, cy, r * .6, cx, cy, r); sh.addColorStop(0, 'rgba(120, 20, 0, 0)'); sh.addColorStop(1, 'rgba(120, 20, 0, .6)'); k.globalAlpha = 1; k.fillStyle = sh; k.fillRect(cx - r, cy - r, r * 2, r * 2);
       k.restore();
-      for (const [rx, ry, lw] of [[r * 1.5, r * .4, 10], [r * .4, r * 1.5, 8]]) {
-        k.globalAlpha = .95; k.strokeStyle = '#1a1c28'; k.lineWidth = lw + 2; k.beginPath(); k.ellipse(cx, cy, rx, ry, 0, 0, 7); k.stroke();
-        k.strokeStyle = '#6a7290'; k.lineWidth = lw * .6; k.beginPath(); k.ellipse(cx, cy, rx, ry, 0, 0, 7); k.stroke();
-        k.strokeStyle = 'rgba(255, 200, 120, .8)'; k.lineWidth = 1.5; k.beginPath(); k.ellipse(cx, cy - 1, rx, ry, 0, Math.PI * .1, Math.PI * .9); k.stroke();
-      }
-      clHullWall(k, true, W * .1, '#3a3040', R, 1100, 'flat'); clHullWall(k, false, W * .1, '#3a3040', R, 1150, 'flat');
-      const gw = k.createLinearGradient(0, 0, W * .1, 0); gw.addColorStop(0, 'rgba(255, 120, 40, 0)'); gw.addColorStop(1, 'rgba(255, 120, 40, .25)'); k.fillStyle = gw; k.fillRect(0, 0, W * .1, H);
     } else if (s === 8) {
       // le vaisseau qui explose : boule de feu en volume, fumée, morceaux de coque en plaques
       const fx = W / 2, fy = H * .15;
@@ -20154,11 +20296,6 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         const a = R(i + 6000) * 6.28, d = R(i + 6100) * S * .45, x = fx + Math.cos(a) * d, y = fy + Math.sin(a) * d * .6, r = S * (.03 + R(i + 6200) * .08), hot = 1 - d / (S * .45);
         const g = k.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r); g.addColorStop(0, hot > .6 ? '#fff4c8' : hot > .3 ? '#ffb84a' : '#5a3a3a'); g.addColorStop(.6, hot > .3 ? 'rgba(255, 90, 20, .6)' : 'rgba(40, 30, 40, .6)'); g.addColorStop(1, 'rgba(20, 10, 10, 0)');
         k.globalAlpha = .7; k.fillStyle = g; k.fillRect(x - r, y - r, r * 2, r * 2);
-      }
-      for (let i = 0; i < 9; i++) {
-        const x = R(i) * W, y = R(i + 10) * H * .5, w = 30 + R(i + 20) * 60, h = 12 + R(i + 30) * 18, a = R(i + 40) * 3;
-        k.save(); k.translate(x, y); k.rotate(a); k.globalAlpha = 1; clPlate(k, -w / 2, -h / 2, w / 2, h, '#4a4e60', R, 6300 + i * 7); clPlate(k, 0, -h / 2, w / 2, h, '#3a3e50', R, 6400 + i * 7);
-        k.fillStyle = '#ff8a3a'; k.shadowColor = '#ff6a2a'; k.shadowBlur = 8; k.fillRect(-w / 2, h / 2 - 2, w, 2); k.shadowBlur = 0; k.restore();
       }
     } else if (s === 9) {
       // anneau de la Lune noire en volume : bandes de poussière, ombre de la lune sur l'anneau
@@ -20169,17 +20306,119 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     } else if (s === 10) {
       // palais : colonnes en or avec reflets, sol en marbre poli
       clHaze(k, H * .8, H, '#3a1040', .6);
-      for (let i = 0; i < 6; i++) {
-        const x = W * (i < 3 ? .03 + i * .09 : .7 + (i - 3) * .09), w = W * .04, h = H * (.55 + (i % 3) * .08);
-        const g = k.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#5a3a10'); g.addColorStop(.3, '#ffe8a8'); g.addColorStop(.55, '#c8902a'); g.addColorStop(1, '#3a2008');
-        k.globalAlpha = .85; k.fillStyle = g; k.fillRect(x, H - h, w, h);
-        k.fillStyle = 'rgba(0, 0, 0, .25)'; for (let f = 1; f < 4; f++) k.fillRect(x + w * f / 4, H - h, 1, h);
-        k.fillStyle = g; k.fillRect(x - 4, H - h - 8, w + 8, 8); k.fillRect(x - 4, H - 10, w + 8, 10);
-        // reflet sur le sol
-        k.globalAlpha = .2; k.fillRect(x, H - 2, w, 2);
-      }
-    }
+        }
     k.globalAlpha = 1;
+  }
+  // tourne un groupe de faces autour d'un point (pour poser une arche, incliner un anneau…)
+  function rot3(F, ax, ay, az, px = 0, py = 0, pz = 0) {
+    const ca = Math.cos(ax), sa = Math.sin(ax), cb = Math.cos(ay), sb = Math.sin(ay), cc = Math.cos(az), sc = Math.sin(az);
+    return F.map(fc => ({ ...fc, v: fc.v.map(([x, y, z]) => {
+      x -= px; y -= py; z -= pz;
+      let X = x * cb + z * sb, Z = -x * sb + z * cb, Y = y;
+      const Y2 = Y * ca - Z * sa; Z = Y * sa + Z * ca; Y = Y2;
+      const X2 = X * cc - Y * sc; Y = X * sc + Y * cc; X = X2;
+      return [X + px, Y + py, Z + pz];
+    }) }));
+  }
+  // les 11 décors de l'Autre mode, construits en volumes 3D et vus en perspective (peints une fois, gardés en mémoire)
+  function clScene3D(s, k, S, R) {
+    const F = [], f = S * 1.15, cam = { x: W / 2, y: H * .5, f, cz: 0, hazeD: 7000, haze: 1, hazeC: CL_SKY[s][0], rim: CL_RIM[s] };
+    const at = (yScreen, z) => (yScreen - cam.y) * z / f; // hauteur 3D qui tombe à une hauteur donnée de l'écran
+    if (s === 0) {
+      // Autoroute stellaire : une route de lumière qui file vers l'horizon sous une suite de portiques géants
+      cam.y = H * .18;
+      M3.slab(F, [[-300, 250], [300, 250], [300, 5200], [-300, 5200]], 220, 6, '#141a30');
+      for (let z = 300; z < 5200; z += 180) for (const x of [-150, 0, 150]) M3.box(F, x, 216, z, 6, 1, 60, x ? '#4fe0ff' : '#ff4fd8', 1);
+      for (const x of [-300, 300]) M3.box(F, x, 214, 2700, 10, 8, 4900, x < 0 ? '#4fe0ff' : '#ff4fd8', 1);
+      for (const z of [500, 950, 1500, 2150, 2900, 3800, 4800]) {
+        for (const x of [-360, 360]) { M3.box(F, x, -40, z, 40, 520, 40, '#3a4260'); M3.box(F, x + (x < 0 ? 22 : -22), -40, z, 4, 480, 8, z % 2 ? '#ff4fd8' : '#4fe0ff', 1); }
+        M3.box(F, 0, -300, z, 760, 44, 44, '#4a5270'); M3.box(F, 0, -276, z - 23, 600, 5, 2, '#ffd88a', 1);
+        for (const x of [-200, 0, 200]) M3.box(F, x, -270, z, 50, 14, 30, '#2a3048');
+      }
+    } else if (s === 1) {
+      // Cité-anneau : un anneau-monde immense, incliné, fait de panneaux, avec des bandes de villes allumées
+      const T = []; M3.torus(T, 0, 0, 0, 2400, 260, 64, 8, '#4a5a80');
+      T.forEach((fc, i) => { const seg = Math.floor(i / 8), j = i % 8; if (j === 0 || j === 7) { fc.c = seg % 3 ? '#ffd88a' : '#7ad8ff'; fc.e = 1; } else if (seg % 4 === 0) fc.c = '#3a4868'; });
+      F.push(...rot3(T, .32, .3, -.35).map(fc => ({ ...fc, v: fc.v.map(([x, y, z]) => [x, y + 200, z + 2900]) })));
+    } else if (s === 2) {
+      // Jardin quantique : des cristaux géants translucides qui poussent du bas et des côtés
+      for (let i = 0; i < 16; i++) {
+        const left = i % 2 === 0, z = 400 + R(i + 300) * 1600, x = (left ? -1 : 1) * (200 + R(i + 310) * 380) * (z / 700), h = 260 + R(i + 320) * 520, y = at(H * 1.02, z) - h * .6;
+        const C = []; M3.octa(C, x, y, z, 60 + R(i + 330) * 70, h, 60 + R(i + 340) * 70, i % 3 ? '#4fe0ff' : '#c8a0ff', 0, .78);
+        F.push(...rot3(C, 0, R(i + 350), (left ? -1 : 1) * (.2 + R(i + 360) * .35), x, y + h, z));
+      }
+      for (let i = 0; i < 10; i++) { const z = 700 + R(i + 400) * 2000; M3.octa(F, (R(i + 410) - .5) * 1800, at(H * (.15 + R(i + 420) * .5), z), z, 14, 30, 14, '#ffffff', 1); }
+    } else if (s === 3) {
+      // Mer d'hologrammes : un sol en grille qui fuit à l'horizon et des planètes en fil de lumière
+      const y0 = at(H * 1.0, 400);
+      for (let x = -3000; x <= 3000; x += 250) F.push({ v: [[x, y0, 300], [x, y0, 6000]], c: '#4fe0c8', e: 1, w: 1.4 });
+      for (let z = 300; z < 6000; z *= 1.22) F.push({ v: [[-3200, y0, z], [3200, y0, z]], c: '#4fe0c8', e: 1, w: 1.4 });
+      for (const [x, y, z, r] of [[-900, -500, 2600, 260], [1100, -120, 2200, 160]]) { const Q = []; M3.sphere(Q, x, y, z, r, 10, 14, '#7affd8', 1); for (const fc of Q) F.push({ ...fc, w: 1 }); }
+    } else if (s === 4) {
+      // Chantier orbital : des tours en treillis et la coque d'un vaisseau en construction (côtes de métal, quelques plaques)
+      for (const sx of [-1, 1]) for (let z = 500; z < 3400; z += 700) {
+        const x = sx * 620 * (z / 1000);
+        for (const dx of [-30, 30]) for (const dz of [-30, 30]) M3.box(F, x + dx, 0, z + dz, 8, 2600, 8, '#7a86a4');
+        for (let y = -1200; y < 1200; y += 120) { M3.box(F, x, y, z - 30, 68, 6, 6, '#5a6684'); M3.box(F, x, y, z + 30, 68, 6, 6, '#5a6684'); M3.box(F, x - 30, y, z, 6, 6, 68, '#5a6684'); }
+        M3.box(F, x, -1300, z, 12, 12, 12, '#ffb84a', 1);
+      }
+      const H3 = [];
+      for (let i = 0; i < 9; i++) M3.torus(H3, 0, 0, i * 90, 260, 10, 16, 4, '#8a96b4', 0, Math.PI, Math.PI * 2);
+      for (let i = 0; i < 4; i++) M3.box(H3, 0, -258, i * 90 + 45, 140, 12, 86, '#6a7490');
+      M3.box(H3, 0, 0, 360, 10, 10, 720, '#5a6480');
+      F.push(...rot3(H3, -.2, -.9, 0).map(fc => ({ ...fc, v: fc.v.map(([x, y, z]) => [x + 600, y + 700, z + 2200]) })));
+    } else if (s === 5) {
+      cam.rim = null; cam.L = [.5, -.6, -.6];
+      // Coque du vaisseau géant : on file dans une tranchée entre deux murs couverts de blocs, de tours et de hublots
+      for (const sx of [-1, 1]) {
+        M3.box(F, sx * 900, 0, 3000, 400, 4000, 5600, '#3a4054');
+        for (let i = 0; i < 70; i++) {
+          const z = 300 + R(i * 3 + sx * 50) * 5000, y = (R(i * 5 + sx * 70) - .5) * 2400, w = 40 + R(i + sx * 90) * 160, h = 30 + R(i + 7 + sx * 90) * 200, d = 60 + R(i + 9 + sx * 90) * 300;
+          M3.box(F, sx * (700 - w / 2), y, z, w, h, d, R(i + 3 + sx * 40) < .5 ? '#5a6278' : '#4a5064');
+          if (R(i + 13 + sx * 30) < .4) M3.box(F, sx * (700 - w - 1), y, z, 2, h * .2, d * .6, R(i) < .5 ? '#ffd88a' : '#4fe0ff', 1);
+        }
+        for (let z = 400; z < 5000; z += 600) M3.box(F, sx * 690, at(H * .9, z), z, 20, 20, 20, '#ff3a4a', 1);
+      }
+    } else if (s === 6) {
+      // Dans le vaisseau géant : un couloir de métal en vraie perspective, des cadres, des néons et des alarmes
+      const hw = 520, hh = 420;
+      M3.box(F, 0, hh + 20, 3000, hw * 2 + 80, 40, 6000, '#2a2e3e'); M3.box(F, 0, -hh - 20, 3000, hw * 2 + 80, 40, 6000, '#20232f');
+      for (const sx of [-1, 1]) M3.box(F, sx * (hw + 20), 0, 3000, 40, hh * 2, 6000, '#2e3244');
+      for (let z = 300; z < 6000; z += 360) {
+        for (const sx of [-1, 1]) { M3.box(F, sx * (hw - 20), 0, z, 60, hh * 2, 40, '#4a5068'); M3.box(F, sx * (hw - 52), 0, z, 4, hh * 1.6, 12, '#7ad8ff', 1); }
+        M3.box(F, 0, -hh + 30, z, hw * 2, 60, 40, '#4a5068'); M3.box(F, 0, hh - 20, z, hw * 2, 40, 40, '#3a3e52');
+        if (Math.floor(z / 360) % 3 === 0) for (const sx of [-1, 1]) M3.box(F, sx * (hw - 60), -hh + 70, z, 24, 24, 24, '#ff3a4a', 1);
+      }
+      for (let z = 300; z < 6000; z += 180) M3.box(F, 0, hh - 2, z, 30, 2, 60, '#ffd88a', 1);
+    } else if (s === 7) {
+      // Cœur du réacteur : une sphère de plasma tenue par deux grands anneaux et des pylônes
+      const z = 1500, y = at(H * .3, z), r = S * .2 * z / f;
+      const C = []; M3.sphere(C, 0, y, z, r, 12, 18, '#ffb84a', 1);
+      C.forEach((fc, i) => { const la = Math.floor(i / 18); fc.c = la < 2 || la > 9 ? '#ff6a1a' : la < 4 || la > 7 ? '#ffb84a' : '#fff2c8'; });
+      F.push(...C);
+      const A = []; M3.torus(A, 0, 0, 0, r * 1.5, r * .08, 40, 6, '#6a7290'); M3.torus(A, 0, 0, 0, r * 1.35, r * .05, 40, 6, '#8a92b0');
+      F.push(...rot3(A, 1.25, 0, .15).map(fc => ({ ...fc, v: fc.v.map(([a, b, c]) => [a, b + y, c + z]) })));
+      F.push(...rot3(A, .2, 0, 1.4).map(fc => ({ ...fc, v: fc.v.map(([a, b, c]) => [a, b + y, c + z]) })));
+      for (let i = 0; i < 6; i++) { const a = Math.PI * (.12 + i * .15), P = []; M3.cyl(P, 0, 0, 0, 40, 28, 1600, 8, '#3a4058'); F.push(...rot3(P, 0, Math.PI / 2, 0).map(fc => ({ ...fc, v: fc.v.map(([px, py, pz]) => [px + 800, py, pz]) })).map(fc => ({ ...fc, v: fc.v.map(([px, py, pz]) => [px * Math.cos(a) - py * Math.sin(a), px * Math.sin(a) + py * Math.cos(a) + y, pz + z]) }))); }
+    } else if (s === 8) {
+      // Le vaisseau explose : de grands morceaux de coque tournoient, leurs bords encore rouges de chaleur
+      for (let i = 0; i < 34; i++) {
+        const z = 800 + R(i + 500) * 3200, x = (R(i + 510) - .5) * 2600 * z / 1500, y = at(H * (.05 + R(i + 520) * .7), z), w = 40 + R(i + 530) * 160, h = 14 + R(i + 540) * 50, d = 30 + R(i + 550) * 110;
+        const B = []; M3.box(B, x, y, z, w, h, d, R(i + 560) < .5 ? '#4a4e60' : '#3a3e50'); M3.box(B, x + w / 2, y, z, 6, h * .9, d * .9, '#ff7a2a', 1);
+        F.push(...rot3(B, R(i + 570) * 3, R(i + 580) * 3, R(i + 590) * 3, x, y, z));
+      }
+    } else if (s === 10) {
+      // Palais de la Reine : deux rangées de colonnes en or et des arches qui mènent au trône, sur un sol de marbre
+      const fy = at(H * 1.02, 500);
+      M3.slab(F, [[-900, 300], [900, 300], [900, 5000], [-900, 5000]], fy + 4, 8, '#2a1030');
+      for (let z = 500; z < 5000; z += 550) {
+        for (const sx of [-1, 1]) { M3.cyl(F, sx * 560, fy, z, 46, 46, 30, 14, '#c8902a'); const Cn = []; M3.cyl(Cn, 0, 0, 0, 36, 36, 1100, 14, '#e8b84a'); F.push(...rot3(Cn, Math.PI / 2, 0, 0).map(fc => ({ ...fc, v: fc.v.map(([a, b, c]) => [a + sx * 560, b + fy - 560, c + z]) }))); M3.box(F, sx * 560, fy - 1120, z, 110, 30, 110, '#c8902a'); }
+        const Ar = []; M3.torus(Ar, 0, 0, 0, 560, 26, 20, 6, '#e8b84a', 0, Math.PI, Math.PI * 2);
+        F.push(...rot3(Ar, Math.PI / 2, 0, 0).map(fc => ({ ...fc, v: fc.v.map(([a, b, c]) => [a, b + fy - 1130, c + z]) })));
+        M3.box(F, 0, fy - 1700, z, 24, 24, 24, '#ff9ad8', 1);
+      }
+    } else return;
+    draw3D(k, F, cam);
   }
   function classicLayer(s, k, S) {
     const R = i => seeded(s * 1000 + i);
@@ -20187,112 +20426,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const lin = (x0, y0, x1, y1, stops) => { const g = k.createLinearGradient(x0, y0, x1, y1); for (const [o, c] of stops) g.addColorStop(o, c); return g; };
     k.lineCap = 'round'; k.lineJoin = 'round';
     clRealBack(s, k, S, R); k.lineCap = 'round'; k.lineJoin = 'round';
-    if (s === 0) {
-      // Autoroute stellaire : deux rails de lumière qui filent vers l'horizon, en perspective
-      const vx = W / 2, vy = H * .18;
-      glowDot(vx, vy, S * .35, '#4fe0ff', .3);
-      for (const [x, col] of [[-W * .1, '#4fe0ff'], [W * 1.1, '#ff4fd8'], [W * .12, '#4fe0ff'], [W * .88, '#ff4fd8']]) {
-        k.globalAlpha = .7; k.strokeStyle = col; k.lineWidth = 4; k.shadowColor = col; k.shadowBlur = 12; k.beginPath(); k.moveTo(x, H + 10); k.lineTo(vx + (x - vx) * .04, vy); k.stroke(); k.shadowBlur = 0;
-      }
-      k.globalAlpha = .25; k.strokeStyle = '#9fdfff'; k.lineWidth = 1;
-      for (let i = 1; i < 10; i++) { const y = vy + (H - vy) * Math.pow(i / 10, 2); k.beginPath(); k.moveTo(0, y); k.lineTo(W, y); k.stroke(); }
-    } else if (s === 1) {
-      // Cité-anneau : un anneau-monde immense qui traverse le ciel, couvert de villes illuminées
-      k.save(); k.translate(W / 2, H * .5); k.rotate(-.35);
-      const rx = Math.max(W, H) * .75, ry = rx * .22;
-      for (const [w, col, a] of [[S * .08, '#1a2a4a', .9], [S * .05, '#2a4a7a', .8], [S * .012, '#7ad8ff', .6]]) { k.globalAlpha = a; k.strokeStyle = col; k.lineWidth = w; k.beginPath(); k.ellipse(0, 0, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.95); k.stroke(); }
-      k.globalAlpha = .8;
-      for (let i = 0; i < 260; i++) { const a = Math.PI * (1.05 + R(i) * .9), d = (R(i + 300) - .5) * S * .07; k.fillStyle = R(i + 600) < .7 ? '#ffd88a' : '#7ad8ff'; k.fillRect(Math.cos(a) * (rx + d), Math.sin(a) * (ry + d * .3), 1.6, 1.6); }
-      k.restore();
-      glowDot(W * .8, H * .25, S * .2, '#ffd88a', .25);
-      // tours de la ville tout en bas
-      for (let i = 0; i < 18; i++) {
-        const x = W * (i / 18) + R(i + 900) * 10, w = 14 + R(i + 910) * 20, h = H * (.05 + R(i + 920) * .12);
-        k.globalAlpha = .75; k.fillStyle = lin(0, H - h, 0, H, [[0, '#1a1a3a'], [1, '#06060f']]); k.fillRect(x, H - h, w, h);
-        k.fillStyle = '#7ad8ff'; k.globalAlpha = .5; for (let j = 0; j < 6; j++) k.fillRect(x + 3 + R(i * 7 + j) * (w - 6), H - h + 6 + R(i * 9 + j) * (h - 10), 2, 2);
-        k.fillStyle = '#ff4fd8'; k.globalAlpha = .7; k.fillRect(x + w / 2 - 1, H - h - 6, 2, 6);
-      }
-    } else if (s === 2) {
-      // Jardin quantique : grandes aiguilles de cristal lumineux qui sortent du bas et des côtés
-      const crystal = (x, y, a, L, w, c1, c2) => {
-        const dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
-        k.fillStyle = lin(x + nx * w, y + ny * w, x - nx * w, y - ny * w, [[0, c1], [.5, mixHex(c1, '#ffffff', .5)], [1, c2]]);
-        k.beginPath(); k.moveTo(x + nx * w, y + ny * w); k.lineTo(x + dx * L * .82 + nx * w, y + dy * L * .82 + ny * w); k.lineTo(x + dx * L, y + dy * L);
-        k.lineTo(x + dx * L * .82 - nx * w, y + dy * L * .82 - ny * w); k.lineTo(x - nx * w, y - ny * w); k.closePath(); k.fill();
-        k.strokeStyle = 'rgba(255, 255, 255, .5)'; k.lineWidth = 1; k.beginPath(); k.moveTo(x, y); k.lineTo(x + dx * L, y + dy * L); k.stroke();
-      };
-      k.globalAlpha = .5;
-      for (let i = 0; i < 16; i++) { const left = i % 2 === 0, base = left ? R(i) * W * .25 : W - R(i) * W * .25; crystal(base, H + 10, -Math.PI / 2 + (R(i + 30) - .5) * .9, S * (.12 + R(i + 60) * .22), 6 + R(i + 90) * 8, i % 3 ? '#4fe0ff' : '#c8a0ff', '#1a2a7a'); }
-      for (let i = 0; i < 6; i++) { const left = i % 2 === 0; crystal(left ? -6 : W + 6, H * (.25 + R(i + 120) * .4), (left ? 0 : Math.PI) + (R(i + 130) - .5) * .8, S * (.08 + R(i + 140) * .1), 5 + R(i + 150) * 4, '#9fb8ff', '#3a2a8a'); }
-      glowDot(W * .5, H, S * .5, '#4fe0ff', .25);
-    } else if (s === 3) {
-      // Mer d'hologrammes : un sol quadrillé lumineux en perspective et des planètes en fil de fer
-      const hy = H * .62;
-      k.globalAlpha = .55; k.strokeStyle = '#4fe0c8'; k.lineWidth = 1.4; k.shadowColor = '#4fe0c8'; k.shadowBlur = 6;
-      for (let i = 0; i < 12; i++) { const y = hy + (H - hy) * Math.pow(i / 11, 1.8); k.beginPath(); k.moveTo(0, y); k.lineTo(W, y); k.stroke(); }
-      for (let i = -12; i <= 12; i++) { k.beginPath(); k.moveTo(W / 2 + i * W * .02, hy); k.lineTo(W / 2 + i * W * .16, H); k.stroke(); }
-      k.shadowBlur = 0; glowDot(W / 2, hy, S * .5, '#4fe0c8', .3);
-      for (const [x, y, r] of [[W * .14, H * .22, S * .09], [W * .86, H * .4, S * .06]]) {
-        k.globalAlpha = .35; k.strokeStyle = '#7affd8';
-        k.beginPath(); k.arc(x, y, r, 0, 7); k.stroke();
-        for (let j = 1; j < 4; j++) { k.beginPath(); k.ellipse(x, y, r, r * j / 4, 0, 0, 7); k.stroke(); k.beginPath(); k.ellipse(x, y, r * j / 4, r, 0, 0, 7); k.stroke(); }
-      }
-    } else if (s === 4) {
-      // Chantier orbital : de grands échafaudages en treillis sur les côtés, avec une coque de vaisseau à moitié construite
-      const truss = (x, y0, y1, w) => {
-        k.strokeStyle = '#6a7a9a'; k.lineWidth = 2; k.beginPath(); k.moveTo(x, y0); k.lineTo(x, y1); k.moveTo(x + w, y0); k.lineTo(x + w, y1);
-        for (let y = y0; y < y1; y += w) { k.moveTo(x, y); k.lineTo(x + w, y + w); k.moveTo(x + w, y); k.lineTo(x, y + w); k.moveTo(x, y); k.lineTo(x + w, y); }
-        k.stroke();
-      };
-      k.globalAlpha = .45;
-      truss(W * .03, -10, H + 10, 18); truss(W * .97 - 18, -10, H + 10, 18);
-      k.beginPath(); k.strokeStyle = '#6a7a9a'; k.lineWidth = 2;
-      for (let x = W * .03 + 18; x < W * .3; x += 18) { k.moveTo(x, H * .3); k.lineTo(x + 18, H * .3 + 18); k.moveTo(x, H * .3 + 18); k.lineTo(x + 18, H * .3); }
-      k.stroke();
-      // coque inachevée : des côtes de métal, et des plaques posées sur une partie
-      k.save(); k.translate(W * .78, H * .7); k.globalAlpha = .5;
-      for (let i = 0; i < 9; i++) { k.strokeStyle = '#8a9ab8'; k.lineWidth = 3; k.beginPath(); k.ellipse(0, 0, S * .22, S * (.06 + i * .005), 0, Math.PI, 0); k.translate(-S * .025, 0); k.stroke(); }
-      k.restore();
-      k.globalAlpha = .55; k.fillStyle = lin(0, H * .62, 0, H * .72, [[0, '#9aaac8'], [1, '#3a4a6a']]); k.fillRect(W * .6, H * .64, W * .16, H * .06);
-      for (let i = 0; i < 6; i++) { k.fillStyle = '#ffb84a'; k.globalAlpha = .9; k.fillRect(W * (.08 + i * .16), H * .3 + 20, 3, 3); }
-    } else if (s === 5) {
-      // Coque du vaisseau géant : on vole au ras de sa coque grise, couverte de panneaux, de tourelles et de lumières
-      const hull = left => {
-        const x0 = left ? 0 : W, d = left ? 1 : -1, w = W * .2;
-        k.globalAlpha = .85; k.fillStyle = lin(x0, 0, x0 + d * w, 0, [[0, '#2a2e3e'], [.8, '#4a5068'], [1, '#6a7290']]);
-        k.beginPath(); k.moveTo(x0, 0); for (let y = 0; y <= H; y += 40) k.lineTo(x0 + d * w * (.7 + R(y + (left ? 0 : 99)) * .3), y); k.lineTo(x0, H); k.closePath(); k.fill();
-        k.strokeStyle = 'rgba(10, 12, 20, .6)'; k.lineWidth = 1;
-        for (let y = 0; y < H; y += 24) { k.beginPath(); k.moveTo(x0, y); k.lineTo(x0 + d * w * .7, y); k.stroke(); }
-        for (let i = 0; i < 20; i++) { k.fillStyle = R(i + (left ? 3 : 7)) < .5 ? '#ffd88a' : '#4fe0ff'; k.fillRect(x0 + d * w * R(i + 40) * .65, R(i + 80) * H, 2, 2); }
-        for (let i = 0; i < 3; i++) { const y = H * (.2 + i * .3); k.fillStyle = '#5a6080'; k.beginPath(); k.arc(x0 + d * w * .75, y, 12, 0, 7); k.fill(); k.strokeStyle = '#8a90a8'; k.lineWidth = 4; k.beginPath(); k.moveTo(x0 + d * w * .75, y); k.lineTo(x0 + d * (w * .75 + 18), y - 10); k.stroke(); }
-      };
-      hull(true); hull(false);
-    } else if (s === 6) {
-      // Dans le vaisseau géant : un couloir de métal ; les côtes défilent en direct (voir classicLive)
-      for (const left of [true, false]) {
-        const x0 = left ? 0 : W, d = left ? 1 : -1, w = W * .14;
-        k.globalAlpha = .9; k.fillStyle = lin(x0, 0, x0 + d * w, 0, [[0, '#14161f'], [.85, '#2e3244'], [1, '#4a5068']]); k.fillRect(left ? 0 : W - w, 0, w, H);
-        k.globalAlpha = .6; k.fillStyle = '#ff3a4a'; k.fillRect(left ? w - 3 : W - w, 0, 3, H);
-      }
-      k.globalAlpha = .25; k.fillStyle = lin(0, 0, 0, H, [[0, '#000000'], [.5, 'rgba(0, 0, 0, 0)'], [1, '#000000']]); k.fillRect(0, 0, W, H);
-    } else if (s === 7) {
-      // Cœur du réacteur : une immense sphère d'énergie au fond, tenue par des anneaux et des conduits
-      const cx = W / 2, cy = H * .3, r = S * .2;
-      glowDot(cx, cy, r * 3, '#ff8a3a', .35);
-      k.globalAlpha = .55; k.fillStyle = k.createRadialGradient(cx, cy, 0, cx, cy, r); k.fillStyle.addColorStop(0, '#fff2c8'); k.fillStyle.addColorStop(.5, '#ffb84a'); k.fillStyle.addColorStop(1, '#ff4a1a');
-      k.beginPath(); k.arc(cx, cy, r, 0, 7); k.fill();
-      k.strokeStyle = '#5a6080'; k.lineWidth = 8; k.globalAlpha = .6; k.beginPath(); k.ellipse(cx, cy, r * 1.5, r * .4, 0, 0, 7); k.stroke();
-      k.lineWidth = 6; k.beginPath(); k.ellipse(cx, cy, r * .4, r * 1.5, 0, 0, 7); k.stroke();
-      for (let i = 0; i < 6; i++) { const a = Math.PI * .15 + i * Math.PI * .14; k.strokeStyle = '#3a4058'; k.lineWidth = 10; k.globalAlpha = .55; k.beginPath(); k.moveTo(cx + Math.cos(a) * r * 1.3, cy + Math.sin(a) * r * 1.3); k.lineTo(cx + Math.cos(a) * S * 1.2, cy + Math.sin(a) * S * 1.2); k.stroke(); }
-    } else if (s === 8) {
-      // Le vaisseau explose : sa carcasse se brise derrière nous, en feu
-      glowDot(W / 2, H * .15, S * .7, '#ff6a2a', .45);
-      for (let i = 0; i < 9; i++) {
-        const x = R(i) * W, y = R(i + 10) * H * .5, w = 20 + R(i + 20) * 50, h = 6 + R(i + 30) * 14, a = R(i + 40) * 3;
-        k.save(); k.translate(x, y); k.rotate(a); k.globalAlpha = .55; k.fillStyle = '#3a3e50'; k.fillRect(-w / 2, -h / 2, w, h);
-        k.fillStyle = '#ff8a3a'; k.fillRect(-w / 2, h / 2 - 2, w, 2); k.restore();
-      }
-    } else if (s === 9) {
+    if (s === 9) {
       // La Lune noire : une lune toute noire, fendue de lumière violette, avec ses anneaux
       const cx = W * .7, cy = H * .3, r = S * .32;
       glowDot(cx, cy, r * 1.6, '#9a3aff', .35);
@@ -20303,11 +20437,14 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       k.globalAlpha = .5; k.strokeStyle = '#6a4a9a'; k.lineWidth = 3; k.beginPath(); k.ellipse(cx, cy, r * 1.7, r * .28, -.25, Math.PI * .95, Math.PI * 2.05); k.stroke();
       k.strokeStyle = '#ff4fd8'; k.lineWidth = 1; k.beginPath(); k.ellipse(cx, cy, r * 1.85, r * .32, -.25, Math.PI * .95, Math.PI * 2.05); k.stroke();
     } else {
-      // Palais de la Reine : de grandes portes en arche lumineuses et un tourbillon rose et violet
-      k.save(); k.translate(W / 2, H * .38); k.globalAlpha = .2;
-      for (let arm = 0; arm < 4; arm++) { k.strokeStyle = arm % 2 ? '#ff6ad5' : '#9a5ae0'; k.lineWidth = S * .05; k.beginPath(); for (let a = 0; a < 5; a += .05) { const rr = S * .02 + a * S * .09, b = a + arm * Math.PI / 2; k.lineTo(Math.cos(b) * rr, Math.sin(b) * rr * .7); } k.stroke(); }
-      k.restore(); glowDot(W / 2, H * .38, S * .3, '#ffc8f0', .25);
-      for (let i = 0; i < 3; i++) { const w = W * (.9 - i * .2), h = H * (.7 - i * .14); k.globalAlpha = .3 - i * .06; k.strokeStyle = i % 2 ? '#ffd88a' : '#ff6ad5'; k.lineWidth = 6 - i; k.beginPath(); k.moveTo(W / 2 - w / 2, H); k.lineTo(W / 2 - w / 2, H - h * .6); k.quadraticCurveTo(W / 2 - w / 2, H - h, W / 2, H - h); k.quadraticCurveTo(W / 2 + w / 2, H - h, W / 2 + w / 2, H - h * .6); k.lineTo(W / 2 + w / 2, H); k.stroke(); }
+      clScene3D(s, k, S, R);
+      if (s === 0) glowDot(W / 2, H * .18, S * .35, '#4fe0ff', .3);
+      else if (s === 2) glowDot(W * .5, H, S * .5, '#4fe0ff', .25);
+      else if (s === 3) glowDot(W / 2, H * .62, S * .5, '#4fe0c8', .3);
+      else if (s === 6) glowDot(W / 2, H * .5, S * .3, '#a0dcff', .35);
+      else if (s === 7) glowDot(W / 2, H * .3, S * .6, '#ff8a3a', .35);
+      else if (s === 8) glowDot(W / 2, H * .15, S * .7, '#ff6a2a', .45);
+      else if (s === 10) glowDot(W / 2, H * .3, S * .35, '#ffc8f0', .25);
     }
     clRealFront(s, k, S, R);
     k.globalAlpha = 1;
@@ -20351,14 +20488,10 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       // lumières de la coque qui défilent et tourelles qui clignotent
       for (let i = 0; i < 10; i++) { const left = i % 2 === 0, y = ((R(i) + T * .2) % 1) * H, x = left ? W * .18 : W * .82; ctx.globalAlpha = a * .7; ctx.drawImage(softSprite(i % 3 ? '#ff3a4a' : '#ffd88a'), x - 4, y - 4, 8, 8); }
     } else if (s === 6) {
-      // couloir : les côtes de métal défilent vite, alarmes rouges qui tournent
-      const step = 90, off = (T * 260) % step;
-      for (let y = -step + off; y < H + step; y += step) {
-        for (const left of [true, false]) {
-          const x0 = left ? 0 : W, d = left ? 1 : -1;
-          ctx.globalAlpha = a * .75; ctx.fillStyle = '#5a6080'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + d * W * .2, y + 10); ctx.lineTo(x0 + d * W * .2, y + 20); ctx.lineTo(x0, y + 26); ctx.closePath(); ctx.fill();
-          ctx.globalAlpha = a * .9; ctx.fillStyle = '#4fe0ff'; ctx.fillRect(left ? W * .2 - 3 : W * .8, y + 12, 3, 6);
-        }
+      // couloir : des lumières filent sur le sol et le plafond, de la porte du fond jusqu'à nous
+      for (let i = 0; i < 10; i++) {
+        const q = (R(i) + T * .5) % 1, e = q * q * q, sd = i % 2 ? 1 : -1, x = W / 2 + sd * W * .5 * e, y = H * .5 + (i % 4 < 2 ? 1 : -1) * H * .5 * e;
+        ctx.globalAlpha = a * .8 * q; ctx.drawImage(softSprite(i % 3 ? '#7ad8ff' : '#ffd88a'), x - 4 - 20 * e, y - 4 - 20 * e, 8 + 40 * e, 8 + 40 * e);
       }
       const al = (Math.sin(T * 5) + 1) / 2;
       ctx.globalAlpha = a * .12 * al; ctx.fillStyle = '#ff2a3a'; ctx.fillRect(0, 0, W, H);
