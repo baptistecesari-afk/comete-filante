@@ -11912,7 +11912,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 
   function spawnAlien() {
     // mode classique : les aliens des 5 mondes se mélangent ; ceux d'un monde arrivent peu à peu (tous là vers le niveau 20)
-    const pool = classic ? ALIEN_TYPES.filter(a => level >= (a.world === undefined ? a.from : a.from - a.world * 2))
+    // Autre mode : seulement les mini-soldats du boss de l'étape (le premier dès le début, tous là au 3e niveau de l'étape)
+    const clTypes = classic ? CL_SOLDIERS[clStageBoss()].slice(0, 3 + ((level - 1) % 5) * 2) : null;
+    const pool = classic ? ALIEN_TYPES.filter(a => clTypes.includes(a.type))
       : ALIEN_TYPES.filter(a => level + world * 6 >= a.from && (a.world === undefined || a.world === world));
     let r = Math.random() * pool.reduce((s, a) => s + a.w, 0);
     const kind = (pool.find(a => (r -= a.w) < 0) || pool[0]).type;
@@ -11950,7 +11952,330 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // sa vie de départ (le forgeron soigneur ne remonte jamais un alien au-dessus)
     const made = items[items.length - 1];
     if (made && made.hp0 === undefined) made.hp0 = made.hp;
-    if (NEW_POWERS[kind] && !(run.seenPow || (run.seenPow = [])).includes(kind)) { run.seenPow.push(kind); showBanner(`Nouvel alien : ${base.sp.name}`, NEW_POWERS[kind]); }
+    if (classic) { const key = base.sp.boss + ':' + kind; if (!(run.seenPow || (run.seenPow = [])).includes(key)) { run.seenPow.push(key); showBanner(`Nouvel alien : ${base.sp.name}`, base.sp.power); } }
+    else if (NEW_POWERS[kind] && !(run.seenPow || (run.seenPow = [])).includes(kind)) { run.seenPow.push(kind); showBanner(`Nouvel alien : ${base.sp.name}`, NEW_POWERS[kind]); }
+  }
+
+  // ===== Autre mode : les mini-soldats de chaque boss (7 par boss, 77 en tout) =====
+  // Ils ont le corps, la matière et le visage de leur boss, en petit, avec l'équipement de leur rôle.
+  // Leur rôle reprend un pouvoir d'alien qui va avec le pouvoir de leur boss (même vie et mêmes points qu'avant).
+  const CL_ROLES = {
+    chaser: ['Éclaireur', 'Il fonce droit sur toi', '#7ad8ff'],
+    saucer: ['Artilleur', 'Ses canons d\'épaule tirent en rafale', '#ffd88a'],
+    kamikaze: ['Fonceur', 'Il vise, puis plonge sur toi', '#ff4f6d'],
+    splitter: ['Jumeau', 'Touché, il se coupe en deux', '#c86bff'],
+    ghost: ['Fantôme', 'Il disparaît et réapparaît ailleurs', '#d9d0ff'],
+    sniper: ['Tireur d\'élite', 'Il vise longtemps, puis tire très vite', '#4fe0c8'],
+    bomber: ['Bombardier', 'Il traverse l\'écran en lâchant des bombes', '#ff9a3c'],
+    beam: ['Rayonneur', 'Son œil de verre lance un rayon', '#ff7af0'],
+    frost: ['Givreur', 'Ses tirs de glace te ralentissent', '#bfe9ff'],
+    lava: ['Magmatique', 'Il crache des boules de lave', '#ff7b2a'],
+    spore: ['Semeur', 'Il sème des spores qui flottent', '#9dff6b'],
+    vortex: ['Siphon', 'Il aspire ta fusée vers lui', '#9a7aff'],
+    ricochet: ['Rebondeur', NEW_POWERS.ricochet, '#7affd8'],
+    nest: ['Couveur', NEW_POWERS.nest, '#ffe0a0'],
+    stalactite: ['Glaçon', NEW_POWERS.stalactite, '#bfefff'],
+    shell: ['Bouclier', 'Tire quand il baisse son bouclier', '#9aa4c0'],
+    flame: ['Torche', NEW_POWERS.flame, '#ff8a3a'],
+    healer: ['Soigneur', NEW_POWERS.healer, '#7dff8a'],
+    web: ['Tisseur', NEW_POWERS.web, '#e6ffd0'],
+    thorn: ['Épineux', NEW_POWERS.thorn, '#ffb0d8'],
+    spiral: ['Toupie', NEW_POWERS.spiral, '#ffd86b'],
+    dark: ['Éteigneur', NEW_POWERS.dark, '#6a3aa0'],
+  };
+  // les 7 rôles de chaque boss, choisis d'après son pouvoir (le premier arrive dès le début de l'étape, les autres peu à peu)
+  const CL_SOLDIERS = [
+    ['chaser', 'sniper', 'beam', 'ricochet', 'spiral', 'splitter', 'saucer'],      // Astérie Quatre-Yeux : yeux qui visent, étoile qui tourne
+    ['chaser', 'web', 'thorn', 'nest', 'shell', 'saucer', 'healer'],               // Arche Velue : poils qui collent et piquent
+    ['chaser', 'kamikaze', 'sniper', 'thorn', 'splitter', 'flame', 'bomber'],      // Pique-Bec : coups de bec en piqué
+    ['chaser', 'frost', 'ricochet', 'kamikaze', 'saucer', 'stalactite', 'ghost'],  // Cygne Croqueur : glace et plongeons
+    ['chaser', 'nest', 'splitter', 'lava', 'thorn', 'bomber', 'shell'],            // Rampeur Doré : il pond et se divise
+    ['chaser', 'beam', 'ricochet', 'sniper', 'bomber', 'kamikaze', 'saucer'],      // Perroquet Taillé : il imite et canarde
+    ['chaser', 'spiral', 'stalactite', 'ricochet', 'kamikaze', 'splitter', 'beam'], // Brochette Zigzag : tout tourne en zigzag
+    ['chaser', 'shell', 'sniper', 'spore', 'healer', 'nest', 'vortex'],            // Escargot Périscope : coquille et longue vue
+    ['chaser', 'web', 'beam', 'flame', 'vortex', 'ghost', 'ricochet'],             // Crochet Néon : crochets de lumière
+    ['chaser', 'dark', 'vortex', 'ghost', 'spore', 'kamikaze', 'spiral'],          // Grand Sourire : il avale la lumière
+    ['chaser', 'healer', 'nest', 'spiral', 'dark', 'frost', 'shell'],              // Reine des Perles : sa cour la protège
+  ];
+  // famille de chaque boss : ses couleurs (principale, foncée, accent)
+  const CL_FAM = [
+    ['#b06bff', '#6a34c8', '#ff9ad8'], ['#3fc0a0', '#21806e', '#a070ff'], ['#ff5f9e', '#b8306c', '#ffc890'],
+    ['#5fa8e0', '#2f5f9c', '#ff6aa8'], ['#ffb83a', '#c27c14', '#7a3fd0'], ['#e8502a', '#9e2a12', '#3f86d8'],
+    ['#f2c230', '#b48416', '#3a9a5a'], ['#9a5ae0', '#5e2fa0', '#26b0a0'], ['#d86bff', '#8a2fc8', '#ff5a8a'],
+    ['#e07aff', '#9a38c8', '#7affe0'], ['#ff6ad5', '#b8309a', '#ffd88a'],
+  ];
+  // chaque monde a sa famille de formes, qu'on ne retrouve dans aucun autre ; ses 7 aliens sont 7 espèces de cette famille
+  const CL_FORMS = [
+    ['Étoilin', 'Trigone', 'Croix-étoile', 'Hexapique', 'Étoile-mère', 'Astre-pieuvre', 'Faucheur stellaire'],
+    ['Pontelu', 'Arceau', 'Double-arche', 'Arche à deux cous', 'Arche-queue', 'Boule-arche', 'Arche-araignée'],
+    ['Picoreur', 'Aiguillon', 'Bec-crochet', 'Bicéphale', 'Bat-bec', 'Plumet', 'Bec-corne'],
+    ['Long-cou', 'Échassier', 'Croqueur bas', 'Cou double', 'Nageoire', 'Plongeur', 'Cou-spirale'],
+    ['Limaçon d\'or', 'Bossu', 'Trois-bosses', 'Brouteur', 'Rampe-épines', 'Mâchouilleur', 'Ver doré'],
+    ['Taillé', 'Écorce', 'Éclat', 'Masque', 'Totem', 'Volet', 'Bûche'],
+    ['Pique-boule', 'Cube-brochette', 'Triple pique', 'Toupie-pique', 'Pique-pattes', 'Grappe', 'Pique-œil'],
+    ['Porte-coquille', 'Coquillard', 'Tête-coquille', 'Double-coquille', 'Périscope', 'Coquille-patte', 'Rampe-spirale'],
+    ['Croc-néon', 'Serpentin', 'Double-croc', 'Point d\'interrogation', 'Croc-mâchoire', 'Boucle', 'Hameçon'],
+    ['Bouche-anneau', 'Cône-sourire', 'Tube-bouche', 'Grand gosier', 'Sourire volant', 'Sourire-pattes', 'Gueule-tige'],
+    ['Perle-méduse', 'Cloche', 'Double-dôme', 'Couronne', 'Perle-pieuvre', 'Ombrelle', 'Petite reine'],
+  ];
+  const clForm = (b, j) => j;
+  function drawClAlien(b, j, R) {
+    const fam = CL_FAM[b], mat = b < 5 ? 'felt' : b < 8 ? 'wood' : 'gloss', seed = b * 31 + j * 7 + 3;
+    const col = mixHex(fam[0], [fam[0], fam[1], fam[2], '#ffffff', fam[1], fam[2], fam[0]][j], [0, .3, .2, .15, .5, .3, .1][j]);
+    const dk = mixHex(col, fam[1], .55), ac = fam[2], m0 = { blink: 0, hurt: 0, rage: 0, power: 0 };
+    const fill = (path, c, fx, fy, r) => {
+      if (mat === 'wood') woodFill(path, c, r, seed, fx, fy);
+      else if (mat === 'gloss') glossFill(path, mixHex(c, '#ffffff', .15), mixHex(c, '#2a0050', .35), r, fx, fy, null);
+      else feltFill(path, mixHex(c, '#ffffff', .1), mixHex(c, '#100018', .4), r, seed, fx, fy);
+    };
+    const lim = (x0, y0, cx, cy, x1, y1, w0, w1, c = dk) => limb(x0, y0, cx, cy, x1, y1, w0, w1, c, mat, seed);
+    const ellP = (x, y, rx, ry, rot = 0) => () => ctx.ellipse(x, y, rx, ry, rot, 0, 7);
+    const smooth = pts => () => { const n = pts.length, mid = i => [(pts[i % n][0] + pts[(i + 1) % n][0]) / 2, (pts[i % n][1] + pts[(i + 1) % n][1]) / 2]; let p = mid(0); ctx.moveTo(p[0], p[1]); for (let i = 1; i <= n; i++) { const q = mid(i); ctx.quadraticCurveTo(pts[i % n][0], pts[i % n][1], q[0], q[1]); } ctx.closePath(); };
+    const poly = pts => () => { pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); };
+    const star = (cx, cy, n, ro, ri, rot = -Math.PI / 2) => { const p = []; for (let i = 0; i < n * 2; i++) { const a = rot + i / (n * 2) * Math.PI * 2, r = i % 2 ? ri : ro; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; };
+    const fe = { x: player.x, y: player.y - 600 }; // les yeux regardent vers le bas, vers la fusée
+    const eye = (x, y, r, skin = col, side = 1) => { realEye(fe, x, y, r); eyeLid(x, y, r, skin, m0, side); };
+    const eyes = (x, y, n, r, gap, skin = col) => { for (let i = 0; i < n; i++) { const ox = (i - (n - 1) / 2) * gap; eye(x + ox, y + (n > 2 && Math.abs(ox) > gap * .6 ? r * .4 : 0), r, skin, ox < 0 ? -1 : 1); } };
+    const mouth = (x, y, w, h, n = 5) => { const p = () => { ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y + h * 2.2, x + w, y); ctx.quadraticCurveTo(x, y + h * .4, x - w, y); }; mouthIn(p, x, y + h * .7, w, h, { drool: false }); teethRow(x - w * .8, x + w * .8, y + h * .2, n, h * .7, false, '#fff6e6', seed); };
+    const jaws = (x, y, w, h, n = 5) => { const p = ellP(x, y, w, h); mouthIn(p, x, y, w, h, { drool: false }); teethRow(x - w * .8, x + w * .8, y - h * .75, n, h * .7, false, '#fff6e6', seed); teethRow(x - w * .7, x + w * .7, y + h * .75, Math.max(3, n - 1), h * .6, true, '#fff6e6', seed + 3); };
+    const ring = (x, y, w, h, n = 9) => { fill(ellP(x, y, w, h), col, x, y, w); const p = ellP(x, y + h * .05, w * .72, h * .62); mouthIn(p, x, y + h * .05, w * .72, h * .62, { drool: false }); teethRow(x - w * .6, x + w * .6, y - h * .45, n, h * .4, false, '#fff6e6', seed); teethRow(x - w * .55, x + w * .55, y + h * .55, n - 1, h * .35, true, '#fff6e6', seed + 2); };
+    const pearlRow = (x, y, n, gap, r, c = ac) => { for (let i = 0; i < n; i++) pearl(x + (i - (n - 1) / 2) * gap, y - Math.sin(i / Math.max(1, n - 1) * Math.PI) * r * .8, r, i % 2 ? '#ffffff' : c); };
+    const tuft = (x, y, w, n = 7) => { ctx.strokeStyle = mixHex(col, '#ffffff', .3); ctx.lineWidth = 1.2; ctx.beginPath(); for (let i = 0; i < n; i++) { const xx = x + (i - (n - 1) / 2) * w / n; ctx.moveTo(xx, y + R * .06); ctx.quadraticCurveTo(xx + R * .05, y - R * .08, xx + (i - (n - 1) / 2) * R * .03, y - R * .18); } ctx.stroke(); };
+    const shell = (x, y, r) => { fill(ellP(x, y, r, r), ac, x - r * .2, y - r * .2, r); ctx.strokeStyle = 'rgba(0, 40, 40, .6)'; ctx.lineWidth = Math.max(1, r * .1); ctx.beginPath(); for (let a = 0; a < 13; a += .25) ctx.lineTo(x + Math.cos(a) * a * r * .068, y + Math.sin(a) * a * r * .068); ctx.stroke(); };
+    const hookL = (x0, y0, x1, y1, cx, cy, w, c = ac) => { lim(x0, y0, cx, cy, x1, y1, w, w * .5, c); ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = 6; ctx.strokeStyle = mixHex(c, '#ffffff', .4); ctx.lineWidth = w * .3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke(); ctx.restore(); };
+    let top = [0, -R], face = [0, -R * .2];
+    switch (b) {
+      case 0: { // étoiles vivantes en feutrine, couvertes d'yeux
+        const n = [5, 3, 4, 6, 5, 6, 4][j], ri = [.5, .42, .5, .36, .55, .5, .22][j], ne = [4, 1, 2, 3, 5, 2, 1][j];
+        if (j === 5) for (let i = 0; i < 4; i++) lim((i - 1.5) * R * .25, R * .3, (i - 1.5) * R * .45, R * .8, (i - 1.5) * R * .3, R * 1.25, R * .18, R * .04);
+        if (j === 6) for (let i = 0; i < 4; i++) { const a = Math.PI * (.15 + i * .23); lim(Math.cos(a) * R * .25, Math.sin(a) * R * .25, Math.cos(a) * R * .9, Math.sin(a) * R * .4, Math.cos(a) * R * 1.25, Math.sin(a) * R * 1.2, R * .08, R * .03); }
+        if (j === 1) for (const s of [-1, 1]) lim(s * R * .5, R * .4, s * R * .75, R * .8, s * R * .55, R * 1.2, R * .14, R * .06);
+        const pts = star(0, 0, n, R * (j === 6 ? 1.05 : .98), R * ri, j === 1 ? Math.PI / 2 * 3 : -Math.PI / 2 + (j === 3 ? .26 : 0));
+        fill(j === 6 ? poly(pts) : smooth(pts.map(([x, y], i) => i % 2 ? [x, y] : [x * 1.15, y * 1.15])), col, 0, -R * .1, R);
+        if (j === 4) for (const s of [-1, 1]) fill(smooth(star(s * R * .85, R * .6, 5, R * .32, R * .16).map(([x, y], i) => i % 2 ? [x, y] : [s * R * .85 + (x - s * R * .85) * 1.15, R * .6 + (y - R * .6) * 1.15])), dk, s * R * .85, R * .6, R * .3);
+        eyes(0, -R * .12, Math.min(ne, 3), R * (ne === 1 ? .26 : .15), R * .3); if (ne > 3) eyes(0, R * .12, ne - 3, R * .12, R * .3);
+        mouth(0, R * (ne > 3 ? .3 : .18), R * .22, R * .08, 4); top = [0, -R * .95]; face = [0, -R * .12]; break; }
+      case 1: { // arches velues : un pont de poils sur pattes, avec un cou et une tête
+        const w = [.85, .65, 1.1, .8, .9, .7, .7][j], h = [.75, .6, .55, .85, .7, .7, .62][j], up = 1;
+        const arch = (cx, ww, hh) => () => { ctx.moveTo(cx - R * ww, R * .5 * up); ctx.quadraticCurveTo(cx - R * ww, -R * hh * up, cx, -R * hh * up); ctx.quadraticCurveTo(cx + R * ww, -R * hh * up, cx + R * ww, R * .5 * up); ctx.lineTo(cx + R * ww * .55, R * .5 * up); ctx.quadraticCurveTo(cx + R * ww * .55, -R * (hh - .35) * up, cx, -R * (hh - .35) * up); ctx.quadraticCurveTo(cx - R * ww * .55, -R * (hh - .35) * up, cx - R * ww * .55, R * .5 * up); ctx.closePath(); };
+        for (const s of [-1, 1]) ellS(s * R * w * .78, R * .55 * up, R * .2, R * .1, dk);
+        if (j === 2) { fill(arch(-R * .5, .5, .5), col, -R * .5, 0, R * .6); fill(arch(R * .5, .5, .65), col, R * .5, 0, R * .6); }
+        else fill(arch(0, w, h), col, 0, -R * .1, R * .9);
+        if (j === 6) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const x0 = s * R * (.35 + i * .25); lim(x0, -R * .3 + i * R * .2, s * R * (1.05 + i * .2), -R * (.75 - i * .3), s * R * (1.2 + i * .1), R * (.45 + i * .35), R * .12, R * .04); }
+        tuft(0, -R * h * up - R * .02, R * .6);
+        const heads = j === 3 ? [-1, 1] : j === 1 || j === 5 || j === 6 ? [] : [1];
+        for (const s of heads) { const nx = s * R * .55, ny = -R * h * .8 * up; lim(nx * .6, ny, nx * 1.3, ny - R * .5 * up, nx * 1.1, ny - R * .8 * up, R * .2, R * .17, col); fill(ellP(nx * 1.1, ny - R * .9 * up, R * .3, R * .26), col, nx * 1.1, ny - R * .9 * up, R * .3); eye(nx * 1.1 + s * R * .05, ny - R * .95 * up, R * .12); mouth(nx * 1.1, ny - R * .78 * up, R * .14, R * .05, 3); face = [nx * 1.1, ny - R * .9 * up]; }
+        if (!heads.length) { eyes(0, -R * h + R * .2, j === 5 ? 3 : 2, R * .13, R * .28); mouth(0, -R * h + R * .42, R * .16, R * .06, 4); face = [0, -R * h + R * .2]; }
+        if (j === 4) { lim(-R * w * .9, R * .2, -R * 1.25, -R * .1, -R * 1.15, -R * .5, R * .1, R * .05); ellS(-R * 1.15, -R * .58, R * .13, R * .13, ac); }
+        if (j === 5) ellS(0, -R * h - R * .3, R * .15, R * .15, ac);
+        top = [face[0], face[1] - R * .45]; break; }
+      case 2: { // oiseaux-pics : corps en goutte, bec bien pointu, pattes fines
+        const bl = [.4, .85, .5, .35, .4, .4, .55][j];
+        for (const s of [-1, 1]) if (j !== 4) { lim(s * R * .2, R * .5, s * R * .25, R * .85, s * R * .3, R * 1.2, R * .07, R * .05, ac); ctx.strokeStyle = ac; ctx.lineWidth = R * .05; ctx.beginPath(); ctx.moveTo(s * R * .3, R * 1.2); ctx.lineTo(s * R * .45, R * 1.25); ctx.moveTo(s * R * .3, R * 1.2); ctx.lineTo(s * R * .18, R * 1.27); ctx.stroke(); }
+        if (j === 4) for (const s of [-1, 1]) fill(poly([[s * R * .3, -R * .1], [s * R * 1.3, -R * .6], [s * R * 1.1, R * .1], [s * R * .9, -R * .05], [s * R * .7, R * .3], [s * R * .35, R * .3]]), dk, s * R * .8, 0, R * .6);
+        if (j === 5) for (let i = 0; i < 4; i++) lim(R * .2, R * .4, R * (.7 + i * .1), R * (.2 - i * .2), R * (1 + i * .05), R * (-.1 - i * .25), R * .14, R * .03, i % 2 ? ac : dk);
+        const heads = j === 3 ? [-1, 1] : [0];
+        for (const s of heads) {
+          const cx = s * R * .38, sc = j === 3 ? .62 : 1;
+          fill(smooth([[cx, -R * .85 * sc], [cx + R * .55 * sc, -R * .1], [cx + R * .5 * sc, R * .55], [cx - R * .5 * sc, R * .55], [cx - R * .55 * sc, -R * .1]]), col, cx, 0, R * .7 * sc);
+          const by = -R * .2 * sc, dir = j === 6 ? -1 : 1, L = R * bl * (j === 3 ? .8 : 1);
+          if (j === 2) { fill(() => { ctx.moveTo(cx - R * .08, by + R * .14); ctx.quadraticCurveTo(cx + R * .2, by + R * .3, cx + R * .15, by + R * .45); ctx.lineTo(cx - R * .02, by + R * .2); ctx.closePath(); }, mixHex(ac, '#8a3a10', .3), cx, by + R * .3, R * .2);
+            fill(() => { ctx.moveTo(cx - R * .16, by - R * .02); ctx.quadraticCurveTo(cx + R * .55, by - R * .1, cx + R * .38, by + R * .5); ctx.quadraticCurveTo(cx + R * .3, by + R * .2, cx - R * .1, by + R * .16); ctx.closePath(); }, mixHex(ac, '#ffffff', .2), cx + R * .15, by + R * .1, R * .35); }
+          else fill(poly(j === 6 ? [[cx - R * .1, -R * .55], [cx, -R * .55 - L * 1.4], [cx + R * .1, -R * .55]] : [[cx - R * .12, by], [cx, by + L * dir], [cx + R * .12, by]]), ac, cx, by + L * .4, R * .25);
+          eye(cx - R * .17 * sc, -R * .42 * sc, R * .13 * sc, col, -1); eye(cx + R * .17 * sc, -R * .42 * sc, R * .13 * sc, col, 1);
+          if (j === 0 || j === 3) { ctx.fillStyle = ac; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.ellipse(cx + i * R * .1, -R * .85 * sc, R * .05, R * .16, i * .4, 0, 7); ctx.fill(); } }
+        }
+        top = [0, -R * .95]; face = [0, -R * .42]; break; }
+      case 3: { // longs cous rayés, têtes à dents
+        const nl = [1, .9, .45, .9, .8, .6, 1][j];
+        for (const s of j === 1 ? [-1, 1] : []) lim(s * R * .2, R * .45, s * R * .3, R * .85, s * R * .25, R * 1.25, R * .1, R * .05);
+        if (j === 4) for (const s of [-1, 1]) fill(poly([[s * R * .4, R * .2], [s * R * 1.1, R * .5], [s * R * .5, R * .6]]), ac, s * R * .7, R * .45, R * .3);
+        fill(ellP(R * .15, R * .45, R * .62, R * .42, -.15), col, R * .15, R * .4, R * .6);
+        ctx.strokeStyle = ac; ctx.globalAlpha = .7; ctx.lineWidth = R * .07; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < 3; i++) { ctx.moveTo(-R * .05 + i * R * .2, R * .2); ctx.lineTo(R * .08 + i * R * .2, R * .62); } ctx.stroke(); ctx.globalAlpha = 1;
+        const necks = j === 3 ? [-.35, .25] : [0];
+        for (const o of necks) {
+          const hx = R * (o - .25), hy = -R * nl;
+          if (j === 6) { lim(-R * .1, R * .25, R * .55, -R * .1, -R * .15, -R * .35, R * .24, R * .2, col); lim(-R * .15, -R * .35, -R * .6, -R * .55, hx, hy, R * .2, R * .17, col); }
+          else lim(-R * .1 + o * R * .4, R * .25, R * (.3 + o), -R * nl * .3, hx, hy, R * .26, R * .17, col);
+          fill(ellP(hx - R * .05, hy - R * .08, R * .3, R * .22, -.2), col, hx, hy, R * .3);
+          jaws(hx - R * .2, hy + R * .02, R * .16, R * .08, 4); eye(hx + R * .05, hy - R * .16, R * .1);
+          face = [hx, hy - R * .1];
+        }
+        top = [face[0], face[1] - R * .35]; break; }
+      case 4: { // limaces dorées : basses, longues, bosselées et trouées
+        const nh = [1, 2, 3, 1, 2, 1, 4][j], len = [.95, 1, 1.15, .85, 1, .8, 1.2][j];
+        const pts = [[-R * len, R * .5], [R * len, R * .5], [R * len * 1.05, R * .25]];
+        for (let i = nh - 1; i >= 0; i--) { const x = R * len * (.75 - i * 1.5 / Math.max(1, nh)) - R * .1; pts.push([x + R * .2, R * .05], [x, -R * (j === 1 ? .7 : .45)], [x - R * .2, R * .05]); }
+        pts.push([-R * len * 1.05, R * .25]);
+        fill(smooth(pts), col, 0, R * .1, R * len);
+        for (const [x, y, r] of [[-R * .4, R * .25, R * .08], [R * .2, R * .3, R * .06], [R * .55, R * .15, R * .07], [-R * .05, R * .05, R * .05]]) { ctx.fillStyle = 'rgba(90, 40, 0, .55)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+        if (j === 4) for (let i = 0; i < 5; i++) fill(poly([[-R * .6 + i * R * .3, -R * .05], [-R * .5 + i * R * .3, -R * .55], [-R * .4 + i * R * .3, -R * .05]]), ac, -R * .5 + i * R * .3, -R * .3, R * .2);
+        const fx = -R * len * .7;
+        for (const s of [-1, 1]) { ctx.strokeStyle = dk; ctx.lineWidth = R * .05; ctx.beginPath(); ctx.moveTo(fx + s * R * .1, R * .05); ctx.quadraticCurveTo(fx + s * R * .2, -R * .3, fx + s * R * .3 - R * .1, -R * .55); ctx.stroke(); }
+        eye(fx + R * .2 - R * .1, -R * .58, R * .11); eye(fx - R * .1 - R * .1, -R * .5, R * .1);
+        if (j === 5) jaws(fx, R * .25, R * .22, R * .12, 5); else mouth(fx, R * .2, R * .16, R * .06, 4);
+        if (j === 3) for (let i = 0; i < 3; i++) lim(R * len * .6, R * .3, R * (len + .2), R * (.1 + i * .15), R * (len + .35), R * (-.1 + i * .3), R * .1, R * .03, ac);
+        top = [fx, -R * .7]; face = [fx, -R * .5]; break; }
+      case 5: { // créatures de bois taillé : formes anguleuses, panneaux bleus, gros yeux
+        const sets = [
+          [[-.6, -.8], [.5, -.9], [.8, -.1], [.45, .85], [-.4, .7], [-.75, .1]],
+          [[-.45, -.95], [.45, -.95], [.55, .9], [-.55, .9]],
+          [[0, -1.05], [.85, .2], [.25, .95], [-.6, .7], [-.7, -.2]],
+          [[-.8, -.6], [.8, -.6], [.6, .5], [0, .95], [-.6, .5]],
+          [[-.4, -1], [.4, -1], [.45, -.3], [.65, -.25], [.5, .95], [-.5, .95], [-.65, -.25], [-.45, -.3]],
+          [[-.3, -.85], [.7, -.6], [.75, .55], [-.3, .9], [-.75, .2]],
+          [[-1, -.35], [1, -.45], [1.05, .35], [-.95, .45]],
+        ][j].map(([x, y]) => [x * R, y * R]);
+        if (j === 5 || j === 0) fill(poly([[R * .4, -R * .5], [R * 1.25, -R * .2], [R * 1.1, R * .4], [R * .45, R * .35]]), ac, R * .8, 0, R * .5);
+        fill(poly(sets), col, 0, 0, R);
+        ctx.strokeStyle = 'rgba(40, 14, 4, .45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sets[0][0] * .5, sets[0][1] * .5); ctx.lineTo(R * .1, R * .3); ctx.lineTo(sets[2][0] * .6, sets[2][1] * .6); ctx.stroke();
+        const zig = (y, w) => { const p = [[-w, y]]; for (let i = 0; i <= 6; i++) p.push([-w + i * w / 3, y + (i % 2 ? R * .14 : 0)]); p.push([w, y + R * .25], [-w, y + R * .25]); return p; };
+        const ey = j === 6 ? -R * .05 : -R * .3;
+        if (j === 3) { eyes(0, -R * .25, 2, R * .2, R * .5); mouth(0, R * .25, R * .32, R * .1, 6); }
+        else { eye(-R * .05, ey, R * (j === 4 ? .17 : .24)); if (j === 4) eye(-R * .05, R * .1, R * .15); fill(poly(zig(j === 4 ? R * .5 : R * .2, R * .3)), '#2a1206', 0, R * .3, R * .3); teethRow(-R * .25, R * .25, j === 4 ? R * .55 : R * .25, 4, R * .1, false, '#fff6e6', seed); }
+        top = [0, -R * .95]; face = [0, ey]; break; }
+      case 6: { // brochettes vivantes : des morceaux enfilés sur une pique, avec des perles
+        const stacks = [['o', 'o'], ['s', 's'], ['o', 't', 'o'], ['t', 'o'], ['s', 'o'], ['o', 'o', 'o'], ['O']][j];
+        ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = R * .09; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, R * 1.3); ctx.lineTo(0, -R * 1.2); ctx.stroke();
+        if (j === 4) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) lim(s * R * .3, R * (.2 + i * .3), s * R * .7, R * (.4 + i * .3), s * R * .65, R * (.9 + i * .2), R * .1, R * .04);
+        if (j === 3) { ctx.strokeStyle = ac; ctx.lineWidth = 2; ctx.setLineDash([R * .2, R * .12]); ctx.beginPath(); ctx.ellipse(0, R * .2, R * .95, R * .3, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+        const n = stacks.length, hgt = 2 / n; let fy = 0;
+        stacks.forEach((k, i) => {
+          const y = -R * .9 + (i + .5) * hgt * R, r = R * (k === 'O' ? .75 : Math.min(.55, hgt * .5)), c = i % 2 ? dk : col;
+          if (k === 's') fill(() => ctx.roundRect(-r, y - r * .85, r * 2, r * 1.7, r * .25), c, 0, y, r);
+          else if (k === 't') fill(poly([[0, y - r], [r * 1.05, y + r * .8], [-r * 1.05, y + r * .8]]), c, 0, y, r);
+          else fill(ellP(0, y, r * (k === 'O' ? 1 : 1.05), r * .9), c, 0, y, r);
+          if (i === 0) { fy = y; }
+        });
+        const er = j === 6 ? R * .32 : R * .13; if (j === 6) eye(0, fy - R * .05, er); else eyes(0, fy - R * .06, 2, er, R * .32);
+        mouth(0, fy + (j === 6 ? R * .38 : R * .16), R * .18, R * .06, 4);
+        for (let i = 0; i < 3; i++) pearl(R * (.35 + i * .2), -R * (1 + i * .1) * (j === 5 ? .3 : 1) + (j === 5 ? R * .6 : 0), R * .08, ['#3f86d8', '#3a9a5a', '#e8502a'][i]);
+        top = [0, -R * 1.1]; face = [0, fy]; break; }
+      case 7: { // porteurs de coquille : corps mou violet et coquille spirale verte
+        const soft = (x, y, w, h) => fill(smooth([[x - w, y + h * .5], [x - w * .8, y - h * .3], [x, y - h * .5], [x + w * .9, y - h * .2], [x + w, y + h * .5]]), col, x, y, w);
+        if (j === 0) { soft(0, R * .55, R * 1, R * .6); shell(R * .2, R * .0, R * .55); lim(-R * .6, R * .3, -R * .75, -R * .2, -R * .6, -R * .6, R * .18, R * .14, col); eye(-R * .6, -R * .68, R * .14); mouth(-R * .7, R * .45, R * .14, R * .05, 3); face = [-R * .6, -R * .68]; }
+        if (j === 1) { for (const s of [-1, 1]) lim(s * R * .4, R * .4, s * R * .7, R * .8, s * R * .6, R * 1.2, R * .14, R * .06); shell(0, 0, R * .78); eyes(0, -R * .05, 2, R * .14, R * .34, ac); mouth(0, R * .28, R * .2, R * .07, 4); face = [0, -R * .05]; }
+        if (j === 2) { lim(0, R * .1, R * .1, R * .7, -R * .05, R * 1.2, R * .45, R * .2, col); shell(0, -R * .3, R * .62); eye(0, -R * .3, R * .2, ac); jaws(0, R * .5, R * .2, R * .1, 4); face = [0, -R * .3]; }
+        if (j === 3) { soft(0, R * .55, R * .95, R * .55); shell(-R * .4, R * .05, R * .42); shell(R * .42, -R * .05, R * .38); eyes(0, R * .4, 2, R * .1, R * .3); face = [0, R * .4]; }
+        if (j === 4) { soft(0, R * .6, R * .8, R * .5); shell(-R * .2, R * .25, R * .45); lim(R * .4, R * .4, R * .6, -R * .2, R * .35, -R * .9, R * .12, R * .08, col); eye(R * .35, -R * 1, R * .17); mouth(R * .5, R * .55, R * .12, R * .05, 3); face = [R * .35, -R * 1]; }
+        if (j === 5) { for (let i = 0; i < 3; i++) for (const s of [-1, 1]) lim(s * R * .3, R * (.1 + i * .2), s * R * .8, R * (.2 + i * .25), s * R * .9, R * (.6 + i * .25), R * .1, R * .04); shell(0, R * .1, R * .6); eye(-R * .15, -R * .55, R * .12); eye(R * .2, -R * .58, R * .1); face = [0, -R * .55]; }
+        if (j === 6) { for (let i = 4; i >= 0; i--) fill(ellP(R * (-.6 + i * .3), R * (.35 + Math.sin(i) * .15), R * .28, R * .25), i % 2 ? dk : col, R * (-.6 + i * .3), R * .35, R * .3); shell(R * .65, R * .05, R * .38); eye(-R * .65, R * .2, R * .12); mouth(-R * .7, R * .42, R * .12, R * .05, 3); face = [-R * .65, R * .2]; }
+        top = [face[0], face[1] - R * .4]; break; }
+      case 8: { // crochets néon en gelée : corps courbés qui finissent en boucles lumineuses
+        if (j === 0) { fill(() => { ctx.arc(0, 0, R * .8, -Math.PI * .8, Math.PI * .8); ctx.arc(0, 0, R * .4, Math.PI * .8, -Math.PI * .8, true); ctx.closePath(); }, col, -R * .3, 0, R * .8); hookL(R * .55, -R * .55, R * .9, -R * .95, R * .95, -R * .6, R * .14); eyes(-R * .55, -R * .1, 2, R * .13, R * .26); face = [-R * .55, -R * .1]; }
+        if (j === 1) { lim(R * .5, R * 1.1, R * .9, R * .3, 0, R * .1, R * .2, R * .35, col); lim(0, R * .1, -R * .9, -R * .1, -R * .2, -R * .7, R * .35, R * .3, col); fill(ellP(-R * .15, -R * .72, R * .36, R * .3), col, -R * .15, -R * .7, R * .35); hookL(R * .5, R * 1.1, R * .75, R * 1.25, R * .7, R * 1.05, R * .1); eyes(-R * .15, -R * .78, 2, R * .11, R * .26); mouth(-R * .15, -R * .58, R * .14, R * .05, 3); face = [-R * .15, -R * .78]; }
+        if (j === 2) { fill(ellP(0, R * .2, R * .5, R * .55), col, 0, R * .2, R * .55); for (const s of [-1, 1]) hookL(s * R * .3, -R * .2, s * R * .4, -R * 1, s * R * .9, -R * .7, R * .16); eye(0, R * .05, R * .22); mouth(0, R * .45, R * .18, R * .06, 4); face = [0, R * .05]; }
+        if (j === 3) { lim(R * .05, -R * .1, 0, R * .25, 0, R * .62, R * .3, R * .2, col); lim(R * .55, -R * .55, R * .6, -R * .1, R * .05, -R * .1, R * .3, R * .3, col); lim(-R * .5, -R * .5, -R * .5, -R * 1.15, R * .55, -R * .55, R * .26, R * .3, col); hookL(-R * .5, -R * .5, -R * .7, -R * .2, -R * .75, -R * .45, R * .14); pearl(0, R * 1.0, R * .16, ac); eyes(R * .05, -R * .82, 2, R * .11, R * .28); mouth(R * .45, -R * .35, R * .1, R * .04, 3); face = [R * .05, -R * .82]; }
+        if (j === 4) { fill(ellP(0, 0, R * .65, R * .6), col, 0, 0, R * .65); jaws(0, R * .15, R * .4, R * .22, 6); for (const s of [-1, 1]) hookL(s * R * .5, R * .3, s * R * .9, R * .9, s * R * 1.1, R * .4, R * .13); eye(0, -R * .35, R * .16); face = [0, -R * .35]; }
+        if (j === 5) { fill(() => { ctx.ellipse(0, R * .05, R * .85, R * .72, 0, 0, Math.PI * 2); ctx.moveTo(R * .5, R * .05); ctx.ellipse(0, R * .05, R * .5, R * .4, 0, 0, Math.PI * 2, true); }, col, 0, R * .05, R * .85); ctx.save(); ctx.shadowColor = ac; ctx.shadowBlur = 8; ctx.strokeStyle = mixHex(ac, '#ffffff', .3); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, R * .05, R * .68, R * .56, 0, 0, 7); ctx.stroke(); ctx.restore(); fill(ellP(0, -R * .65, R * .32, R * .3), col, 0, -R * .65, R * .32); eye(0, -R * .68, R * .17); hookL(R * .6, R * .4, R * 1.1, R * .9, R * 1.15, R * .45, R * .1); face = [0, -R * .68]; }
+        if (j === 6) { lim(0, -R * 1.1, R * .1, -R * .2, 0, R * .5, R * .1, R * .3, dk); fill(ellP(0, -R * .1, R * .42, R * .4), col, 0, -R * .1, R * .42); hookL(0, R * .5, R * .7, R * .6, R * .3, R * 1.2, R * .18); eyes(0, -R * .18, 2, R * .12, R * .26); mouth(0, R * .08, R * .14, R * .05, 3); face = [0, -R * .18]; }
+        top = [face[0], face[1] - R * .4]; break; }
+      case 9: { // bouches-anneaux : une grande bouche ronde pleine de dents, des yeux sur tiges
+        const st = [5, 3, 4, 6, 2, 3, 1][j];
+        const stalks = (x, y, n, len) => { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i - (n - 1) / 2) * .35; const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len; ctx.strokeStyle = col; ctx.lineWidth = R * .06; ctx.beginPath(); ctx.moveTo(x + (i - (n - 1) / 2) * R * .1, y); ctx.lineTo(ex, ey); ctx.stroke(); eye(ex, ey, R * .09); } };
+        if (j === 0) { fill(poly([[-R * .35, R * .1], [R * .35, R * .1], [R * .2, R * 1.1], [-R * .2, R * 1.1]]), dk, 0, R * .6, R * .4); stalks(0, -R * .3, st, R * .55); ring(0, 0, R * .75, R * .42); face = [0, 0]; }
+        if (j === 1) { fill(poly([[0, R * 1.2], [R * .7, -R * .05], [-R * .7, -R * .05]]), col, 0, R * .4, R * .7); stalks(0, -R * .35, st, R * .5); ring(0, -R * .1, R * .7, R * .35, 8); face = [0, -R * .1]; }
+        if (j === 2) { fill(() => ctx.roundRect(-R * .45, -R * .5, R * .9, R * 1.6, R * .4), col, 0, R * .3, R * .6); ring(0, -R * .45, R * .55, R * .3, 7); stalks(0, -R * .7, st, R * .4); face = [0, -R * .45]; }
+        if (j === 3) { ring(0, R * .1, R * 1, R * .75, 11); stalks(0, -R * .6, st, R * .45); face = [0, R * .1]; }
+        if (j === 4) { for (const s of [-1, 1]) fill(poly([[s * R * .5, -R * .1], [s * R * 1.3, -R * .55], [s * R * 1.15, R * .2], [s * R * .55, R * .25]]), dk, s * R * .9, 0, R * .5); ring(0, 0, R * .65, R * .45); stalks(0, -R * .4, st, R * .45); face = [0, 0]; }
+        if (j === 5) { for (let i = 0; i < 4; i++) lim((i - 1.5) * R * .3, R * .3, (i - 1.5) * R * .5, R * .7, (i - 1.5) * R * .35, R * 1.15, R * .12, R * .05); ring(0, 0, R * .7, R * .5); stalks(0, -R * .45, st, R * .45); face = [0, 0]; }
+        if (j === 6) { lim(0, R * 1.2, R * .3, R * .6, 0, R * .1, R * .22, R * .3, dk); ring(0, -R * .15, R * .6, R * .45, 8); stalks(0, -R * .55, st, R * .5); face = [0, -R * .15]; }
+        top = [0, face[1] - R * .9]; break; }
+      default: { // méduses à perles : chapeau brillant, tentacules rayés emmêlés, bouche en anneau
+        const nt = [5, 4, 6, 7, 8, 5, 3][j], cap = j;
+        for (let i = 0; i < nt; i++) { const x = (i - (nt - 1) / 2) * R * 1.2 / nt; lim(x, R * .15, x + Math.sin(i * 1.7) * R * .4, R * .7, x - Math.sin(i * 2.3) * R * .3, R * 1.25, R * .14, R * .04, i % 2 ? ac : mixHex(col, '#7a8aff', .4)); }
+        if (cap === 0 || cap === 5) fill(() => { ctx.moveTo(-R * .9, R * .15); ctx.bezierCurveTo(-R * .9, -R * (cap ? .7 : 1), R * .9, -R * (cap ? .7 : 1), R * .9, R * .15); ctx.closePath(); }, col, 0, -R * .3, R * .9);
+        if (cap === 1) fill(() => { ctx.moveTo(-R * .75, R * .2); ctx.quadraticCurveTo(-R * .6, -R * 1, 0, -R * .95); ctx.quadraticCurveTo(R * .6, -R * 1, R * .75, R * .2); ctx.quadraticCurveTo(0, 0, -R * .75, R * .2); ctx.closePath(); }, col, 0, -R * .3, R * .8);
+        if (cap === 2) for (const s of [-1, 1]) fill(ellP(s * R * .42, -R * .25, R * .48, R * .55), col, s * R * .42, -R * .25, R * .5);
+        if (cap === 3) fill(poly([[-R * .85, R * .15], [-R * .9, -R * .6], [-R * .45, -R * .3], [0, -R * .9], [R * .45, -R * .3], [R * .9, -R * .6], [R * .85, R * .15]]), col, 0, -R * .3, R * .9);
+        if (cap === 4) fill(ellP(0, -R * .2, R * .7, R * .55), col, 0, -R * .2, R * .7);
+        if (cap === 6) fill(() => { ctx.moveTo(-R * .6, R * .15); ctx.lineTo(-R * .65, -R * .5); ctx.quadraticCurveTo(-R * .3, -R * .95, -R * .1, -R * .5); ctx.quadraticCurveTo(R * .3, -R * .95, R * .65, -R * .5); ctx.lineTo(R * .6, R * .15); ctx.closePath(); }, col, 0, -R * .3, R * .7);
+        pearlRow(0, -R * .5, cap === 6 ? 3 : 5, R * .22, R * .08);
+        const p = ellP(0, R * .02, R * .38, R * .16); mouthIn(p, 0, R * .02, R * .38, R * .16, { drool: false }); combTeeth(-R * .3, R * .3, -R * .08, R * .04, 7);
+        if (j === 4 || j === 2) eyes(0, -R * .22, 2, R * .12, R * .5);
+        top = [0, -R * .85]; face = [0, -R * .2]; break; }
+    }
+    return { top, face };
+  }
+  // le corps d'un alien, fini comme une figurine : contour sombre net (on le voit sur tous les décors), volume éclairé en haut à gauche
+  const CL_BODY = new Map();
+  function clBodySprite(b, j, R) {
+    const key = b + ':' + j + ':' + Math.round(R * 4); let o = CL_BODY.get(key); if (o) return o;
+    const S = Math.ceil(R * 6), D = S * 2, mk = () => { const c = document.createElement('canvas'); c.width = c.height = D; return c; };
+    const raw = mk(), k = raw.getContext('2d'), old = ctx; let an = { top: [0, -R], face: [0, 0] };
+    k.setTransform(2, 0, 0, 2, S, S); ctx = k; try { an = drawClAlien(b, j, R); } finally { ctx = old; }
+    // volume : lumière douce en haut à gauche, ombre en bas à droite, posées seulement sur l'alien
+    k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = 'source-atop';
+    const g = k.createLinearGradient(S - R * 2, S - R * 2.2, S + R * 1.6, S + R * 2.2); g.addColorStop(0, 'rgba(255, 250, 240, .26)'); g.addColorStop(.45, 'rgba(255, 255, 255, 0)'); g.addColorStop(1, 'rgba(10, 0, 30, .42)');
+    k.fillStyle = g; k.fillRect(0, 0, D, D);
+    const h = k.createRadialGradient(S - R * .9, S - R * 1.1, 0, S - R * .9, S - R * 1.1, R * 1.1); h.addColorStop(0, 'rgba(255, 255, 255, .22)'); h.addColorStop(1, 'rgba(255, 255, 255, 0)'); k.fillStyle = h; k.fillRect(0, 0, D, D);
+    // contour : la silhouette poussée dans 8 directions, teintée très sombre, puis l'alien par-dessus
+    const out = mk(), q = out.getContext('2d'), w = Math.max(2.4, R * .22);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; q.drawImage(raw, Math.cos(a) * w, Math.sin(a) * w); }
+    q.globalCompositeOperation = 'source-in'; q.fillStyle = 'rgba(14, 4, 26, .9)'; q.fillRect(0, 0, D, D);
+    q.globalCompositeOperation = 'source-over'; q.drawImage(raw, 0, 0);
+    o = { c: out, S, top: an.top, face: an.face }; if (CL_BODY.size > 300) CL_BODY.clear(); CL_BODY.set(key, o); return o;
+  }
+  const CL_SHORT = ['Astérie', 'Arche', 'Pique-Bec', 'Cygne', 'Rampeur', 'Perroquet', 'Brochette', 'Escargot', 'Crochet', 'Sourire', 'Reine'];
+  const clSoldierSp = (b, type) => {
+    const d = CLASSIC_BOSSES[b], role = CL_ROLES[type] || CL_ROLES.chaser, short = CL_SHORT[b];
+    const j = Math.max(0, CL_SOLDIERS[b].indexOf(type)), form = CL_FORMS[b][j];
+    return { name: `${form} ${role[0].toLowerCase()}`, power: role[1], col: CL_FAM[b][0], acc: role[2], body: 'soldier', boss: b, j, role: type };
+  };
+  // l'alien d'un rôle donné, pour l'étape en cours (les petits qui sortent d'un œuf ou d'un jumeau ressemblent aussi au boss)
+  const clStageBoss = () => Math.min(CLASSIC_BOSSES.length - 1, clStage(level));
+  // un mini-soldat est dessiné une seule fois par taille, puis gardé en image : le jeu reste fluide même avec beaucoup d'aliens
+  const CL_SCACHE = new Map();
+  function drawSoldier(it, t) {
+    const sp = it.sp, key = sp.boss + ':' + sp.j + ':' + sp.role + ':' + Math.round(it.r) + ':' + (it.invuln ? 1 : 0);
+    let c = CL_SCACHE.get(key);
+    if (!c) {
+      const S = Math.ceil(it.r * 6.4); c = document.createElement('canvas'); c.width = c.height = S * 2; c._s = S;
+      const k = c.getContext('2d'), old = ctx; k.scale(2, 2); ctx = k;
+      try { drawSoldierRaw({ sp, r: it.r, x: S / 2, y: S / 2, t: 1.3 + sp.boss, hitT: 0, invuln: it.invuln }, t); } finally { ctx = old; }
+      if (CL_SCACHE.size > 400) CL_SCACHE.clear(); CL_SCACHE.set(key, c);
+    }
+    const S = c._s, a = ctx.globalAlpha; if (sp.role === 'ghost') ctx.globalAlpha = a * (.62 + .2 * Math.sin((it.t || 0) * 3));
+    // il respire : petit gonflement et petit balancement, chacun à son rythme
+    const ph = (it.t || 0) * 3.2 + (sp.j || 0) * 1.7 + sp.boss, br = reduce ? 0 : Math.sin(ph), sx = S * (1 + br * .035), sy = S * (1 - br * .035);
+    ctx.drawImage(c, it.x - sx / 2, it.y - sy / 2 + (reduce ? 0 : Math.sin(ph * .5) * it.r * .06), sx, sy); ctx.globalAlpha = a;
+  }
+  // le dessin d'un mini-soldat : le corps de son boss en petit, puis l'équipement de son rôle
+  function drawSoldierRaw(it, t) {
+    const sp = it.sp, R = it.r, T = (it.t || 0), A = sp.acc, role = sp.role, wob = reduce ? 0 : 1;
+    let ex = 0, ey = -R * .3, top = -R; // visage et haut de la tête (donnés par la forme de l'alien)
+    const metal = (x, y, w, h, r = 2) => { const g = ctx.createLinearGradient(x, y, x, y + h); g.addColorStop(0, '#c8d0e8'); g.addColorStop(.5, '#6a7290'); g.addColorStop(1, '#2a2e40'); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
+    const glow = (x, y, r, c, a = 1) => { ctx.globalAlpha = a; ctx.drawImage(softSprite(c), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; };
+    ctx.save(); ctx.translate(it.x, it.y);
+    // derrière le corps
+    if (role === 'flame') { for (let i = 0; i < 3; i++) { const f = 1 + Math.sin(T * 14 + i) * .15 * wob; ctx.fillStyle = ['#ff3a1a', '#ff8a3a', '#ffe08a'][i]; ctx.beginPath(); ctx.moveTo(-R * (.5 - i * .12), -R * .2); ctx.quadraticCurveTo(0, -R * (1.9 - i * .4) * f, R * (.5 - i * .12), -R * .2); ctx.fill(); } }
+    if (role === 'bomber') { for (const s of [-1, 1]) { ctx.fillStyle = '#2a2a34'; ctx.beginPath(); ctx.arc(s * R * .55, -R * .45, R * .32, 0, 7); ctx.fill(); ctx.fillStyle = '#5a5a6a'; ctx.beginPath(); ctx.arc(s * R * .62, -R * .55, R * .1, 0, 7); ctx.fill(); } glow(R * .55, -R * .85, R * .25, '#ffd86b', .6 + .4 * Math.sin(T * 20)); }
+    if (role === 'dark') { const g = ctx.createRadialGradient(0, 0, R * .5, 0, 0, R * 1.9); g.addColorStop(0, 'rgba(20, 0, 40, .7)'); g.addColorStop(1, 'rgba(20, 0, 40, 0)'); ctx.fillStyle = g; ctx.fillRect(-R * 2, -R * 2, R * 4, R * 4); }
+    if (role === 'vortex') { ctx.strokeStyle = A; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const rr = R * (1.25 + ((T * .8 + i / 3) % 1) * 1.1); ctx.globalAlpha = .5 * (1 - (rr / R - 1.25) / 1.1); ctx.beginPath(); ctx.arc(0, 0, rr, T * 3 + i * 2, T * 3 + i * 2 + 4); ctx.stroke(); } ctx.globalAlpha = 1; }
+    if (role === 'saucer') for (const s of [-1, 1]) { metal(s * R * .8 - R * .18, -R * .15, R * .36, R * .5, 3); ctx.fillStyle = '#1a1c28'; ctx.fillRect(s * R * .8 - R * .08, R * .3, R * .16, R * .28); }
+    // le corps : un alien de la famille du boss (ses couleurs, sa matière, son petit détail), avec sa forme à lui
+    { const bs = clBodySprite(sp.boss, sp.j || 0, R * 1.22), H = bs.S / 2; ctx.drawImage(bs.c, -H, -H, bs.S, bs.S); ex = bs.face[0]; ey = bs.face[1]; top = bs.top[1]; }
+    // devant le corps : l'équipement du rôle
+    switch (role) {
+      case 'sniper': case 'kamikaze': { // fusil pour le tireur, crête rouge pour le fonceur
+        if (role === 'sniper') { ctx.save(); ctx.translate(R * .7, R * .1); ctx.rotate(1.2); metal(-R * .08, -R * .2, R * .16, R * 1.2, 2); ctx.fillStyle = A; ctx.fillRect(-R * .05, R * .9, R * .1, R * .12); ctx.restore(); }
+        else { ctx.fillStyle = '#ff4f6d'; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(ex + i * R * .2 - R * .07, top + R * .12); ctx.lineTo(ex + i * R * .2, top - R * (.3 - Math.abs(i) * .07)); ctx.lineTo(ex + i * R * .2 + R * .07, top + R * .12); ctx.fill(); } }
+        break; }
+      case 'beam': { glow(0, R * .25, R * .45, A, .7); ctx.fillStyle = '#2a2e40'; ctx.beginPath(); ctx.arc(0, R * .25, R * .24, 0, 7); ctx.fill(); ctx.fillStyle = A; ctx.beginPath(); ctx.arc(0, R * .25, R * .15, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-R * .05, R * .2, R * .05, 0, 7); ctx.fill(); break; }
+      case 'ricochet': for (const s of [-1, 1]) { ctx.globalAlpha = .75; ctx.fillStyle = A; ctx.beginPath(); ctx.roundRect(s * R * 1.02 - R * .12, -R * .35, R * .24, R * .7, R * .12); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s * R * 1.02, -R * .25); ctx.lineTo(s * R * 1.02, R * .25); ctx.stroke(); } ctx.globalAlpha = 1; break;
+      case 'spiral': { ctx.save(); ctx.rotate(T * 4 * wob); ctx.strokeStyle = A; ctx.lineWidth = 2; ctx.setLineDash([R * .3, R * .2]); ctx.beginPath(); ctx.ellipse(0, 0, R * 1.25, R * .45, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); break; }
+      case 'splitter': { ctx.strokeStyle = A; ctx.lineWidth = 2; ctx.shadowColor = A; ctx.shadowBlur = 6; ctx.beginPath(); ctx.moveTo(0, -R * .9); for (let i = 1; i <= 6; i++) ctx.lineTo((i % 2 ? 1 : -1) * R * .12, -R * .9 + i * R * .3); ctx.stroke(); ctx.shadowBlur = 0; break; }
+      case 'web': { ctx.strokeStyle = 'rgba(230, 255, 208, .7)'; ctx.lineWidth = 1; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * R * .15, R * .8); ctx.lineTo(i * R * .4, R * 1.5); ctx.stroke(); } ctx.fillStyle = '#e6ffd0'; ctx.beginPath(); ctx.arc(0, R * .85, R * .14, 0, 7); ctx.fill(); break; }
+      case 'thorn': { ctx.fillStyle = A; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a - .14) * R * .92, Math.sin(a - .14) * R * .92); ctx.lineTo(Math.cos(a) * R * 1.3, Math.sin(a) * R * 1.3); ctx.lineTo(Math.cos(a + .14) * R * .92, Math.sin(a + .14) * R * .92); ctx.fill(); } break; }
+      case 'nest': { for (let i = -1; i <= 1; i++) { const g = ctx.createRadialGradient(i * R * .32 - R * .05, R * .95, 1, i * R * .32, R * 1.0, R * .22); g.addColorStop(0, '#fff8e0'); g.addColorStop(1, '#c8a060'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(i * R * .32, R * 1.0, R * .17, R * .22, 0, 0, 7); ctx.fill(); } break; }
+      case 'shell': { const on = it.invuln; ctx.globalAlpha = on ? 1 : .55; const g = ctx.createRadialGradient(-R * .55, 0, 1, -R * .45, R * .1, R * .7); g.addColorStop(0, '#e8eeff'); g.addColorStop(.6, '#7a86a8'); g.addColorStop(1, '#2a3048'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(-R * .45, R * .15, R * .62, 0, 7); ctx.fill(); ctx.strokeStyle = on ? '#7ad8ff' : '#c8d0e8'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1; break; }
+      case 'healer': { ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = R * .12; ctx.beginPath(); ctx.moveTo(R * .85, R * .9); ctx.lineTo(R * .95, -R * .7); ctx.stroke(); glow(R * .96, -R * .82, R * .4, '#7dff8a', .7 + .3 * Math.sin(T * 5)); ctx.fillStyle = '#c8ffd0'; ctx.beginPath(); ctx.arc(R * .96, -R * .82, R * .16, 0, 7); ctx.fill(); break; }
+      case 'frost': { ctx.fillStyle = 'rgba(200, 240, 255, .9)'; for (let i = -2; i <= 2; i++) { const h = R * (.5 - Math.abs(i) * .11); ctx.beginPath(); ctx.moveTo(ex + i * R * .18 - R * .07, top + R * .1); ctx.lineTo(ex + i * R * .18, top + R * .1 - h); ctx.lineTo(ex + i * R * .18 + R * .07, top + R * .1); ctx.fill(); } glow(ex, top - R * .1, R * .4, '#bfe9ff', .35); break; }
+      case 'stalactite': { ctx.fillStyle = 'rgba(200, 240, 255, .85)'; for (let i = -2; i <= 2; i++) { const h = R * (.5 + (i % 2 ? .15 : 0)); ctx.beginPath(); ctx.moveTo(i * R * .22 - R * .07, R * .8); ctx.lineTo(i * R * .22, R * .8 + h); ctx.lineTo(i * R * .22 + R * .07, R * .8); ctx.fill(); } break; }
+      case 'lava': { ctx.strokeStyle = '#ff7b2a'; ctx.lineWidth = 1.6; ctx.shadowColor = '#ff5a1a'; ctx.shadowBlur = 6; for (let i = 0; i < 4; i++) { const a = i * 1.6 + .3; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * .2, Math.sin(a) * R * .2); ctx.lineTo(Math.cos(a + .3) * R * .55, Math.sin(a + .3) * R * .55); ctx.lineTo(Math.cos(a) * R * .8, Math.sin(a) * R * .8); ctx.stroke(); } ctx.shadowBlur = 0; break; }
+      case 'spore': { for (let i = -2; i <= 2; i++) { ctx.fillStyle = i % 2 ? '#7adf4a' : '#9dff6b'; ctx.beginPath(); ctx.arc(ex + i * R * .24, top + R * .05 - (2 - Math.abs(i)) * R * .06, R * .12, 0, 7); ctx.fill(); } for (let i = 0; i < 4; i++) glow(ex + Math.sin(T * 2 + i * 1.7) * R * .8, top - R * (.2 + ((T * .4 + i / 4) % 1) * .6), R * .1, '#c8ff9a', .7); break; }
+    }
+    ctx.restore();
   }
 
   const CINE_DUR = reduce ? 2.4 : 3.4;
@@ -12502,6 +12827,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ({ id, name, type, world, col, acc, body, eyes, top, bottom, side, mouth, pattern }));
   // une espèce du monde en cours qui a ce comportement
   function pickSpecies(type) {
+    if (classic) return clSoldierSp(clStageBoss(), type);
     let pool = classic ? [] : SPECIES.filter(sp => sp.world === world && sp.type === type);
     if (!pool.length) pool = SPECIES.filter(sp => sp.type === type);
     return pool[Math.floor(Math.random() * pool.length)];
@@ -13022,6 +13348,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
 
   function drawAlienFlat(it, t) {
+    if (it.sp && it.sp.body === 'soldier') { drawSoldier(it, t); return; }
     if (it.sp && it.sp.body !== 'classic') { drawSpecies(it, t); return; }
     if (it.type === 'chaser') { drawChaser(it, t); return; }
     if (it.type === 'saucer') { drawSaucer(it, t, 1, false); return; }
