@@ -20096,7 +20096,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       const pts = P.map(([x, y, z]) => { const q = f / Math.max(10, z + D); return [o.x + x * q, o.y + y * q]; });
       const [r0, g0, b0] = hexRgb(fc.c);
       const hx = lx, hy = ly, hzz = lz - 1, hl = Math.hypot(hx, hy, hzz) || 1;
-      const dif = Math.max(0, nx * lx + ny * ly + nz * lz), amb = .34, sp = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hzz) / hl), 24) * .55;
+      const dif = Math.max(0, nx * lx + ny * ly + nz * lz), amb = .34, sp = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hzz) / hl), 24) * .35;
       let lum = fc.e ? 1 : amb + dif * 1.05;
       let r = r0 * lum + sp * 255, g = g0 * lum + sp * 255, b = b0 * lum + sp * 255;
       if (rim && !fc.e) { const rk = Math.pow(1 - Math.abs(nz), 2) * Math.max(0, nx) * .7; r += rim[0] * rk; g += rim[1] * rk; b += rim[2] * rk; }
@@ -20106,17 +20106,32 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       k.globalAlpha = (o.a ?? 1) * (fc.a ?? 1);
       k.beginPath(); pts.forEach(([x, y], i) => i ? k.lineTo(x, y) : k.moveTo(x, y)); if (pts.length > 2) k.closePath();
       if (fc.w) { k.strokeStyle = col; k.lineWidth = fc.w; k.stroke(); continue; }
-      k.fillStyle = col; k.fill(); k.strokeStyle = col; k.lineWidth = .6; k.stroke();
+      if (o.grad && !fc.e) {
+        let y0 = 1e9, y1 = -1e9; for (const p of pts) { if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+        const gr = k.createLinearGradient(0, y0, 0, y1 + .01), c2 = v => Math.min(255, v) | 0;
+        gr.addColorStop(0, `rgb(${c2(r * 1.22 + 8)}, ${c2(g * 1.22 + 8)}, ${c2(b * 1.22 + 10)})`); gr.addColorStop(1, `rgb(${c2(r * .72)}, ${c2(g * .72)}, ${c2(b * .74)})`);
+        k.fillStyle = gr; k.fill(); k.strokeStyle = 'rgba(0, 0, 0, .28)'; k.lineWidth = .7; k.stroke();
+      } else { k.fillStyle = col; k.fill(); k.strokeStyle = col; k.lineWidth = .6; k.stroke(); }
       if (fc.e && fc.e > .5) { k.save(); k.globalCompositeOperation = 'lighter'; k.globalAlpha *= .35; k.lineWidth = 3; k.stroke(); k.restore(); }
+    }
+    // petites lumières (feux de position, réacteurs) : par-dessus, elles clignotent si on leur donne un rythme
+    if (o.marks) for (let i = 0; i < o.marks.length; i++) {
+      const [mx, my, mz, mc, ms, hz] = o.marks[i], [X, Y, Z] = tf([mx, my, mz]), q = f / Math.max(10, Z + D), p = hz ? Math.max(0, Math.sin((o.time || 0) * hz * 2 + i * 1.3)) : 1;
+      if (p < .05) continue;
+      const rr = ms * q * s * (1 + p * .4); k.globalAlpha = (o.a ?? 1) * p; k.drawImage(softSprite(mc), o.x + X * q - rr, o.y + Y * q - rr, rr * 2, rr * 2);
+      k.fillStyle = '#ffffff'; k.globalAlpha *= .9; k.beginPath(); k.arc(o.x + X * q, o.y + Y * q, Math.max(.8, rr * .16), 0, 7); k.fill();
     }
     k.restore();
   }
   // ===== 6 vaisseaux jamais vus, qui passent au fond dans l'Autre mode =====
   const SHIP3D = [];
   // 0. le Gyroscope : un anneau qui tourne autour d'une sphère, quatre rayons
-  SHIP3D.push({ name: 'gyro', spin: 'ring', build(t) {
+  SHIP3D.push({ name: 'gyro', spin: 'ring', jet: '#7ad8ff', marks: [[0, -33, 0, '#ff3a4a', 7, 1.6], [0, 22, 0, '#7ad8ff', 9, 0], [46, 0, 0, '#3aff6a', 5, 2.2], [-46, 0, 0, '#ff3a4a', 5, 2.2]], build(t) {
     const F = [];
     M3.sphere(F, 0, 0, 0, 16, 8, 12, '#8a92b0');
+    M3.box(F, 0, -24, 0, 1.4, 16, 1.4, '#9aa2c0'); M3.cyl(F, 0, -32, 0, 5, .5, 3, 10, '#c8d0e8');
+    M3.cyl(F, 0, 18, 0, 6, 3, 6, 8, '#4a5068');
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; M3.box(F, Math.cos(a) * 13.4, -8, Math.sin(a) * 13.4, 1.4, 1.4, 1.4, '#7ad8ff', 1); }
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; M3.box(F, Math.cos(a) * 16.2, 0, Math.sin(a) * 16.2, 2.4, 3, 2.4, '#ffd88a', 1); }
     const ring = []; M3.torus(ring, 0, 0, 0, 46, 5, 28, 6, '#5a6280');
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .2; M3.box(ring, Math.cos(a) * 46, -5.4, Math.sin(a) * 46, 4, 1.2, 4, '#4fe0ff', 1); }
@@ -20126,41 +20141,48 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     return F;
   } });
   // 1. la Raie : une aile plate en losange, une longue queue et une crête, des réacteurs bleus
-  SHIP3D.push({ name: 'raie', build() {
+  SHIP3D.push({ name: 'raie', jet: '#7ad8ff', marks: [[58, 0, 8, '#ff3a4a', 6, 1.8], [-58, 0, 8, '#3aff6a', 6, 1.8], [12, 1, 27.5, '#7ad8ff', 9, 0], [-12, 1, 27.5, '#7ad8ff', 9, 0], [0, 0, 94, '#ffffff', 5, 3]], build() {
     const F = [];
     M3.slab(F, [[0, -50], [58, 8], [20, 18], [0, 30], [-20, 18], [-58, 8]], 0, 6, '#3a4a6a');
     M3.slab(F, [[0, -40], [22, 4], [0, 20], [-22, 4]], -4.5, 4, '#5a6a90');
     M3.cyl(F, 0, 0, 62, 3.2, .6, 64, 6, '#2a3450');
     M3.slab(F, [[0, -20], [2, 10], [-2, 10]], -9, 2, '#6a7aa0');
+    M3.octa(F, 0, -6.5, -26, 5, 3, 10, '#7ad8ff', 0, .85);
+    for (const s of [-1, 1]) { M3.slab(F, [[s * 50, 4], [s * 58, 8], [s * 54, 14]], -6, 6, '#8a9ac0'); M3.box(F, s * 34, -3.2, 2, 18, .6, .8, '#2a3450'); M3.box(F, s * 22, -3.2, -12, .8, .6, 20, '#2a3450'); }
     for (const s of [-1, 1]) { M3.cyl(F, s * 12, 1, 22, 4.4, 4.4, 8, 8, '#4a5470'); M3.cyl(F, s * 12, 1, 26.5, 3, 3, 1, 8, '#7ad8ff', 1); }
     for (let i = 0; i < 5; i++) M3.box(F, -30 + i * 15, -3.4, 6 - Math.abs(i - 2) * 4, 5, .8, 1.6, '#ffd88a', 1);
     return F;
   } });
   // 2. la Tour de cristal : trois cristaux empilés tenus par un anneau
-  SHIP3D.push({ name: 'cristal', spin: 'all', build() {
+  SHIP3D.push({ name: 'cristal', spin: 'all', marks: [[0, 0, 0, '#c8f0ff', 22, .7], [0, -72, 0, '#ff9ad8', 6, 2], [0, 72, 0, '#ff9ad8', 6, 2]], build() {
     const F = [];
     M3.octa(F, 0, 0, 0, 22, 46, 22, '#7ad8ff', 0, .82);
     M3.octa(F, 0, -52, 0, 10, 20, 10, '#c8a0ff', 0, .85); M3.octa(F, 0, 52, 0, 10, 20, 10, '#c8a0ff', 0, .85);
     M3.torus(F, 0, 0, 0, 34, 2.6, 24, 4, '#8a92b0');
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; M3.box(F, Math.cos(a) * 34, 0, Math.sin(a) * 34, 3, 3, 3, '#ffffff', 1); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + .4; M3.octa(F, Math.cos(a) * 50, (i % 2 ? -1 : 1) * 14, Math.sin(a) * 50, 4, 9, 4, '#e0c8ff', 0, .9); }
+    M3.octa(F, 0, 0, 0, 8, 22, 8, '#ffffff', 1, .5);
     return F;
   } });
   // 3. la Chenille : un train de capsules reliées qui ondule
-  SHIP3D.push({ name: 'chenille', build(t) {
+  SHIP3D.push({ name: 'chenille', jet: '#ff8a3a', marks: [[0, 0, -74, '#ffe0a0', 10, 0], [0, -10, -55, '#ff3a4a', 5, 2.5], [0, 0, 62, '#ff8a3a', 8, 0]], build(t) {
     const F = [];
     for (let i = 0; i < 6; i++) {
       const z = -55 + i * 22, x = Math.sin(t * 1.4 + i * .8) * 6, y = Math.cos(t * 1.1 + i * .7) * 2;
       M3.cyl(F, x, y, z, 9, 9, 17, 10, i === 0 ? '#c86a3a' : '#7a6a5a'); M3.cyl(F, x, y, z + 10.5, 4, 4, 4, 6, '#3a3440', 0, false);
       M3.box(F, x, y - 9.3, z, 12, .8, 2, '#ffe0a0', 1);
+      for (const sd of [-1, 1]) { M3.box(F, x + sd * 10.5, y + 2, z, 3, 5, 8, '#4a4050'); M3.box(F, x + sd * 10.5, y + 2, z + 4.2, 2, 3, .6, '#ff8a3a', 1); }
     }
     M3.cyl(F, Math.sin(t * 1.4) * 6, Math.cos(t * 1.1) * 2, -68, 9, 0, 10, 10, '#e88a4a');
     return F;
   } });
   // 4. la Méduse mécanique : un dôme avec des bras articulés qui pendent, des lumières au bout
-  SHIP3D.push({ name: 'meduse', spin: 'y', build(t) {
+  SHIP3D.push({ name: 'meduse', spin: 'y', marks: [[0, -39, 0, '#ff9ad8', 8, 1.4], [0, 8, 0, '#ff6ad5', 20, .8]], build(t) {
     const F = [];
     M3.sphere(F, 0, 0, 0, 38, 10, 16, '#6a5a9a', 0, true);
     M3.torus(F, 0, 0, 0, 38, 3, 24, 4, '#9a8ad0');
+    M3.sphere(F, 0, 6, 0, 12, 6, 10, '#ff9ad8', 1);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; M3.box(F, Math.cos(a) * 22, -28, Math.sin(a) * 22, 2, 14, 2, '#8a7ac0'); }
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; M3.box(F, Math.cos(a) * 30, -14, Math.sin(a) * 30, 3, 2, 3, '#ff9ad8', 1); }
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * Math.PI * 2, x = Math.cos(a) * 24, z = Math.sin(a) * 24, sw = Math.sin(t * 1.6 + i) * 6;
@@ -20169,7 +20191,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     return F;
   } });
   // 5. le Trident : une longue épine, trois pointes devant et quatre gros réacteurs derrière
-  SHIP3D.push({ name: 'trident', build() {
+  SHIP3D.push({ name: 'trident', jet: '#ff8a3a', marks: [[-20, 0, -91, '#ff3a4a', 5, 2.6], [0, 0, -91, '#ffffff', 5, 2.6], [20, 0, -91, '#3aff6a', 5, 2.6], [8, 6, 64, '#ff8a3a', 9, 0], [-8, 6, 64, '#ff8a3a', 9, 0], [8, -6, 64, '#ff8a3a', 9, 0], [-8, -6, 64, '#ff8a3a', 9, 0]], build() {
     const F = [];
     M3.box(F, 0, 0, 0, 10, 8, 110, '#5a6070');
     M3.box(F, 0, -6, -10, 18, 4, 40, '#6a7080');
@@ -20177,6 +20199,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     for (const x of [-20, 0, 20]) M3.cyl(F, x, 0, -76, 4, 0, 30, 6, '#9aa0b8');
     for (const [x, y] of [[-8, -6], [8, -6], [-8, 6], [8, 6]]) { M3.cyl(F, x, y, 56, 5, 5, 14, 8, '#3a3e4a'); M3.cyl(F, x, y, 63.4, 3.6, 3.6, .6, 8, '#ff8a3a', 1); }
     for (let i = 0; i < 6; i++) M3.box(F, 5.2, -1, -40 + i * 14, .6, 2, 6, '#7ad8ff', 1);
+    for (const sx of [-1, 1]) { M3.cyl(F, sx * 16, 4, 20, 4, 4, 34, 8, '#4a5060'); M3.box(F, sx * 10, 4, 20, 10, 2, 10, '#5a6070'); M3.cyl(F, sx * 16, 4, 37.5, 2.6, 2.6, .6, 8, '#ff8a3a', 1); }
+    M3.box(F, 0, -10, 10, 2, 8, 2, '#8a90a8'); M3.cyl(F, 0, -15, 10, 6, 1, 2, 10, '#aab0c8');
+    for (let i = 0; i < 8; i++) M3.box(F, 0, -4.2, -45 + i * 12, 8, .6, 10, i % 2 ? '#6a7080' : '#4e5464');
     return F;
   } });
   // un vaisseau 3D qui traverse le fond, de profil et un peu de dessus, avec la lueur de ses réacteurs
@@ -20194,7 +20219,14 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const extra = M.spin === 'all' ? T * .6 : M.spin === 'y' ? T * .3 : 0;
     // lueur sous le vaisseau, pour qu'il se détache du fond
     glowAt(o.x, o.y, 70 * sc, CL_RIM[clStage(level)], .12);
-    draw3D(ctx, F, { x: o.x, y: o.y, s: sc, rx: M.spin === 'all' ? -.3 : rx, ry: ry + extra, rz: o.dir * .06, f: 700, cz: 380, rim: CL_RIM[clStage(level)], haze: 1 - o.dep * .6, hazeC: '#120c24', a: .55 + o.dep * .45 });
+    if (M.jet) {
+      // traînée des réacteurs : un long voile de lumière derrière le vaisseau, qui frémit
+      const L = 150 * sc * (1 + Math.sin(T * 9) * .06), x0 = o.x - o.dir * 38 * sc, y0 = o.y + 4 * sc, g = ctx.createLinearGradient(x0, 0, x0 - o.dir * L, 0);
+      g.addColorStop(0, M.jet); g.addColorStop(1, M.jet + '00');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35 + o.dep * .3; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(x0, y0 - 7 * sc); ctx.lineTo(x0 - o.dir * L, y0); ctx.lineTo(x0, y0 + 7 * sc); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    draw3D(ctx, F, { x: o.x, y: o.y, s: sc, rx: M.spin === 'all' ? -.3 : rx, ry: ry + extra, rz: o.dir * .06, f: 700, cz: 380, rim: CL_RIM[clStage(level)], haze: 1 - o.dep * .6, hazeC: '#120c24', a: .55 + o.dep * .45, marks: M.marks, time: T });
   }
   // ===== Autre mode : couche « réaliste » des décors (nébuleuses en volume, métal en plaques, astres éclairés) =====
   // fond : un ciel profond avec des nuages de gaz éclairés de l'intérieur, propre à chaque étape
@@ -20355,6 +20387,127 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     }) }));
   }
   // les 11 décors de l'Autre mode, construits en volumes 3D et vus en perspective (peints une fois, gardés en mémoire)
+  // lumières qui clignotent dans les décors 3D (positions à l'écran, calculées quand le décor est peint)
+  const CL_BLINK = [];
+  // un bloc lumineux, un peu transparent (panneaux holographiques, vitres, néons)
+  function emBox(F, x, y, z, w, h, d, c, a = 1) { const n = F.length; M3.box(F, x, y, z, w, h, d, c, 1); for (let i = n; i < F.length; i++) F[i].a = a; }
+  // une boîte en fil de lumière (12 arêtes)
+  function wireBox(F, x, y, z, w, h, d, c, lw = 1.3) {
+    const X = [x - w / 2, x + w / 2], Y = [y - h / 2, y + h / 2], Z = [z - d / 2, z + d / 2];
+    for (const j of [0, 1]) for (const k of [0, 1]) { F.push({ v: [[X[0], Y[j], Z[k]], [X[1], Y[j], Z[k]]], c, e: 1, w: lw }); F.push({ v: [[X[j], Y[0], Z[k]], [X[j], Y[1], Z[k]]], c, e: 1, w: lw }); F.push({ v: [[X[j], Y[k], Z[0]], [X[j], Y[k], Z[1]]], c, e: 1, w: lw }); }
+  }
+  // les petits détails de chaque décor : panneaux, hublots, tuyaux, antennes, néons, et les lumières qui clignotent (B)
+  function clSceneDetail(s, F, cam, at, R, B) {
+    const f = cam.f;
+    if (s === 0) {
+      // barrières de sécurité, panneaux holographiques sur les portiques, ville à l'horizon
+      for (const sx of [-1, 1]) {
+        M3.box(F, sx * 330, 196, 2700, 14, 34, 4900, '#262c48');
+        for (let z = 320; z < 5200; z += 260) { M3.box(F, sx * 330, 172, z, 18, 14, 18, '#3a4264'); B(sx * 330, 162, z, z % 3 ? '#ffd88a' : '#ff3a4a', 1.2 + (z % 7) * .3); }
+      }
+      [500, 1500, 2900, 4800].forEach((z, i) => { emBox(F, i % 2 ? 180 : -180, -232, z - 26, 150, 60, 3, i % 2 ? '#ff4fd8' : '#4fe0ff', .5); emBox(F, i % 2 ? 180 : -180, -232, z - 27, 130, 6, 2, '#ffffff', .8); });
+      for (const z of [500, 950, 1500, 2150, 2900, 3800, 4800]) for (const sx of [-1, 1]) B(sx * 360, -310, z, '#ff3a4a', 1.4);
+      for (let i = 0; i < 40; i++) {
+        const x = (R(i + 800) - .5) * 9000, z = 5300 + R(i + 810) * 1500, h = 300 + R(i + 820) * 1300, w = 140 + R(i + 830) * 260;
+        if (Math.abs(x) < 500) continue;
+        M3.box(F, x, 220 - h / 2, z, w, h, w * .8, R(i + 840) < .5 ? '#1c2244' : '#24203e');
+        for (let j = 0; j < 6; j++) emBox(F, x - w / 2 - 1, 220 - h * (.15 + j * .13), z, 2, h * .04, w * .6, R(i + j) < .6 ? '#ffd88a' : '#7ad8ff', .8);
+        B(x, 220 - h - 20, z, '#ff3a4a', .8 + R(i) * 1.5);
+      }
+    } else if (s === 1) {
+      // stations en orbite devant l'anneau, avec leurs feux
+      for (const [x, y, z, r] of [[-1300, -500, 2200, 120], [1500, 250, 2600, 90]]) {
+        const P = []; M3.sphere(P, 0, 0, 0, r, 8, 12, '#7a86a8'); M3.torus(P, 0, 0, 0, r * 2.2, r * .18, 24, 6, '#5a6688');
+        for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; M3.box(P, Math.cos(a) * r * 1.6, 0, Math.sin(a) * r * 1.6, i % 2 ? r * 1.2 : r * .12, r * .12, i % 2 ? r * .12 : r * 1.2, '#8a96b8'); }
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; M3.box(P, Math.cos(a) * r * 2.2, -r * .2, Math.sin(a) * r * 2.2, r * .2, r * .1, r * .2, '#ffd88a', 1); }
+        F.push(...rot3(P, .5, .3, .2).map(fc => ({ ...fc, v: fc.v.map(([a, b, c]) => [a + x, b + y, c + z]) })));
+        B(x, y - r * 1.1, z, '#ff3a4a', 1.6); B(x + r * 2.2, y, z, '#4fe0ff', 1.1);
+      }
+    } else if (s === 2) {
+      // cœurs lumineux dans les grands cristaux, rochers flottants couverts de petits cristaux
+      for (let i = 0; i < 16; i++) {
+        const left = i % 2 === 0, z = 400 + R(i + 300) * 1600, x = (left ? -1 : 1) * (200 + R(i + 310) * 380) * (z / 700), h = 260 + R(i + 320) * 520, y = at(H * 1.02, z) - h * .6;
+        const C = []; M3.octa(C, x, y + h * .2, z, 18, h * .5, 18, '#ffffff', 1, .35);
+        F.push(...rot3(C, 0, R(i + 350), (left ? -1 : 1) * (.2 + R(i + 360) * .35), x, y + h, z));
+        if (i % 3 === 0) B(x + (left ? 1 : -1) * h * .3, y - h * .4, z, '#ffffff', 2 + R(i) * 2);
+      }
+      for (let i = 0; i < 5; i++) {
+        const z = 1400 + R(i + 700) * 1500, x = (R(i + 710) - .5) * 2200, y = at(H * (.2 + R(i + 720) * .35), z), r = 70 + R(i + 730) * 90;
+        const Q = []; M3.octa(Q, 0, 0, 0, r, r * .55, r * .8, '#4a4258', 0, 1);
+        for (let j = 0; j < 4; j++) M3.octa(Q, (R(i * 9 + j) - .5) * r, -r * .5, (R(i * 7 + j) - .5) * r * .6, r * .12, r * .4, r * .12, j % 2 ? '#7ad8ff' : '#c8a0ff', 0, .85);
+        F.push(...rot3(Q, R(i + 740) * .5, R(i + 750) * 3, R(i + 760) * .4).map(fc => ({ ...fc, v: fc.v.map(([a, b, c]) => [a + x, b + y, c + z]) })));
+        B(x, y - r * .8, z, '#c8f0ff', 2.5);
+      }
+    } else if (s === 3) {
+      // tours holographiques sur la grille, avec leur balise
+      const y0 = at(H * 1.0, 400);
+      for (let i = 0; i < 12; i++) {
+        const z = 900 + R(i + 900) * 4200, x = (i % 2 ? 1 : -1) * (500 + R(i + 910) * 2200), h = 300 + R(i + 920) * 900, w = 120 + R(i + 930) * 120;
+        wireBox(F, x, y0 - h / 2, z, w, h, w, '#4fe0c8');
+        for (let j = 1; j < 4; j++) F.push({ v: [[x - w / 2, y0 - h * j / 4, z - w / 2], [x + w / 2, y0 - h * j / 4, z - w / 2]], c: '#7affd8', e: 1, w: 1 });
+        emBox(F, x, y0 - h / 2, z, w * .9, h * .98, w * .9, '#4fe0c8', .08);
+        B(x, y0 - h - 30, z, '#ffffff', 1 + R(i) * 2);
+      }
+      // une pyramide de lumière au loin
+      const P = [[0, -900, 0], [-500, 0, -500], [500, 0, -500], [500, 0, 500], [-500, 0, 500]].map(([a, b, c]) => [a, b + y0, c + 5200]);
+      for (const [i, j] of [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [2, 3], [3, 4], [4, 1]]) F.push({ v: [P[i], P[j]], c: '#ff4fd8', e: 1, w: 1.6 });
+      B(0, y0 - 940, 5200, '#ff4fd8', .9);
+    } else if (s === 4) {
+      // grues entre les tours, câbles, lampes de chantier et petits drones
+      for (const sx of [-1, 1]) for (let z = 500; z < 3400; z += 1400) {
+        const x = sx * 620 * (z / 1000);
+        M3.box(F, x - sx * 300, -1180, z, 600, 22, 22, '#9a8040');
+        M3.box(F, x - sx * 560, -1100, z, 30, 140, 30, '#6a5a30');
+        F.push({ v: [[x - sx * 560, -1030, z], [x - sx * 560, -400, z]], c: '#3a3a3a', w: 1.2 });
+        M3.box(F, x - sx * 560, -380, z, 80, 40, 60, '#5a6684');
+        B(x - sx * 590, -1200, z, '#ffb84a', 2.2);
+      }
+      for (let i = 0; i < 8; i++) { const z = 900 + R(i + 1000) * 2000, x = (R(i + 1010) - .5) * 1600, y = at(H * (.2 + R(i + 1020) * .5), z); M3.box(F, x, y, z, 40, 12, 40, '#4a5470'); emBox(F, x, y + 8, z, 30, 3, 30, '#7ad8ff', .8); B(x, y + 12, z, '#7ad8ff', 3 + R(i)); }
+    } else if (s === 5) {
+      // rangées de hublots, gros tuyaux le long de la coque, antennes et feux rouges
+      for (const sx of [-1, 1]) {
+        for (const y of [-700, -180, 420]) M3.cyl(F, sx * 690, y, 3000, 22, 22, 5600, 8, '#555c70');
+        for (let r = 0; r < 5; r++) for (let z = 400; z < 5200; z += 120) if (R(r * 97 + z + (sx > 0 ? 5 : 0)) < .55) emBox(F, sx * 699, -1000 + r * 420 + 60, z, 2, 18, 40, R(z + r) < .8 ? '#ffd88a' : '#7ad8ff', .85);
+        for (let z = 600; z < 5000; z += 900) { M3.box(F, sx * 660, at(H * .02, z), z, 8, 260, 8, '#6a7088'); B(sx * 660, at(H * .02, z) - 140, z, '#ff3a4a', 1.3); }
+      }
+    } else if (s === 6) {
+      // tuyaux au plafond, grille du sol, écrans sur les murs
+      for (const x of [-360, -300, 300, 360]) M3.cyl(F, x, -330, 3000, 14, 14, 6000, 8, '#4a5068');
+      for (let z = 300; z < 6000; z += 90) F.push({ v: [[-480, 418, z], [480, 418, z]], c: '#14161f', w: 1 });
+      for (let z = 480; z < 6000; z += 360) for (const sx of [-1, 1]) if (Math.floor(z / 360) % 2) { emBox(F, sx * 538, -40, z, 2, 120, 160, sx > 0 ? '#4fe0ff' : '#7affd8', .55); emBox(F, sx * 537, -70, z, 2, 6, 120, '#ffffff', .7); emBox(F, sx * 537, -20, z, 2, 30, 50, '#ff4fd8', .6); }
+      for (let z = 300; z < 6000; z += 360) if (Math.floor(z / 360) % 3 === 0) for (const sx of [-1, 1]) B(sx * 460, -350, z, '#ff3a4a', 2.4);
+    } else if (s === 7) {
+      // passerelle autour du réacteur, garde-corps, tuyaux de refroidissement et feux d'alerte
+      const z = 1500, y = at(H * .3, z), r = S_of(cam) * .2 * z / f;
+      M3.torus(F, 0, y + r * 1.35, z, r * 2.1, r * .05, 48, 4, '#5a6280');
+      M3.torus(F, 0, y + r * 1.2, z, r * 2.1, r * .015, 48, 3, '#ffd88a', 1);
+      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; M3.box(F, Math.cos(a) * r * 2.1, y + r * 1.27, z + Math.sin(a) * r * 2.1, r * .03, r * .16, r * .03, '#6a7290'); if (i % 4 === 0) B(Math.cos(a) * r * 2.1, y + r * 1.15, z + Math.sin(a) * r * 2.1, '#ff3a4a', 2); }
+      for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const P = []; M3.cyl(P, 0, 0, 0, r * .07, r * .07, r * 3, 8, '#4a5068'); F.push(...rot3(P, Math.PI / 2, 0, 0).map(fc => ({ ...fc, v: fc.v.map(([a, b, c]) => [a + sx * r * (1.1 + i * .35), b + y + r * 2.2, c + z + r * .6]) }))); }
+    } else if (s === 8) {
+      // morceaux qui brûlent encore : fissures lumineuses, câbles arrachés, étincelles
+      for (let i = 0; i < 18; i++) {
+        const z = 700 + R(i + 1200) * 2600, x = (R(i + 1210) - .5) * 2400 * z / 1500, y = at(H * (.05 + R(i + 1220) * .7), z), L = 60 + R(i + 1230) * 140;
+        const C = []; M3.box(C, x, y, z, L, 8, 8, '#2a2a30'); emBox(C, x, y - 5, z, L * .7, 2, 6, '#ffb84a', .9);
+        F.push(...rot3(C, R(i + 1240) * 3, R(i + 1250) * 3, R(i + 1260) * 3, x, y, z));
+        if (i % 2) B(x, y, z, i % 4 === 1 ? '#ffe8a0' : '#ff6a2a', 3 + R(i) * 4);
+      }
+    } else if (s === 10) {
+      // tapis, colliers de perles entre les colonnes, bannières et trône au fond
+      const fy = at(H * 1.02, 500);
+      M3.slab(F, [[-220, 300], [220, 300], [220, 4600], [-220, 4600]], fy - 2, 4, '#8a1a4a');
+      for (const sx of [-1, 1]) F.push({ v: [[sx * 220, fy - 6, 300], [sx * 220, fy - 6, 4600]], c: '#ffd88a', e: 1, w: 1.5 });
+      for (let z = 500; z < 5000; z += 550) {
+        for (const sx of [-1, 1]) {
+          emBox(F, sx * 560, fy - 820, z - 40, 80, 300, 4, '#c8206a', .85); emBox(F, sx * 560, fy - 960, z - 42, 80, 10, 2, '#ffd88a', 1);
+          for (let j = 0; j <= 10; j++) { const u = j / 10, xx = sx * 560 * (1 - u) , yy = fy - 1050 + Math.sin(u * Math.PI) * 180; M3.box(F, xx, yy, z, 14, 14, 14, j % 3 ? '#ffe8c0' : '#ff9ad8', 1); if (j === 5) B(xx, yy, z, '#ffd8f0', 1 + (z % 5) * .2); }
+        }
+      }
+      M3.box(F, 0, fy - 40, 4900, 700, 80, 300, '#c8902a'); M3.box(F, 0, fy - 110, 4900, 500, 60, 220, '#e8b84a');
+      M3.box(F, 0, fy - 600, 5000, 340, 900, 60, '#8a1a6a'); emBox(F, 0, fy - 1080, 4980, 300, 60, 10, '#ffd88a', 1);
+      for (let i = 0; i < 9; i++) { const a = Math.PI * (1 + i / 8); M3.box(F, Math.cos(a) * 200, fy - 1060 + Math.sin(a) * 200, 4975, 22, 22, 22, '#fff0f8', 1); B(Math.cos(a) * 200, fy - 1060 + Math.sin(a) * 200, 4975, '#ffc8f0', 1.5 + i * .2); }
+    }
+  }
+  function S_of(cam) { return cam.f / 1.15; }
   function clScene3D(s, k, S, R) {
     const F = [], f = S * 1.15, cam = { x: W / 2, y: H * .5, f, cz: 0, hazeD: 7000, haze: 1, hazeC: CL_SKY[s][0], rim: CL_RIM[s] };
     const at = (yScreen, z) => (yScreen - cam.y) * z / f; // hauteur 3D qui tombe à une hauteur donnée de l'écran
@@ -20452,6 +20605,11 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         M3.box(F, 0, fy - 1700, z, 24, 24, 24, '#ff9ad8', 1);
       }
     } else return;
+    const BL = CL_BLINK[s] = [];
+    clSceneDetail(s, F, cam, at, R, (x, y, z, col, hz) => { const q = f / Math.max(10, z); BL.push({ x: cam.x + x * q, y: cam.y + y * q, col, hz, r: Math.max(3, 30 * q), ph: BL.length * 1.7 }); });
+    // pas trop de lumières à la fois, pour que le jeu reste fluide
+    if (BL.length > 26) { const st = BL.length / 26; CL_BLINK[s] = Array.from({ length: 26 }, (_, i) => BL[Math.floor(i * st)]); }
+    cam.grad = 1;
     draw3D(k, F, cam);
   }
   function classicLayer(s, k, S) {
@@ -20486,6 +20644,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function classicLive(s, t, a) {
     const T = reduce ? 0 : t / 1000, S = Math.min(W, H), R = i => seeded(s * 1000 + 500 + i);
     ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round';
+    const BL = CL_BLINK[s];
+    if (BL) for (const b of BL) { const p = Math.max(0, Math.sin(T * b.hz * 2 + b.ph)); if (p < .2) continue; const r = b.r * (1 + p * .5); ctx.globalAlpha = a * p * .9; ctx.drawImage(softSprite(b.col), b.x - r, b.y - r, r * 2, r * 2); }
     if (s === 0) {
       // véhicules de lumière sur l'autoroute : ils foncent de l'horizon vers nous
       const vx = W / 2, vy = H * .18;
