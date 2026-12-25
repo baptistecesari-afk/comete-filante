@@ -11912,7 +11912,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 
   function spawnAlien() {
     // mode classique : les aliens des 5 mondes se mélangent ; ceux d'un monde arrivent peu à peu (tous là vers le niveau 20)
-    const pool = classic ? ALIEN_TYPES.filter(a => level >= (a.world === undefined ? a.from : a.from - a.world * 2))
+    // Autre mode : seulement les mini-soldats du boss de l'étape (le premier dès le début, tous là au 3e niveau de l'étape)
+    const clTypes = classic ? CL_SOLDIERS[clStageBoss()].slice(0, 3 + ((level - 1) % 5) * 2) : null;
+    const pool = classic ? ALIEN_TYPES.filter(a => clTypes.includes(a.type))
       : ALIEN_TYPES.filter(a => level + world * 6 >= a.from && (a.world === undefined || a.world === world));
     let r = Math.random() * pool.reduce((s, a) => s + a.w, 0);
     const kind = (pool.find(a => (r -= a.w) < 0) || pool[0]).type;
@@ -11950,7 +11952,127 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // sa vie de départ (le forgeron soigneur ne remonte jamais un alien au-dessus)
     const made = items[items.length - 1];
     if (made && made.hp0 === undefined) made.hp0 = made.hp;
-    if (NEW_POWERS[kind] && !(run.seenPow || (run.seenPow = [])).includes(kind)) { run.seenPow.push(kind); showBanner(`Nouvel alien : ${base.sp.name}`, NEW_POWERS[kind]); }
+    if (classic) { const key = base.sp.boss + ':' + kind; if (!(run.seenPow || (run.seenPow = [])).includes(key)) { run.seenPow.push(key); showBanner(`Nouvel alien : ${base.sp.name}`, base.sp.power); } }
+    else if (NEW_POWERS[kind] && !(run.seenPow || (run.seenPow = [])).includes(kind)) { run.seenPow.push(kind); showBanner(`Nouvel alien : ${base.sp.name}`, NEW_POWERS[kind]); }
+  }
+
+  // ===== Autre mode : les mini-soldats de chaque boss (7 par boss, 77 en tout) =====
+  // Ils ont le corps, la matière et le visage de leur boss, en petit, avec l'équipement de leur rôle.
+  // Leur rôle reprend un pouvoir d'alien qui va avec le pouvoir de leur boss (même vie et mêmes points qu'avant).
+  const CL_ROLES = {
+    chaser: ['Éclaireur', 'Il fonce droit sur toi', '#7ad8ff'],
+    saucer: ['Artilleur', 'Ses canons d\'épaule tirent en rafale', '#ffd88a'],
+    kamikaze: ['Fonceur', 'Il vise, puis plonge sur toi', '#ff4f6d'],
+    splitter: ['Jumeau', 'Touché, il se coupe en deux', '#c86bff'],
+    ghost: ['Fantôme', 'Il disparaît et réapparaît ailleurs', '#d9d0ff'],
+    sniper: ['Tireur d\'élite', 'Il vise longtemps, puis tire très vite', '#4fe0c8'],
+    bomber: ['Bombardier', 'Il traverse l\'écran en lâchant des bombes', '#ff9a3c'],
+    beam: ['Rayonneur', 'Son œil de verre lance un rayon', '#ff7af0'],
+    frost: ['Givreur', 'Ses tirs de glace te ralentissent', '#bfe9ff'],
+    lava: ['Magmatique', 'Il crache des boules de lave', '#ff7b2a'],
+    spore: ['Semeur', 'Il sème des spores qui flottent', '#9dff6b'],
+    vortex: ['Siphon', 'Il aspire ta fusée vers lui', '#9a7aff'],
+    ricochet: ['Rebondeur', NEW_POWERS.ricochet, '#7affd8'],
+    nest: ['Couveur', NEW_POWERS.nest, '#ffe0a0'],
+    stalactite: ['Glaçon', NEW_POWERS.stalactite, '#bfefff'],
+    shell: ['Bouclier', 'Tire quand il baisse son bouclier', '#9aa4c0'],
+    flame: ['Torche', NEW_POWERS.flame, '#ff8a3a'],
+    healer: ['Soigneur', NEW_POWERS.healer, '#7dff8a'],
+    web: ['Tisseur', NEW_POWERS.web, '#e6ffd0'],
+    thorn: ['Épineux', NEW_POWERS.thorn, '#ffb0d8'],
+    spiral: ['Toupie', NEW_POWERS.spiral, '#ffd86b'],
+    dark: ['Éteigneur', NEW_POWERS.dark, '#6a3aa0'],
+  };
+  // les 7 rôles de chaque boss, choisis d'après son pouvoir (le premier arrive dès le début de l'étape, les autres peu à peu)
+  const CL_SOLDIERS = [
+    ['chaser', 'sniper', 'beam', 'ricochet', 'spiral', 'splitter', 'saucer'],      // Astérie Quatre-Yeux : yeux qui visent, étoile qui tourne
+    ['chaser', 'web', 'thorn', 'nest', 'shell', 'saucer', 'healer'],               // Arche Velue : poils qui collent et piquent
+    ['chaser', 'kamikaze', 'sniper', 'thorn', 'splitter', 'flame', 'bomber'],      // Pique-Bec : coups de bec en piqué
+    ['chaser', 'frost', 'ricochet', 'kamikaze', 'saucer', 'stalactite', 'ghost'],  // Cygne Croqueur : glace et plongeons
+    ['chaser', 'nest', 'splitter', 'lava', 'thorn', 'bomber', 'shell'],            // Rampeur Doré : il pond et se divise
+    ['chaser', 'beam', 'ricochet', 'sniper', 'bomber', 'kamikaze', 'saucer'],      // Perroquet Taillé : il imite et canarde
+    ['chaser', 'spiral', 'stalactite', 'ricochet', 'kamikaze', 'splitter', 'beam'], // Brochette Zigzag : tout tourne en zigzag
+    ['chaser', 'shell', 'sniper', 'spore', 'healer', 'nest', 'vortex'],            // Escargot Périscope : coquille et longue vue
+    ['chaser', 'web', 'beam', 'flame', 'vortex', 'ghost', 'ricochet'],             // Crochet Néon : crochets de lumière
+    ['chaser', 'dark', 'vortex', 'ghost', 'spore', 'kamikaze', 'spiral'],          // Grand Sourire : il avale la lumière
+    ['chaser', 'healer', 'nest', 'spiral', 'dark', 'frost', 'shell'],              // Reine des Perles : sa cour la protège
+  ];
+  // cadrage de chaque boss en petit : centre et taille du dessin, place de l'œil et du haut de la tête
+  const CL_SFIT = [
+    [-1, -5, 47, 47, 0, -4, -50], [-10, -13, 47, 49, 14, -52, -64], [0, -1, 52, 52, 0, -47, -53], [-16, -3, 48, 60, 15, -55, -64],
+    [8, 7, 58, 43, -3, -15, -34], [-6, -6, 41, 53, -15, -29, -58], [7, -1, 57, 50, 0, -33, -50], [-2, -12, 38, 58, 15, -55, -70],
+    [10, -2, 44, 75, -2, -28, -46], [5, -4, 57, 68, 0, -55, -64], [1, 6, 70, 104, 0, -45, -72],
+  ];
+  const CL_SHORT = ['Astérie', 'Arche', 'Pique-Bec', 'Cygne', 'Rampeur', 'Perroquet', 'Brochette', 'Escargot', 'Crochet', 'Sourire', 'Reine'];
+  const clSoldierSp = (b, type) => {
+    const d = CLASSIC_BOSSES[b], role = CL_ROLES[type] || CL_ROLES.chaser, short = CL_SHORT[b];
+    return { name: `${role[0]} ${short}`, power: role[1], col: d.col, acc: role[2], body: 'soldier', boss: b, role: type };
+  };
+  // l'alien d'un rôle donné, pour l'étape en cours (les petits qui sortent d'un œuf ou d'un jumeau ressemblent aussi au boss)
+  const clStageBoss = () => Math.min(CLASSIC_BOSSES.length - 1, clStage(level));
+  // un mini-soldat est dessiné une seule fois par taille, puis gardé en image : le jeu reste fluide même avec beaucoup d'aliens
+  const CL_SCACHE = new Map();
+  function drawSoldier(it, t) {
+    const sp = it.sp, key = sp.boss + ':' + sp.role + ':' + Math.round(it.r) + ':' + (it.invuln ? 1 : 0);
+    let c = CL_SCACHE.get(key);
+    if (!c) {
+      const S = Math.ceil(it.r * 5.6); c = document.createElement('canvas'); c.width = c.height = S * 2; c._s = S;
+      const k = c.getContext('2d'), old = ctx; k.scale(2, 2); ctx = k;
+      try { drawSoldierRaw({ sp, r: it.r, x: S / 2, y: S / 2, t: 1.3 + sp.boss, hitT: 0, invuln: it.invuln }, t); } finally { ctx = old; }
+      if (CL_SCACHE.size > 400) CL_SCACHE.clear(); CL_SCACHE.set(key, c);
+    }
+    const S = c._s, a = ctx.globalAlpha; if (sp.role === 'ghost') ctx.globalAlpha = a * (.62 + .2 * Math.sin((it.t || 0) * 3));
+    ctx.drawImage(c, it.x - S / 2, it.y - S / 2, S, S); ctx.globalAlpha = a;
+  }
+  // le dessin d'un mini-soldat : le corps de son boss en petit, puis l'équipement de son rôle
+  function drawSoldierRaw(it, t) {
+    const sp = it.sp, d = CLASSIC_BOSSES[sp.boss], R = it.r, T = (it.t || 0), A = sp.acc, role = sp.role, wob = reduce ? 0 : 1;
+    const F = CL_SFIT[sp.boss], k = Math.min(1.7 * R / F[2], 1.85 * R / F[3]) * (role === 'chaser' ? .92 : 1);
+    const ex = (F[4] - F[0]) * k, ey = (F[5] - F[1]) * k, top = (F[6] - F[1]) * k; // œil et haut de la tête, en petit
+    const metal = (x, y, w, h, r = 2) => { const g = ctx.createLinearGradient(x, y, x, y + h); g.addColorStop(0, '#c8d0e8'); g.addColorStop(.5, '#6a7290'); g.addColorStop(1, '#2a2e40'); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
+    const glow = (x, y, r, c, a = 1) => { ctx.globalAlpha = a; ctx.drawImage(softSprite(c), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; };
+    ctx.save(); ctx.translate(it.x, it.y);
+    // derrière le corps
+    if (role === 'flame') { for (let i = 0; i < 3; i++) { const f = 1 + Math.sin(T * 14 + i) * .15 * wob; ctx.fillStyle = ['#ff3a1a', '#ff8a3a', '#ffe08a'][i]; ctx.beginPath(); ctx.moveTo(-R * (.5 - i * .12), -R * .2); ctx.quadraticCurveTo(0, -R * (1.9 - i * .4) * f, R * (.5 - i * .12), -R * .2); ctx.fill(); } }
+    if (role === 'bomber') { for (const s of [-1, 1]) { ctx.fillStyle = '#2a2a34'; ctx.beginPath(); ctx.arc(s * R * .55, -R * .45, R * .32, 0, 7); ctx.fill(); ctx.fillStyle = '#5a5a6a'; ctx.beginPath(); ctx.arc(s * R * .62, -R * .55, R * .1, 0, 7); ctx.fill(); } glow(R * .55, -R * .85, R * .25, '#ffd86b', .6 + .4 * Math.sin(T * 20)); }
+    if (role === 'dark') { const g = ctx.createRadialGradient(0, 0, R * .5, 0, 0, R * 1.9); g.addColorStop(0, 'rgba(20, 0, 40, .7)'); g.addColorStop(1, 'rgba(20, 0, 40, 0)'); ctx.fillStyle = g; ctx.fillRect(-R * 2, -R * 2, R * 4, R * 4); }
+    if (role === 'vortex') { ctx.strokeStyle = A; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const rr = R * (1.25 + ((T * .8 + i / 3) % 1) * 1.1); ctx.globalAlpha = .5 * (1 - (rr / R - 1.25) / 1.1); ctx.beginPath(); ctx.arc(0, 0, rr, T * 3 + i * 2, T * 3 + i * 2 + 4); ctx.stroke(); } ctx.globalAlpha = 1; }
+    if (role === 'saucer') for (const s of [-1, 1]) { metal(s * R * .8 - R * .18, -R * .15, R * .36, R * .5, 3); ctx.fillStyle = '#1a1c28'; ctx.fillRect(s * R * .8 - R * .08, R * .3, R * .16, R * .28); }
+    // le corps : le boss en petit (sa matière, ses couleurs, son visage et ses expressions)
+    const fb = { def: d, x: 0, y: 0, r: d.r, t: T + sp.boss, idx: sp.boss, hp: 1, maxHp: 1, spin: 0, alpha: 1, hitT: it.hitT || 0, mini: true };
+    ctx.save(); ctx.scale(k, k); ctx.translate(-F[0], -F[1]); try { d.draw(fb, t, wob); } catch (e) { } ctx.restore();
+    ctx.globalAlpha = 1;
+    // devant le corps : l'équipement du rôle
+    switch (role) {
+      case 'chaser': { // casque d'éclaireur avec antenne qui clignote
+        const hy = top + R * .22, g = ctx.createLinearGradient(0, hy - R * .3, 0, hy); g.addColorStop(0, '#aeb8d8'); g.addColorStop(1, '#3a4060');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(ex, hy, R * .46, R * .3, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#2a2e40'; ctx.fillRect(ex - R * .52, hy - R * .03, R * 1.04, R * .08);
+        ctx.strokeStyle = 'rgba(255, 255, 255, .7)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.ellipse(ex, hy - R * .02, R * .36, R * .2, 0, Math.PI * 1.15, Math.PI * 1.55); ctx.stroke();
+        ctx.strokeStyle = '#8a92b0'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex + R * .2, hy - R * .25); ctx.lineTo(ex + R * .36, hy - R * .62); ctx.stroke();
+        glow(ex + R * .36, hy - R * .65, R * .2, A, .5 + .5 * Math.sin(T * 8)); break; }
+      case 'sniper': case 'kamikaze': { // visière (rouge pour le fonceur) ; fusil pour le tireur
+        ctx.fillStyle = role === 'sniper' ? 'rgba(79, 224, 200, .55)' : 'rgba(255, 60, 90, .6)'; ctx.beginPath(); ctx.roundRect(ex - R * .5, ey - R * .14, R, R * .28, R * .13); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, .75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex - R * .38, ey - R * .08); ctx.lineTo(ex - R * .02, ey - R * .08); ctx.stroke();
+        if (role === 'sniper') { ctx.save(); ctx.translate(R * .7, R * .1); ctx.rotate(1.2); metal(-R * .08, -R * .2, R * .16, R * 1.2, 2); ctx.fillStyle = A; ctx.fillRect(-R * .05, R * .9, R * .1, R * .12); ctx.restore(); }
+        else { ctx.fillStyle = '#ff4f6d'; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(ex + i * R * .2 - R * .07, top + R * .12); ctx.lineTo(ex + i * R * .2, top - R * (.3 - Math.abs(i) * .07)); ctx.lineTo(ex + i * R * .2 + R * .07, top + R * .12); ctx.fill(); } }
+        break; }
+      case 'beam': { glow(0, R * .25, R * .45, A, .7); ctx.fillStyle = '#2a2e40'; ctx.beginPath(); ctx.arc(0, R * .25, R * .24, 0, 7); ctx.fill(); ctx.fillStyle = A; ctx.beginPath(); ctx.arc(0, R * .25, R * .15, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-R * .05, R * .2, R * .05, 0, 7); ctx.fill(); break; }
+      case 'ricochet': for (const s of [-1, 1]) { ctx.fillStyle = A; ctx.beginPath(); ctx.roundRect(s * R * 1.02 - R * .12, -R * .35, R * .24, R * .7, R * .12); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s * R * 1.02, -R * .25); ctx.lineTo(s * R * 1.02, R * .25); ctx.stroke(); } break;
+      case 'spiral': { ctx.save(); ctx.rotate(T * 4 * wob); ctx.strokeStyle = A; ctx.lineWidth = 2; ctx.setLineDash([R * .3, R * .2]); ctx.beginPath(); ctx.ellipse(0, 0, R * 1.25, R * .45, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); break; }
+      case 'splitter': { ctx.strokeStyle = A; ctx.lineWidth = 2; ctx.shadowColor = A; ctx.shadowBlur = 6; ctx.beginPath(); ctx.moveTo(0, -R * .9); for (let i = 1; i <= 6; i++) ctx.lineTo((i % 2 ? 1 : -1) * R * .12, -R * .9 + i * R * .3); ctx.stroke(); ctx.shadowBlur = 0; break; }
+      case 'web': { ctx.strokeStyle = 'rgba(230, 255, 208, .7)'; ctx.lineWidth = 1; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * R * .15, R * .8); ctx.lineTo(i * R * .4, R * 1.5); ctx.stroke(); } ctx.fillStyle = '#e6ffd0'; ctx.beginPath(); ctx.arc(0, R * .85, R * .14, 0, 7); ctx.fill(); break; }
+      case 'thorn': { ctx.fillStyle = A; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a - .14) * R * .92, Math.sin(a - .14) * R * .92); ctx.lineTo(Math.cos(a) * R * 1.3, Math.sin(a) * R * 1.3); ctx.lineTo(Math.cos(a + .14) * R * .92, Math.sin(a + .14) * R * .92); ctx.fill(); } break; }
+      case 'nest': { for (let i = -1; i <= 1; i++) { const g = ctx.createRadialGradient(i * R * .32 - R * .05, R * .95, 1, i * R * .32, R * 1.0, R * .22); g.addColorStop(0, '#fff8e0'); g.addColorStop(1, '#c8a060'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(i * R * .32, R * 1.0, R * .17, R * .22, 0, 0, 7); ctx.fill(); } break; }
+      case 'shell': { const on = it.invuln; ctx.globalAlpha = on ? 1 : .55; const g = ctx.createRadialGradient(-R * .55, 0, 1, -R * .45, R * .1, R * .7); g.addColorStop(0, '#e8eeff'); g.addColorStop(.6, '#7a86a8'); g.addColorStop(1, '#2a3048'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(-R * .45, R * .15, R * .62, 0, 7); ctx.fill(); ctx.strokeStyle = on ? '#7ad8ff' : '#c8d0e8'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1; break; }
+      case 'healer': { ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = R * .12; ctx.beginPath(); ctx.moveTo(R * .85, R * .9); ctx.lineTo(R * .95, -R * .7); ctx.stroke(); glow(R * .96, -R * .82, R * .4, '#7dff8a', .7 + .3 * Math.sin(T * 5)); ctx.fillStyle = '#c8ffd0'; ctx.beginPath(); ctx.arc(R * .96, -R * .82, R * .16, 0, 7); ctx.fill(); break; }
+      case 'frost': { ctx.fillStyle = 'rgba(200, 240, 255, .9)'; for (let i = -2; i <= 2; i++) { const h = R * (.5 - Math.abs(i) * .11); ctx.beginPath(); ctx.moveTo(ex + i * R * .18 - R * .07, top + R * .1); ctx.lineTo(ex + i * R * .18, top + R * .1 - h); ctx.lineTo(ex + i * R * .18 + R * .07, top + R * .1); ctx.fill(); } glow(ex, top - R * .1, R * .4, '#bfe9ff', .35); break; }
+      case 'stalactite': { ctx.fillStyle = 'rgba(200, 240, 255, .85)'; for (let i = -2; i <= 2; i++) { const h = R * (.5 + (i % 2 ? .15 : 0)); ctx.beginPath(); ctx.moveTo(i * R * .22 - R * .07, R * .8); ctx.lineTo(i * R * .22, R * .8 + h); ctx.lineTo(i * R * .22 + R * .07, R * .8); ctx.fill(); } break; }
+      case 'lava': { ctx.strokeStyle = '#ff7b2a'; ctx.lineWidth = 1.6; ctx.shadowColor = '#ff5a1a'; ctx.shadowBlur = 6; for (let i = 0; i < 4; i++) { const a = i * 1.6 + .3; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * .2, Math.sin(a) * R * .2); ctx.lineTo(Math.cos(a + .3) * R * .55, Math.sin(a + .3) * R * .55); ctx.lineTo(Math.cos(a) * R * .8, Math.sin(a) * R * .8); ctx.stroke(); } ctx.shadowBlur = 0; break; }
+      case 'spore': { for (let i = -2; i <= 2; i++) { ctx.fillStyle = i % 2 ? '#7adf4a' : '#9dff6b'; ctx.beginPath(); ctx.arc(ex + i * R * .24, top + R * .05 - (2 - Math.abs(i)) * R * .06, R * .12, 0, 7); ctx.fill(); } for (let i = 0; i < 4; i++) glow(ex + Math.sin(T * 2 + i * 1.7) * R * .8, top - R * (.2 + ((T * .4 + i / 4) % 1) * .6), R * .1, '#c8ff9a', .7); break; }
+      case 'saucer': case 'bomber': case 'flame': case 'dark': case 'vortex': case 'ghost': default: { // insigne sur la poitrine
+        ctx.fillStyle = A; ctx.beginPath(); ctx.moveTo(0, R * .38); ctx.lineTo(R * .14, R * .55); ctx.lineTo(0, R * .72); ctx.lineTo(-R * .14, R * .55); ctx.closePath(); ctx.fill(); break; }
+    }
+    ctx.restore();
   }
 
   const CINE_DUR = reduce ? 2.4 : 3.4;
@@ -12502,6 +12624,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ({ id, name, type, world, col, acc, body, eyes, top, bottom, side, mouth, pattern }));
   // une espèce du monde en cours qui a ce comportement
   function pickSpecies(type) {
+    if (classic) return clSoldierSp(clStageBoss(), type);
     let pool = classic ? [] : SPECIES.filter(sp => sp.world === world && sp.type === type);
     if (!pool.length) pool = SPECIES.filter(sp => sp.type === type);
     return pool[Math.floor(Math.random() * pool.length)];
@@ -13022,6 +13145,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
 
   function drawAlienFlat(it, t) {
+    if (it.sp && it.sp.body === 'soldier') { drawSoldier(it, t); return; }
     if (it.sp && it.sp.body !== 'classic') { drawSpecies(it, t); return; }
     if (it.type === 'chaser') { drawChaser(it, t); return; }
     if (it.type === 'saucer') { drawSaucer(it, t, 1, false); return; }
