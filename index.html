@@ -1567,10 +1567,30 @@ body.dfight #game { cursor: none; }
 /* rangée d'icônes rapides */
 .mquick { display: grid; grid-template-columns: repeat(3, minmax(0, 96px)); justify-content: center; gap: 18px; width: 100%; }
 /* le bouton du milieu (Autre mode) : un hexagone néon cyan et rose, un peu plus grand */
-.mqother .mq { width: 60px; height: 60px; }
-.mqother .mq::before { background: linear-gradient(160deg, #4fe0ff, #ff4fd8); }
-.mqother .mq::after { background: linear-gradient(180deg, #1a2a5a, #2a0a40 75%); }
-.mqother small { color: #bff4ff; font-weight: 600; }
+.mqother { position: relative; }
+.mqother .mq { width: 76px; height: 76px; margin-top: -10px; animation: mqoPulse 2.4s ease-in-out infinite; }
+.mqother .mq::before { background: conic-gradient(from var(--mqa, 0deg), #4fe0ff, #ff4fd8, #ffd88a, #4fe0ff); animation: mqoSpin 4s linear infinite; }
+.mqother .mq::after { inset: 3px; background: radial-gradient(circle at 50% 40%, #3a2a8a, #1a1050 55%, #2a0a40); }
+.mqother .mq .ic { width: 40px; height: 40px; }
+.mquick .mqother small { font-size: 13px; font-weight: 700; letter-spacing: .02em; background: linear-gradient(90deg, #7af0ff, #ff8ae0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mquick .mqother time { color: #ffd88a; }
+.mqother .mqnew { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 2px 7px; border-radius: 9px; font-size: 9px; font-weight: 800; letter-spacing: .1em; color: #1a0a2a; background: linear-gradient(90deg, #7af0ff, #ff8ae0); box-shadow: 0 0 10px rgba(255, 120, 220, .6); white-space: nowrap; }
+.mqother:hover .mq, .mqother:focus-visible .mq { transform: scale(1.08); }
+@property --mqa { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes mqoSpin { to { --mqa: 360deg; } }
+@keyframes mqoPulse { 0%, 100% { filter: drop-shadow(0 0 6px rgba(79, 224, 255, .55)); } 50% { filter: drop-shadow(0 0 16px rgba(255, 79, 216, .85)); } }
+@media (prefers-reduced-motion: reduce) { .mqother .mq, .mqother .mq::before { animation: none; } }
+/* présentation de l'Autre mode : aperçu animé des décors et des boss */
+.clintro .msbox { gap: 10px; background: linear-gradient(180deg, #1a1050, #0c0820); border: 1px solid rgba(122, 240, 255, .35); box-shadow: 0 0 40px rgba(255, 79, 216, .25); }
+.clintro .msbox h2 { background: linear-gradient(90deg, #7af0ff, #ff8ae0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.clintro .clsub { margin: -4px 0 0; color: #d9d3f5; font-size: 14px; text-align: center; line-height: 1.4; }
+.clprev { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: #0a0818; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.clprev canvas { display: block; width: 100%; height: 100%; }
+.clprev figcaption { position: absolute; left: 10px; bottom: 8px; padding: 3px 9px; border-radius: 10px; font-size: 12px; color: #fff; background: rgba(10, 6, 30, .7); }
+.clchips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.clchips li { padding: 5px 10px; border-radius: 12px; font-size: 12.5px; color: #e8f8ff; background: rgba(122, 240, 255, .12); border: 1px solid rgba(122, 240, 255, .3); }
+.clchips li.gold { color: #ffe8a8; background: rgba(255, 216, 138, .12); border-color: rgba(255, 216, 138, .4); }
+.clintro .play { align-self: stretch; font-size: 20px; padding: 13px 20px; }
 .clend { text-align: center; }
 .clend .clkick { margin: 0; color: #7af0ff; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; }
 .clend h1 { margin: 4px 0 6px; }
@@ -2002,7 +2022,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     </div>
     <div class="mquick" id="mQuick" role="group" aria-label="Récompenses">
       <button type="button" data-q="coffre"><span class="mq"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-chest"/></svg><em class="mdot" hidden>!</em></span><small>Coffre gratuit</small><time></time></button>
-      <button type="button" data-q="autre" class="mqother"><span class="mq"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-portal"/></svg></span><small>Autre mode</small><time id="mOtherRec"></time></button>
+      <button type="button" data-q="autre" class="mqother" aria-label="Autre mode : 55 niveaux, 11 boss"><em class="mqnew">NOUVEAU</em><span class="mq"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-portal"/></svg></span><small>Autre mode</small><time id="mOtherRec"></time></button>
       <button type="button" data-q="cadeau"><span class="mq"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-gift"/></svg><em class="mdot" hidden>!</em></span><small>Cadeau</small><time></time></button>
     </div>
     <section class="mdefis">
@@ -2028,6 +2048,20 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       <div class="mctxt"><b>Duel des Gardiens</b><p>Prends le contrôle d'un gardien déjà vaincu et affronte un ami en ligne ou l'ordinateur. Deux manches gagnantes.</p></div>
       <button type="button" class="play" id="mDuel">Jouer</button>
     </article>
+  </div>
+
+  <div class="msheet clintro" id="clIntro" hidden>
+    <div class="msbox" role="dialog" aria-modal="true" aria-labelledby="clIntroT">
+      <button type="button" class="xclose" id="clIntroX" aria-label="Fermer" title="Fermer"><svg class="ic flat" aria-hidden="true" focusable="false"><use href="#ic-close"/></svg></button>
+      <h2 id="clIntroT">Autre mode</h2>
+      <p class="clsub">Une aventure à part, hors de l'histoire : tous les aliens des 5 mondes mélangés, et des endroits jamais vus.</p>
+      <figure class="clprev" style="margin: 0"><canvas id="clPrevCv" aria-hidden="true"></canvas><figcaption id="clPrevCap"></figcaption></figure>
+      <ul class="clchips">
+        <li>55 niveaux</li><li>11 boss jamais vus</li><li>Un décor 3D toutes les 5 étapes</li><li class="gold">Vaisseau ultra rare à la fin</li>
+      </ul>
+      <p class="clsub" id="clIntroRec"></p>
+      <button type="button" class="play" id="clIntroGo">Jouer</button>
+    </div>
   </div>
 
   <div class="msheet" id="mSheet" hidden>
@@ -23488,8 +23522,43 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const b = e.target.closest('button[data-q]'); if (!b) return;
     const q = b.dataset.q;
     if (q === 'coffre' || q === 'cadeau') mTab('boutique');
-    if (q === 'autre') playClassic();
+    if (q === 'autre') openClIntro();
   };
+  // présentation de l'Autre mode : les 11 étapes défilent, chacune avec son décor et son boss
+  let clIntroRaf = 0;
+  function openClIntro() {
+    if (netRole) return;
+    $('clIntroRec').textContent = clRec.done ? 'Tu as terminé l\'Autre mode. Rejoue pour battre ton score !' : clRec.lv ? `Ton record : niveau ${clRec.lv} sur 55.` : 'Va au bout des 55 niveaux pour gagner la récompense surprise.';
+    $('clIntro').hidden = false;
+    const cv = $('clPrevCv'), r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const k = cv.getContext('2d'), t0 = performance.now();
+    let shown = -1;
+    const frame = now => {
+      if ($('clIntro').hidden) return;
+      const T = Math.max(0, now - t0), st = Math.floor(T / 2600) % CL_STAGES.length, u = (T % 2600) / 2600, w = cv.width, h = cv.height;
+      if (st !== shown) { shown = st; $('clPrevCap').textContent = `Étape ${st + 1} · ${CL_STAGES[st]}`; }
+      // le décor de l'étape (le même que dans le jeu), qui glisse doucement
+      const L = decorLayer('c' + st), sc = Math.max(w / L.width, h / L.height) * 1.08, dw = L.width * sc, dh = L.height * sc;
+      k.globalAlpha = 1; k.drawImage(L, (w - dw) / 2 - (u - .5) * w * .06, (h - dh) / 2, dw, dh);
+      // son boss, qui flotte au milieu
+      const d = CLASSIC_BOSSES[st], old = ctx; ctx = k;
+      const it = { def: d, x: 0, y: 0, r: d.r, t: T / 1000, idx: st, hp: 1, maxHp: 1, spin: 0, alpha: 1 };
+      k.save(); k.translate(w / 2, h * .48 + Math.sin(T / 500) * h * .02); const bs = h * .5 / (d.r * 2.2); k.scale(bs, bs);
+      try { drawBossFlat(it, 0); } catch (e) { }
+      k.restore(); ctx = old;
+      // fondu entre deux étapes
+      const f = Math.min(1, Math.min(u, 1 - u) * 10); if (f < 1) { k.globalAlpha = 1 - f; k.fillStyle = '#0a0818'; k.fillRect(0, 0, w, h); k.globalAlpha = 1; }
+      clIntroRaf = reduce ? 0 : requestAnimationFrame(frame);
+    };
+    cancelAnimationFrame(clIntroRaf); clIntroRaf = requestAnimationFrame(frame);
+    $('clIntroGo').focus();
+  }
+  const clIntroClose = () => { $('clIntro').hidden = true; cancelAnimationFrame(clIntroRaf); };
+  $('clIntroX').onclick = clIntroClose;
+  $('clIntro').onclick = e => { if (e.target === $('clIntro')) clIntroClose(); };
+  $('clIntroGo').onclick = () => { clIntroClose(); playClassic(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('clIntro').hidden) clIntroClose(); });
   $('mDefis').onclick = e => { const b = e.target.closest('button[data-go]'); if (!b) return; if (b.dataset.go === 'defi') mSheet('defi'); else mTab('trophees'); };
   // Multijoueur : aperçu du Duel, deux gardiens face à face
   function renderMulti() {
