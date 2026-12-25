@@ -12007,7 +12007,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // chaque monde a sa famille de formes, qu'on ne retrouve dans aucun autre ; ses 7 aliens sont 7 espèces de cette famille
   const CL_FORMS = [
     ['Étoilin', 'Trigone', 'Croix-étoile', 'Hexapique', 'Étoile-mère', 'Astre-pieuvre', 'Faucheur stellaire'],
-    ['Pontelu', 'Arceau', 'Double-arche', 'Arche à deux cous', 'Arche-queue', 'Boule-arche', 'Arche pendue'],
+    ['Pontelu', 'Arceau', 'Double-arche', 'Arche à deux cous', 'Arche-queue', 'Boule-arche', 'Arche-araignée'],
     ['Picoreur', 'Aiguillon', 'Bec-crochet', 'Bicéphale', 'Bat-bec', 'Plumet', 'Bec-corne'],
     ['Long-cou', 'Échassier', 'Croqueur bas', 'Cou double', 'Nageoire', 'Plongeur', 'Cou-spirale'],
     ['Limaçon d\'or', 'Bossu', 'Trois-bosses', 'Brouteur', 'Rampe-épines', 'Mâchouilleur', 'Ver doré'],
@@ -12056,14 +12056,14 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         eyes(0, -R * .12, Math.min(ne, 3), R * (ne === 1 ? .26 : .15), R * .3); if (ne > 3) eyes(0, R * .12, ne - 3, R * .12, R * .3);
         mouth(0, R * (ne > 3 ? .3 : .18), R * .22, R * .08, 4); top = [0, -R * .95]; face = [0, -R * .12]; break; }
       case 1: { // arches velues : un pont de poils sur pattes, avec un cou et une tête
-        const w = [.85, .65, 1.1, .8, .9, .7, .9][j], h = [.75, .6, .55, .85, .7, .7, .7][j], up = j === 6 ? -1 : 1;
+        const w = [.85, .65, 1.1, .8, .9, .7, .7][j], h = [.75, .6, .55, .85, .7, .7, .62][j], up = 1;
         const arch = (cx, ww, hh) => () => { ctx.moveTo(cx - R * ww, R * .5 * up); ctx.quadraticCurveTo(cx - R * ww, -R * hh * up, cx, -R * hh * up); ctx.quadraticCurveTo(cx + R * ww, -R * hh * up, cx + R * ww, R * .5 * up); ctx.lineTo(cx + R * ww * .55, R * .5 * up); ctx.quadraticCurveTo(cx + R * ww * .55, -R * (hh - .35) * up, cx, -R * (hh - .35) * up); ctx.quadraticCurveTo(cx - R * ww * .55, -R * (hh - .35) * up, cx - R * ww * .55, R * .5 * up); ctx.closePath(); };
         for (const s of [-1, 1]) ellS(s * R * w * .78, R * .55 * up, R * .2, R * .1, dk);
         if (j === 2) { fill(arch(-R * .5, .5, .5), col, -R * .5, 0, R * .6); fill(arch(R * .5, .5, .65), col, R * .5, 0, R * .6); }
         else fill(arch(0, w, h), col, 0, -R * .1, R * .9);
-        if (j === 6) for (let i = 0; i < 4; i++) lim((i - 1.5) * R * .3, -R * .3, (i - 1.5) * R * .4, -R * .7, (i - 1.5) * R * .3, -R * 1.1, R * .12, R * .03, ac);
+        if (j === 6) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const x0 = s * R * (.35 + i * .25); lim(x0, -R * .3 + i * R * .2, s * R * (1.05 + i * .2), -R * (.75 - i * .3), s * R * (1.2 + i * .1), R * (.45 + i * .35), R * .12, R * .04); }
         tuft(0, -R * h * up - R * .02, R * .6);
-        const heads = j === 3 ? [-1, 1] : j === 1 || j === 5 ? [] : [1];
+        const heads = j === 3 ? [-1, 1] : j === 1 || j === 5 || j === 6 ? [] : [1];
         for (const s of heads) { const nx = s * R * .55, ny = -R * h * .8 * up; lim(nx * .6, ny, nx * 1.3, ny - R * .5 * up, nx * 1.1, ny - R * .8 * up, R * .2, R * .17, col); fill(ellP(nx * 1.1, ny - R * .9 * up, R * .3, R * .26), col, nx * 1.1, ny - R * .9 * up, R * .3); eye(nx * 1.1 + s * R * .05, ny - R * .95 * up, R * .12); mouth(nx * 1.1, ny - R * .78 * up, R * .14, R * .05, 3); face = [nx * 1.1, ny - R * .9 * up]; }
         if (!heads.length) { eyes(0, -R * h + R * .2, j === 5 ? 3 : 2, R * .13, R * .28); mouth(0, -R * h + R * .42, R * .16, R * .06, 4); face = [0, -R * h + R * .2]; }
         if (j === 4) { lim(-R * w * .9, R * .2, -R * 1.25, -R * .1, -R * 1.15, -R * .5, R * .1, R * .05); ellS(-R * 1.15, -R * .58, R * .13, R * .13, ac); }
@@ -12079,7 +12079,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
           const cx = s * R * .38, sc = j === 3 ? .62 : 1;
           fill(smooth([[cx, -R * .85 * sc], [cx + R * .55 * sc, -R * .1], [cx + R * .5 * sc, R * .55], [cx - R * .5 * sc, R * .55], [cx - R * .55 * sc, -R * .1]]), col, cx, 0, R * .7 * sc);
           const by = -R * .2 * sc, dir = j === 6 ? -1 : 1, L = R * bl * (j === 3 ? .8 : 1);
-          if (j === 2) fill(() => { ctx.moveTo(cx - R * .12, by); ctx.quadraticCurveTo(cx + L, by - R * .05, cx + L * .6, by + R * .3); ctx.quadraticCurveTo(cx + L * .5, by + R * .1, cx - R * .1, by + R * .14); ctx.closePath(); }, ac, cx + L * .3, by + R * .1, R * .3);
+          if (j === 2) { fill(() => { ctx.moveTo(cx - R * .08, by + R * .14); ctx.quadraticCurveTo(cx + R * .2, by + R * .3, cx + R * .15, by + R * .45); ctx.lineTo(cx - R * .02, by + R * .2); ctx.closePath(); }, mixHex(ac, '#8a3a10', .3), cx, by + R * .3, R * .2);
+            fill(() => { ctx.moveTo(cx - R * .16, by - R * .02); ctx.quadraticCurveTo(cx + R * .55, by - R * .1, cx + R * .38, by + R * .5); ctx.quadraticCurveTo(cx + R * .3, by + R * .2, cx - R * .1, by + R * .16); ctx.closePath(); }, mixHex(ac, '#ffffff', .2), cx + R * .15, by + R * .1, R * .35); }
           else fill(poly(j === 6 ? [[cx - R * .1, -R * .55], [cx, -R * .55 - L * 1.4], [cx + R * .1, -R * .55]] : [[cx - R * .12, by], [cx, by + L * dir], [cx + R * .12, by]]), ac, cx, by + L * .4, R * .25);
           eye(cx - R * .17 * sc, -R * .42 * sc, R * .13 * sc, col, -1); eye(cx + R * .17 * sc, -R * .42 * sc, R * .13 * sc, col, 1);
           if (j === 0 || j === 3) { ctx.fillStyle = ac; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.ellipse(cx + i * R * .1, -R * .85 * sc, R * .05, R * .16, i * .4, 0, 7); ctx.fill(); } }
@@ -12164,9 +12165,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         if (j === 0) { fill(() => { ctx.arc(0, 0, R * .8, -Math.PI * .8, Math.PI * .8); ctx.arc(0, 0, R * .4, Math.PI * .8, -Math.PI * .8, true); ctx.closePath(); }, col, -R * .3, 0, R * .8); hookL(R * .55, -R * .55, R * .9, -R * .95, R * .95, -R * .6, R * .14); eyes(-R * .55, -R * .1, 2, R * .13, R * .26); face = [-R * .55, -R * .1]; }
         if (j === 1) { lim(R * .5, R * 1.1, R * .9, R * .3, 0, R * .1, R * .2, R * .35, col); lim(0, R * .1, -R * .9, -R * .1, -R * .2, -R * .7, R * .35, R * .3, col); fill(ellP(-R * .15, -R * .72, R * .36, R * .3), col, -R * .15, -R * .7, R * .35); hookL(R * .5, R * 1.1, R * .75, R * 1.25, R * .7, R * 1.05, R * .1); eyes(-R * .15, -R * .78, 2, R * .11, R * .26); mouth(-R * .15, -R * .58, R * .14, R * .05, 3); face = [-R * .15, -R * .78]; }
         if (j === 2) { fill(ellP(0, R * .2, R * .5, R * .55), col, 0, R * .2, R * .55); for (const s of [-1, 1]) hookL(s * R * .3, -R * .2, s * R * .4, -R * 1, s * R * .9, -R * .7, R * .16); eye(0, R * .05, R * .22); mouth(0, R * .45, R * .18, R * .06, 4); face = [0, R * .05]; }
-        if (j === 3) { lim(0, R * 1.1, R * .1, R * .4, 0, -R * .1, R * .18, R * .3, col); fill(() => { ctx.arc(0, -R * .5, R * .6, Math.PI * .7, Math.PI * 2.25); ctx.arc(0, -R * .5, R * .28, Math.PI * 2.25, Math.PI * .7, true); ctx.closePath(); }, col, 0, -R * .6, R * .6); pearl(0, R * 1.15, R * .14, ac); eyes(0, -R * .95, 2, R * .1, R * .3); face = [0, -R * .95]; }
+        if (j === 3) { lim(R * .05, -R * .1, 0, R * .25, 0, R * .62, R * .3, R * .2, col); lim(R * .55, -R * .55, R * .6, -R * .1, R * .05, -R * .1, R * .3, R * .3, col); lim(-R * .5, -R * .5, -R * .5, -R * 1.15, R * .55, -R * .55, R * .26, R * .3, col); hookL(-R * .5, -R * .5, -R * .7, -R * .2, -R * .75, -R * .45, R * .14); pearl(0, R * 1.0, R * .16, ac); eyes(R * .05, -R * .82, 2, R * .11, R * .28); mouth(R * .45, -R * .35, R * .1, R * .04, 3); face = [R * .05, -R * .82]; }
         if (j === 4) { fill(ellP(0, 0, R * .65, R * .6), col, 0, 0, R * .65); jaws(0, R * .15, R * .4, R * .22, 6); for (const s of [-1, 1]) hookL(s * R * .5, R * .3, s * R * .9, R * .9, s * R * 1.1, R * .4, R * .13); eye(0, -R * .35, R * .16); face = [0, -R * .35]; }
-        if (j === 5) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = R * .4; ctx.lineCap = 'round'; ctx.shadowColor = ac; ctx.shadowBlur = 8; ctx.beginPath(); ctx.ellipse(0, 0, R * .75, R * .65, 0, 0, 7); ctx.stroke(); ctx.restore(); fill(ellP(0, -R * .65, R * .32, R * .3), col, 0, -R * .65, R * .32); eye(0, -R * .68, R * .17); hookL(R * .6, R * .4, R * 1.1, R * .9, R * 1.15, R * .45, R * .1); face = [0, -R * .68]; }
+        if (j === 5) { fill(() => { ctx.ellipse(0, R * .05, R * .85, R * .72, 0, 0, Math.PI * 2); ctx.moveTo(R * .5, R * .05); ctx.ellipse(0, R * .05, R * .5, R * .4, 0, 0, Math.PI * 2, true); }, col, 0, R * .05, R * .85); ctx.save(); ctx.shadowColor = ac; ctx.shadowBlur = 8; ctx.strokeStyle = mixHex(ac, '#ffffff', .3); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, R * .05, R * .68, R * .56, 0, 0, 7); ctx.stroke(); ctx.restore(); fill(ellP(0, -R * .65, R * .32, R * .3), col, 0, -R * .65, R * .32); eye(0, -R * .68, R * .17); hookL(R * .6, R * .4, R * 1.1, R * .9, R * 1.15, R * .45, R * .1); face = [0, -R * .68]; }
         if (j === 6) { lim(0, -R * 1.1, R * .1, -R * .2, 0, R * .5, R * .1, R * .3, dk); fill(ellP(0, -R * .1, R * .42, R * .4), col, 0, -R * .1, R * .42); hookL(0, R * .5, R * .7, R * .6, R * .3, R * 1.2, R * .18); eyes(0, -R * .18, 2, R * .12, R * .26); mouth(0, R * .08, R * .14, R * .05, 3); face = [0, -R * .18]; }
         top = [face[0], face[1] - R * .4]; break; }
       case 9: { // bouches-anneaux : une grande bouche ronde pleine de dents, des yeux sur tiges
@@ -12196,6 +12197,25 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     }
     return { top, face };
   }
+  // le corps d'un alien, fini comme une figurine : contour sombre net (on le voit sur tous les décors), volume éclairé en haut à gauche
+  const CL_BODY = new Map();
+  function clBodySprite(b, j, R) {
+    const key = b + ':' + j + ':' + Math.round(R * 4); let o = CL_BODY.get(key); if (o) return o;
+    const S = Math.ceil(R * 6), D = S * 2, mk = () => { const c = document.createElement('canvas'); c.width = c.height = D; return c; };
+    const raw = mk(), k = raw.getContext('2d'), old = ctx; let an = { top: [0, -R], face: [0, 0] };
+    k.setTransform(2, 0, 0, 2, S, S); ctx = k; try { an = drawClAlien(b, j, R); } finally { ctx = old; }
+    // volume : lumière douce en haut à gauche, ombre en bas à droite, posées seulement sur l'alien
+    k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = 'source-atop';
+    const g = k.createLinearGradient(S - R * 2, S - R * 2.2, S + R * 1.6, S + R * 2.2); g.addColorStop(0, 'rgba(255, 250, 240, .26)'); g.addColorStop(.45, 'rgba(255, 255, 255, 0)'); g.addColorStop(1, 'rgba(10, 0, 30, .42)');
+    k.fillStyle = g; k.fillRect(0, 0, D, D);
+    const h = k.createRadialGradient(S - R * .9, S - R * 1.1, 0, S - R * .9, S - R * 1.1, R * 1.1); h.addColorStop(0, 'rgba(255, 255, 255, .22)'); h.addColorStop(1, 'rgba(255, 255, 255, 0)'); k.fillStyle = h; k.fillRect(0, 0, D, D);
+    // contour : la silhouette poussée dans 8 directions, teintée très sombre, puis l'alien par-dessus
+    const out = mk(), q = out.getContext('2d'), w = Math.max(2.4, R * .22);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; q.drawImage(raw, Math.cos(a) * w, Math.sin(a) * w); }
+    q.globalCompositeOperation = 'source-in'; q.fillStyle = 'rgba(14, 4, 26, .9)'; q.fillRect(0, 0, D, D);
+    q.globalCompositeOperation = 'source-over'; q.drawImage(raw, 0, 0);
+    o = { c: out, S, top: an.top, face: an.face }; if (CL_BODY.size > 300) CL_BODY.clear(); CL_BODY.set(key, o); return o;
+  }
   const CL_SHORT = ['Astérie', 'Arche', 'Pique-Bec', 'Cygne', 'Rampeur', 'Perroquet', 'Brochette', 'Escargot', 'Crochet', 'Sourire', 'Reine'];
   const clSoldierSp = (b, type) => {
     const d = CLASSIC_BOSSES[b], role = CL_ROLES[type] || CL_ROLES.chaser, short = CL_SHORT[b];
@@ -12210,13 +12230,15 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const sp = it.sp, key = sp.boss + ':' + sp.j + ':' + sp.role + ':' + Math.round(it.r) + ':' + (it.invuln ? 1 : 0);
     let c = CL_SCACHE.get(key);
     if (!c) {
-      const S = Math.ceil(it.r * 5.6); c = document.createElement('canvas'); c.width = c.height = S * 2; c._s = S;
+      const S = Math.ceil(it.r * 6.4); c = document.createElement('canvas'); c.width = c.height = S * 2; c._s = S;
       const k = c.getContext('2d'), old = ctx; k.scale(2, 2); ctx = k;
       try { drawSoldierRaw({ sp, r: it.r, x: S / 2, y: S / 2, t: 1.3 + sp.boss, hitT: 0, invuln: it.invuln }, t); } finally { ctx = old; }
       if (CL_SCACHE.size > 400) CL_SCACHE.clear(); CL_SCACHE.set(key, c);
     }
     const S = c._s, a = ctx.globalAlpha; if (sp.role === 'ghost') ctx.globalAlpha = a * (.62 + .2 * Math.sin((it.t || 0) * 3));
-    ctx.drawImage(c, it.x - S / 2, it.y - S / 2, S, S); ctx.globalAlpha = a;
+    // il respire : petit gonflement et petit balancement, chacun à son rythme
+    const ph = (it.t || 0) * 3.2 + (sp.j || 0) * 1.7 + sp.boss, br = reduce ? 0 : Math.sin(ph), sx = S * (1 + br * .035), sy = S * (1 - br * .035);
+    ctx.drawImage(c, it.x - sx / 2, it.y - sy / 2 + (reduce ? 0 : Math.sin(ph * .5) * it.r * .06), sx, sy); ctx.globalAlpha = a;
   }
   // le dessin d'un mini-soldat : le corps de son boss en petit, puis l'équipement de son rôle
   function drawSoldierRaw(it, t) {
@@ -12232,7 +12254,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (role === 'vortex') { ctx.strokeStyle = A; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const rr = R * (1.25 + ((T * .8 + i / 3) % 1) * 1.1); ctx.globalAlpha = .5 * (1 - (rr / R - 1.25) / 1.1); ctx.beginPath(); ctx.arc(0, 0, rr, T * 3 + i * 2, T * 3 + i * 2 + 4); ctx.stroke(); } ctx.globalAlpha = 1; }
     if (role === 'saucer') for (const s of [-1, 1]) { metal(s * R * .8 - R * .18, -R * .15, R * .36, R * .5, 3); ctx.fillStyle = '#1a1c28'; ctx.fillRect(s * R * .8 - R * .08, R * .3, R * .16, R * .28); }
     // le corps : un alien de la famille du boss (ses couleurs, sa matière, son petit détail), avec sa forme à lui
-    { const an = drawClAlien(sp.boss, sp.j || 0, R * 1.08); ex = an.face[0]; ey = an.face[1]; top = an.top[1]; }
+    { const bs = clBodySprite(sp.boss, sp.j || 0, R * 1.22), H = bs.S / 2; ctx.drawImage(bs.c, -H, -H, bs.S, bs.S); ex = bs.face[0]; ey = bs.face[1]; top = bs.top[1]; }
     // devant le corps : l'équipement du rôle
     switch (role) {
       case 'sniper': case 'kamikaze': { // fusil pour le tireur, crête rouge pour le fonceur
@@ -12240,7 +12262,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         else { ctx.fillStyle = '#ff4f6d'; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(ex + i * R * .2 - R * .07, top + R * .12); ctx.lineTo(ex + i * R * .2, top - R * (.3 - Math.abs(i) * .07)); ctx.lineTo(ex + i * R * .2 + R * .07, top + R * .12); ctx.fill(); } }
         break; }
       case 'beam': { glow(0, R * .25, R * .45, A, .7); ctx.fillStyle = '#2a2e40'; ctx.beginPath(); ctx.arc(0, R * .25, R * .24, 0, 7); ctx.fill(); ctx.fillStyle = A; ctx.beginPath(); ctx.arc(0, R * .25, R * .15, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-R * .05, R * .2, R * .05, 0, 7); ctx.fill(); break; }
-      case 'ricochet': for (const s of [-1, 1]) { ctx.fillStyle = A; ctx.beginPath(); ctx.roundRect(s * R * 1.02 - R * .12, -R * .35, R * .24, R * .7, R * .12); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s * R * 1.02, -R * .25); ctx.lineTo(s * R * 1.02, R * .25); ctx.stroke(); } break;
+      case 'ricochet': for (const s of [-1, 1]) { ctx.globalAlpha = .75; ctx.fillStyle = A; ctx.beginPath(); ctx.roundRect(s * R * 1.02 - R * .12, -R * .35, R * .24, R * .7, R * .12); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s * R * 1.02, -R * .25); ctx.lineTo(s * R * 1.02, R * .25); ctx.stroke(); } ctx.globalAlpha = 1; break;
       case 'spiral': { ctx.save(); ctx.rotate(T * 4 * wob); ctx.strokeStyle = A; ctx.lineWidth = 2; ctx.setLineDash([R * .3, R * .2]); ctx.beginPath(); ctx.ellipse(0, 0, R * 1.25, R * .45, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); break; }
       case 'splitter': { ctx.strokeStyle = A; ctx.lineWidth = 2; ctx.shadowColor = A; ctx.shadowBlur = 6; ctx.beginPath(); ctx.moveTo(0, -R * .9); for (let i = 1; i <= 6; i++) ctx.lineTo((i % 2 ? 1 : -1) * R * .12, -R * .9 + i * R * .3); ctx.stroke(); ctx.shadowBlur = 0; break; }
       case 'web': { ctx.strokeStyle = 'rgba(230, 255, 208, .7)'; ctx.lineWidth = 1; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * R * .15, R * .8); ctx.lineTo(i * R * .4, R * 1.5); ctx.stroke(); } ctx.fillStyle = '#e6ffd0'; ctx.beginPath(); ctx.arc(0, R * .85, R * .14, 0, 7); ctx.fill(); break; }
