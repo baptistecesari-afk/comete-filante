@@ -11997,23 +11997,150 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ['chaser', 'dark', 'vortex', 'ghost', 'spore', 'kamikaze', 'spiral'],          // Grand Sourire : il avale la lumière
     ['chaser', 'healer', 'nest', 'spiral', 'dark', 'frost', 'shell'],              // Reine des Perles : sa cour la protège
   ];
-  // cadrage de chaque boss en petit : centre et taille du dessin, place de l'œil et du haut de la tête
-  const CL_SFIT = [
-    [-1, -5, 47, 47, 0, -4, -50], [-10, -13, 47, 49, 14, -52, -64], [0, -1, 52, 52, 0, -47, -53], [-16, -3, 48, 60, 15, -55, -64],
-    [8, 7, 58, 43, -3, -15, -34], [-6, -6, 41, 53, -15, -29, -58], [7, -1, 57, 50, 0, -33, -50], [-2, -12, 38, 58, 15, -55, -70],
-    [10, -2, 44, 75, -2, -28, -46], [5, -4, 57, 68, 0, -55, -64], [1, 6, 70, 104, 0, -45, -72],
+  // famille de chaque boss : ses couleurs (principale, foncée, accent) et son petit détail, que ses 7 aliens reprennent
+  const CL_FAM = [
+    ['#b06bff', '#6a34c8', '#ff9ad8', 'stars'], ['#3fc0a0', '#21806e', '#a070ff', 'fur'], ['#ff5f9e', '#b8306c', '#ffc890', 'beak'],
+    ['#5fa8e0', '#2f5f9c', '#ff6aa8', 'stripes'], ['#ffb83a', '#c27c14', '#7a3fd0', 'holes'], ['#e8502a', '#9e2a12', '#3f86d8', 'feathers'],
+    ['#f2c230', '#b48416', '#3a9a5a', 'beads'], ['#9a5ae0', '#5e2fa0', '#26b0a0', 'spiral'], ['#d86bff', '#8a2fc8', '#ff5a8a', 'hooks'],
+    ['#e07aff', '#9a38c8', '#7affe0', 'stalks'], ['#ff6ad5', '#b8309a', '#ffd88a', 'pearls'],
   ];
+  // 12 formes d'aliens ; chaque boss en prend 7 différentes, dans un ordre à lui
+  const CL_FORMS = ['Pieuvre', 'Crabe', 'Chauve-souris', 'Ver', 'Méduse', 'Mante', 'Scarabée', 'Cyclope', 'Raie', 'Oursin', 'Champignon', 'Dragon'];
+  const clForm = (b, j) => (j * 5 + b * 7) % 12;
+  function drawClAlien(b, j, R) {
+    const fam = CL_FAM[b], mat = b < 5 ? 'felt' : b < 8 ? 'wood' : 'gloss', seed = b * 31 + j * 7 + 3;
+    const col = mixHex(fam[0], [fam[0], fam[1], fam[2], '#ffffff', fam[1], fam[2], fam[0]][j], [0, .35, .22, .18, .55, .35, .1][j]);
+    const dk = mixHex(col, fam[1], .5), ac = fam[2], form = clForm(b, j), m0 = { blink: 0, hurt: 0, rage: 0, power: 0 };
+    const fill = (path, c, fx, fy, r) => {
+      if (mat === 'wood') woodFill(path, c, r, seed, fx, fy);
+      else if (mat === 'gloss') glossFill(path, mixHex(c, '#ffffff', .15), mixHex(c, '#2a0050', .35), r, fx, fy, null);
+      else feltFill(path, mixHex(c, '#ffffff', .1), mixHex(c, '#100018', .4), r, seed, fx, fy);
+    };
+    const lim = (x0, y0, cx, cy, x1, y1, w0, w1, c = dk) => limb(x0, y0, cx, cy, x1, y1, w0, w1, c, mat, seed);
+    const ellP = (x, y, rx, ry, rot = 0) => () => ctx.ellipse(x, y, rx, ry, rot, 0, 7);
+    const fe = { x: player.x, y: player.y - 600 }; // les yeux regardent vers le bas, vers la fusée
+    const eye = (x, y, r, skin = col, side = 1) => { realEye(fe, x, y, r); eyeLid(x, y, r, skin, m0, side); };
+    const eyes = (x, y, n, r, gap) => { for (let i = 0; i < n; i++) { const ox = (i - (n - 1) / 2) * gap; eye(x + ox, y - (n > 2 && i !== (n - 1) / 2 ? -r * .3 : 0), r, col, ox < 0 ? -1 : 1); } };
+    const mouth = (x, y, w, h, n = 5) => { const p = () => { ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y + h * 2.2, x + w, y); ctx.quadraticCurveTo(x, y + h * .4, x - w, y); }; mouthIn(p, x, y + h * .7, w, h, { drool: false }); teethRow(x - w * .8, x + w * .8, y + h * .2, n, h * .7, false, '#fff6e6', seed); };
+    let top = [0, -R], face = [0, -R * .2], body = [0, R * .2], side = [R * .7, 0];
+    switch (form) {
+      case 0: { // pieuvre : grosse tête ronde et 5 tentacules qui ondulent
+        for (let i = 0; i < 5; i++) { const x = (i - 2) * R * .28; lim(x, R * .15, x + (i - 2) * R * .25 + R * .2, R * .75, x + (i - 2) * R * .4 - R * .1, R * 1.25, R * .26, R * .05); }
+        fill(ellP(0, -R * .2, R * .78, R * .72), col, 0, -R * .2, R * .8);
+        eyes(0, -R * .3, 2, R * .2, R * .42); mouth(0, R * .1, R * .25, R * .09, 4); top = [0, -R * .92]; face = [0, -R * .3]; body = [0, -R * .05]; break; }
+      case 1: { // crabe : carapace large, deux pinces, six pattes, yeux au bout de tiges
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 3; i++) lim(s * R * .45, R * .2 + i * R * .1, s * R * (1 + i * .05), R * (.1 + i * .2), s * R * (1.2 - i * .05), R * (.75 + i * .2), R * .13, R * .04);
+          lim(s * R * .5, -R * .05, s * R * 1.05, -R * .2, s * R * .95, -R * .62, R * .17, R * .12);
+          fill(() => { ctx.moveTo(s * R * .95, -R * .5); ctx.ellipse(s * R * .95, -R * .78, R * .28, R * .22, 0, Math.PI * .6, Math.PI * 2.4); ctx.lineTo(s * R * .95, -R * .78); ctx.closePath(); }, col, s * R * .95, -R * .78, R * .3);
+          lim(s * R * .18, -R * .2, s * R * .2, -R * .5, s * R * .28, -R * .72, R * .08, R * .06);
+        }
+        fill(ellP(0, R * .12, R * .82, R * .55), col, 0, R * .1, R * .85);
+        eye(-R * .28, -R * .78, R * .15, col, -1); eye(R * .28, -R * .78, R * .15, col, 1); mouth(0, R * .22, R * .28, R * .1, 5);
+        top = [0, -R * .55]; face = [0, -R * .05]; body = [0, R * .2]; side = [R * .6, R * .1]; break; }
+      case 2: { // chauve-souris : grandes ailes en membrane, oreilles pointues, crocs
+        for (const s of [-1, 1]) {
+          const w = () => { ctx.moveTo(s * R * .3, -R * .2); ctx.quadraticCurveTo(s * R * .9, -R * .9, s * R * 1.4, -R * .45); ctx.quadraticCurveTo(s * R * 1.2, R * .05, s * R * 1.05, R * .25); ctx.quadraticCurveTo(s * R * .85, 0, s * R * .7, R * .3); ctx.quadraticCurveTo(s * R * .5, R * .05, s * R * .3, R * .3); ctx.closePath(); };
+          fill(w, dk, s * R * .8, -R * .2, R * .7);
+          ctx.strokeStyle = 'rgba(0, 0, 0, .3)'; ctx.lineWidth = 1; ctx.beginPath(); for (const p of [[1.05, .25], [.7, .3]]) { ctx.moveTo(s * R * .35, -R * .15); ctx.lineTo(s * R * p[0], R * p[1]); } ctx.stroke();
+          fill(() => { ctx.moveTo(s * R * .12, -R * .5); ctx.lineTo(s * R * .42, -R * 1.02); ctx.lineTo(s * R * .45, -R * .38); ctx.closePath(); }, col, s * R * .3, -R * .6, R * .3);
+        }
+        fill(ellP(0, -R * .05, R * .5, R * .6), col, 0, -R * .05, R * .6);
+        eyes(0, -R * .22, 2, R * .16, R * .36); mouth(0, R * .12, R * .2, R * .09, 4);
+        top = [0, -R * .9]; face = [0, -R * .22]; body = [0, R * .25]; side = [R * .4, 0]; break; }
+      case 3: { // ver : corps en anneaux qui serpente, grosse bouche ronde pleine de dents
+        for (let i = 5; i >= 1; i--) { const u = i / 5, x = Math.sin(u * 3.2) * R * .45 + R * .1, y = -R * .4 + u * R * 1.5, r = R * (.5 - u * .28); fill(ellP(x, y, r, r * .9), i % 2 ? col : dk, x, y, r); }
+        fill(ellP(-R * .05, -R * .45, R * .58, R * .55), col, -R * .05, -R * .45, R * .6);
+        const p = ellP(-R * .05, -R * .3, R * .34, R * .24); mouthIn(p, -R * .05, -R * .3, R * .34, R * .24, { drool: false });
+        teethRow(-R * .32, R * .22, -R * .48, 6, R * .14, false, '#fff6e6', seed); teethRow(-R * .3, R * .2, -R * .1, 5, R * .12, true, '#fff6e6', seed + 3);
+        eye(-R * .05, -R * .78, R * .14);
+        top = [-R * .05, -R * 1.02]; face = [-R * .05, -R * .6]; body = [R * .2, R * .4]; side = [R * .5, R * .3]; break; }
+      case 4: { // méduse : dôme bordé de festons, longs filaments, un seul grand œil
+        ctx.strokeStyle = mixHex(col, '#ffffff', .3); ctx.globalAlpha = .7; ctx.lineWidth = 1.2;
+        for (let i = 0; i < 7; i++) { const x = (i - 3) * R * .2; ctx.beginPath(); ctx.moveTo(x, R * .1); ctx.bezierCurveTo(x + R * .2, R * .5, x - R * .2, R * .85, x + R * .1, R * 1.3); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+        for (const s of [-1, 1]) lim(s * R * .25, R * .1, s * R * .45, R * .6, s * R * .2, R * 1.15, R * .14, R * .03, ac);
+        fill(() => { ctx.moveTo(-R * .9, R * .12); ctx.bezierCurveTo(-R * .9, -R * .95, R * .9, -R * .95, R * .9, R * .12); for (let i = 5; i >= 0; i--) ctx.quadraticCurveTo(-R * .9 + (i + .5) * R * .3, R * .32, -R * .9 + i * R * .3, R * .12); ctx.closePath(); }, col, 0, -R * .25, R * .9);
+        eye(0, -R * .28, R * .3); mouth(0, R * .02, R * .16, R * .06, 3);
+        top = [0, -R * .75]; face = [0, -R * .28]; body = [0, -R * .1]; side = [R * .6, -R * .2]; break; }
+      case 5: { // mante : longue silhouette, bras en faux, antennes et gros yeux
+        fill(ellP(R * .3, R * .5, R * .32, R * .62, -.5), dk, R * .3, R * .5, R * .6);
+        for (const s of [-1, 1]) { lim(0, R * .25, s * R * .7, R * .4, s * R * .85, R * 1.05, R * .08, R * .03); lim(0, -R * .1, s * R * .55, -R * .05, s * R * .55, -R * .55, R * .12, R * .08); lim(s * R * .55, -R * .55, s * R * .35, -R * .3, s * R * .3, -R * .05, R * .09, R * .03, ac); }
+        lim(0, R * .35, R * .02, 0, -R * .05, -R * .4, R * .3, R * .22, col);
+        fill(() => { ctx.moveTo(-R * .45, -R * .7); ctx.quadraticCurveTo(-R * .05, -R * .95, R * .35, -R * .7); ctx.lineTo(-R * .05, -R * .25); ctx.closePath(); }, col, -R * .05, -R * .6, R * .4);
+        ctx.strokeStyle = dk; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-R * .15, -R * .85); ctx.quadraticCurveTo(-R * .4, -R * 1.25, -R * .7, -R * 1.2); ctx.moveTo(R * .05, -R * .85); ctx.quadraticCurveTo(R * .3, -R * 1.25, R * .6, -R * 1.22); ctx.stroke();
+        eye(-R * .3, -R * .66, R * .15, col, -1); eye(R * .2, -R * .66, R * .15, col, 1); mouth(-R * .05, -R * .45, R * .1, R * .05, 3);
+        top = [-R * .05, -R * .9]; face = [-R * .05, -R * .6]; body = [R * .25, R * .45]; side = [R * .5, R * .5]; break; }
+      case 6: { // scarabée : carapace ronde fendue, grande corne, petites pattes
+        for (const s of [-1, 1]) for (let i = 0; i < 3; i++) lim(s * R * .45, -R * .1 + i * R * .35, s * R * .85, -R * .2 + i * R * .4, s * R * 1, R * (.1 + i * .45), R * .1, R * .04);
+        fill(ellP(0, R * .2, R * .72, R * .82), col, 0, R * .1, R * .85);
+        ctx.strokeStyle = 'rgba(20, 0, 20, .55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -R * .4); ctx.lineTo(0, R * 1); ctx.stroke();
+        lim(0, -R * .5, -R * .05, -R * 1.05, R * .25, -R * 1.3, R * .3, R * .04, ac);
+        fill(ellP(0, -R * .5, R * .4, R * .28), dk, 0, -R * .5, R * .4);
+        eye(-R * .2, -R * .52, R * .12, dk, -1); eye(R * .2, -R * .52, R * .12, dk, 1);
+        top = [-R * .35, -R * .85]; face = [0, -R * .5]; body = [-R * .35, R * .3]; side = [R * .5, R * .3]; break; }
+      case 7: { // cyclope : gros corps trapu, un œil énorme, cornes et grande bouche
+        for (const s of [-1, 1]) { lim(s * R * .55, 0, s * R * 1, R * .15, s * R * .95, R * .6, R * .22, R * .14); ellS(s * R * .35, R * .95, R * .22, R * .12, dk); lim(s * R * .3, -R * .6, s * R * .45, -R * .9, s * R * .62, -R * .95, R * .14, R * .03, ac); }
+        fill(() => { ctx.moveTo(-R * .45, -R * .7); ctx.quadraticCurveTo(0, -R * .95, R * .45, -R * .7); ctx.quadraticCurveTo(R * .8, R * .1, R * .55, R * .85); ctx.quadraticCurveTo(0, R * 1.05, -R * .55, R * .85); ctx.quadraticCurveTo(-R * .8, R * .1, -R * .45, -R * .7); ctx.closePath(); }, col, 0, 0, R * .9);
+        eye(0, -R * .3, R * .34); mouth(0, R * .3, R * .38, R * .12, 6);
+        top = [0, -R * .95]; face = [0, -R * .3]; body = [0, R * .6]; side = [R * .6, R * .3]; break; }
+      case 8: { // raie : grandes ailes plates, longue queue, yeux sur le dessus
+        lim(0, R * .4, R * .25, R * .9, -R * .1, R * 1.35, R * .14, R * .02, dk);
+        fill(() => { ctx.moveTo(0, -R * .7); ctx.quadraticCurveTo(R * .5, -R * .55, R * 1.35, R * .05); ctx.quadraticCurveTo(R * .6, R * .15, 0, R * .6); ctx.quadraticCurveTo(-R * .6, R * .15, -R * 1.35, R * .05); ctx.quadraticCurveTo(-R * .5, -R * .55, 0, -R * .7); ctx.closePath(); }, col, 0, -R * .05, R * 1);
+        for (const s of [-1, 1]) { ctx.fillStyle = 'rgba(0, 0, 0, .18)'; ctx.beginPath(); ctx.ellipse(s * R * .7, R * .05, R * .3, R * .08, s * .25, 0, 7); ctx.fill(); }
+        eyes(0, -R * .3, 2, R * .14, R * .4); mouth(0, R * .05, R * .18, R * .06, 4);
+        top = [0, -R * .62]; face = [0, -R * .3]; body = [0, R * .15]; side = [R * .9, R * .05]; break; }
+      case 9: { // oursin : boule hérissée de piquants, trois yeux
+        for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + .1; lim(Math.cos(a) * R * .6, Math.sin(a) * R * .6, Math.cos(a) * R * .95, Math.sin(a) * R * .95, Math.cos(a) * R * 1.3, Math.sin(a) * R * 1.3, R * .16, R * .02, i % 2 ? dk : ac); }
+        fill(ellP(0, 0, R * .78, R * .75), col, 0, 0, R * .8);
+        eyes(0, -R * .2, 3, R * .14, R * .32); mouth(0, R * .22, R * .25, R * .09, 5);
+        top = [0, -R * .75]; face = [0, -R * .2]; body = [0, R * .3]; side = [R * .6, 0]; break; }
+      case 10: { // champignon : chapeau à pois, pied qui sert de corps, visage sur le pied
+        for (const s of [-1, 1]) lim(s * R * .3, R * .3, s * R * .65, R * .45, s * R * .7, R * .85, R * .14, R * .07, dk);
+        fill(() => ctx.roundRect(-R * .38, -R * .15, R * .76, R * 1.1, R * .3), mixHex(col, '#fff0e0', .35), 0, R * .35, R * .6);
+        fill(() => { ctx.moveTo(-R * 1.05, -R * .1); ctx.bezierCurveTo(-R * 1, -R * 1.05, R * 1, -R * 1.05, R * 1.05, -R * .1); ctx.quadraticCurveTo(0, R * .08, -R * 1.05, -R * .1); ctx.closePath(); }, col, 0, -R * .45, R * 1);
+        for (let i = 0; i < 5; i++) ellS(-R * .6 + i * R * .3, -R * (.45 + (i % 2) * .2), R * .1, R * .08, ac);
+        eyes(0, R * .2, 2, R * .13, R * .3); mouth(0, R * .45, R * .18, R * .07, 4);
+        top = [0, -R * .82]; face = [0, R * .2]; body = [0, R * .5]; side = [R * .75, -R * .3]; break; }
+      default: { // dragon : long cou, tête à crête, mâchoire grande ouverte
+        lim(R * .45, R * 1.15, R * .5, R * .35, R * .05, -R * .15, R * .55, R * .38, col);
+        for (let i = 0; i < 4; i++) fill(() => { const x = -R * .3 + i * R * .2; ctx.moveTo(x, -R * .62); ctx.lineTo(x + R * .12, -R * (1 + (i % 2) * .15)); ctx.lineTo(x + R * .18, -R * .55); ctx.closePath(); }, ac, 0, -R * .8, R * .3);
+        fill(() => { ctx.moveTo(-R * .75, -R * .1); ctx.lineTo(R * .3, -R * .02); ctx.lineTo(R * .25, R * .3); ctx.quadraticCurveTo(-R * .3, R * .4, -R * .65, R * .2); ctx.closePath(); }, dk, -R * .2, R * .15, R * .5);
+        fill(ellP(-R * .1, -R * .35, R * .62, R * .36, -.12), col, -R * .1, -R * .35, R * .6);
+        const mp = () => { ctx.moveTo(-R * .72, -R * .2); ctx.lineTo(R * .2, -R * .08); ctx.lineTo(-R * .6, R * .15); ctx.closePath(); }; mouthIn(mp, -R * .3, -R * .05, R * .4, R * .14, { drool: false });
+        teethRow(-R * .66, R * .05, -R * .18, 5, R * .1, false, '#fff6e6', seed); teethRow(-R * .58, R * .02, R * .1, 4, R * .09, true, '#fff6e6', seed + 2);
+        eye(R * .08, -R * .45, R * .14);
+        top = [-R * .05, -R * .9]; face = [R * .05, -R * .45]; body = [R * .35, R * .65]; side = [R * .55, R * .4]; break; }
+    }
+    // le petit détail du boss, porté par chacun de ses aliens
+    const [tx, ty] = top, [bx, by] = body, [sx, sy] = side;
+    switch (fam[3]) {
+      case 'stars': for (const [x, y, r] of [[bx - R * .25, by, R * .13], [bx + R * .25, by + R * .1, R * .1], [tx, ty - R * .05, R * .16]]) { ctx.fillStyle = ac; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.fill(); } break;
+      case 'fur': ctx.strokeStyle = mixHex(col, '#ffffff', .25); ctx.lineWidth = 1.2; ctx.beginPath(); for (let i = 0; i < 7; i++) { const x = tx + (i - 3) * R * .07; ctx.moveTo(x, ty + R * .08); ctx.quadraticCurveTo(x + R * .06, ty - R * .1, x + (i - 3) * R * .04, ty - R * .2); } ctx.stroke(); lim(tx, ty, tx + R * .2, ty - R * .25, tx + R * .3, ty - R * .4, R * .06, R * .04, ac); ellS(tx + R * .3, ty - R * .45, R * .1, R * .1, ac); break;
+      case 'beak': { const [fx, fy] = face; ctx.fillStyle = lgr(fx, fy, fx, fy + R * .3, [[0, ac], [1, mixHex(ac, '#8a3a10', .5)]]); ctx.beginPath(); ctx.moveTo(fx - R * .1, fy + R * .1); ctx.lineTo(fx + R * .1, fy + R * .1); ctx.lineTo(fx, fy + R * .32); ctx.closePath(); ctx.fill(); ctx.fillStyle = ac; ctx.beginPath(); ctx.moveTo(tx - R * .08, ty + R * .05); ctx.lineTo(tx + R * .02, ty - R * .3); ctx.lineTo(tx + R * .1, ty + R * .05); ctx.fill(); break; }
+      case 'stripes': ctx.strokeStyle = ac; ctx.globalAlpha = .75; ctx.lineWidth = R * .07; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = -1; i <= 1; i++) { ctx.moveTo(bx - R * .25 + i * R * .2, by - R * .18); ctx.lineTo(bx - R * .1 + i * R * .2, by + R * .16); } ctx.stroke(); ctx.globalAlpha = 1; break;
+      case 'holes': for (const [x, y, r] of [[bx - R * .2, by, R * .08], [bx + R * .18, by + R * .1, R * .06], [bx, by - R * .2, R * .05], [sx, sy, R * .07]]) { ctx.fillStyle = 'rgba(90, 40, 0, .55)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255, 230, 160, .45)'; ctx.beginPath(); ctx.arc(x - r * .2, y - r * .3, r * .5, Math.PI, 0); ctx.fill(); } break;
+      case 'feathers': for (let i = 0; i < 3; i++) lim(sx, sy, sx + R * .25, sy - R * .1 + i * R * .12, sx + R * .45, sy - R * .25 + i * R * .2, R * .14, R * .03, i === 1 ? mixHex(ac, '#ffffff', .25) : ac); break;
+      case 'beads': for (let i = 0; i < 4; i++) pearl(tx + R * (.12 + i * .14), ty - R * (.05 + Math.sin(i * .9) * .12), R * .08, ['#3f86d8', '#3a9a5a', '#e8502a', '#ffe08a'][i]); break;
+      case 'spiral': { const g = rgr(sx, sy, 1, R * .32, [[0, mixHex(ac, '#ffffff', .3)], [1, mixHex(ac, '#0a3030', .4)]]); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, R * .3, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0, 40, 40, .6)'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let a = 0; a < 12; a += .3) ctx.lineTo(sx + Math.cos(a) * a * R * .024, sy + Math.sin(a) * a * R * .024); ctx.stroke(); break; }
+      case 'hooks': for (const s of [-1, 1]) { ctx.strokeStyle = ac; ctx.shadowColor = ac; ctx.shadowBlur = 5; ctx.lineWidth = R * .07; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tx + s * R * .12, ty + R * .08); ctx.quadraticCurveTo(tx + s * R * .2, ty - R * .35, tx + s * R * .38, ty - R * .3); ctx.arc(tx + s * R * .38, ty - R * .22, R * .08, -Math.PI / 2, Math.PI * (s > 0 ? .6 : -1.6), s < 0); ctx.stroke(); ctx.shadowBlur = 0; } break;
+      case 'stalks': for (let i = -1; i <= 1; i++) { ctx.strokeStyle = col; ctx.lineWidth = R * .05; ctx.beginPath(); ctx.moveTo(tx + i * R * .12, ty + R * .05); ctx.lineTo(tx + i * R * .25, ty - R * .3); ctx.stroke(); eye(tx + i * R * .25, ty - R * .35, R * .08); } break;
+      case 'pearls': for (let i = -2; i <= 2; i++) pearl(tx + i * R * .14, ty - R * (.02 + (2 - Math.abs(i)) * .05), R * .075, i ? ac : '#ffffff'); break;
+    }
+    return { top, face };
+  }
   const CL_SHORT = ['Astérie', 'Arche', 'Pique-Bec', 'Cygne', 'Rampeur', 'Perroquet', 'Brochette', 'Escargot', 'Crochet', 'Sourire', 'Reine'];
   const clSoldierSp = (b, type) => {
     const d = CLASSIC_BOSSES[b], role = CL_ROLES[type] || CL_ROLES.chaser, short = CL_SHORT[b];
-    return { name: `${role[0]} ${short}`, power: role[1], col: d.col, acc: role[2], body: 'soldier', boss: b, role: type };
+    const j = Math.max(0, CL_SOLDIERS[b].indexOf(type)), form = CL_FORMS[clForm(b, j)];
+    return { name: `${form} ${role[0].toLowerCase()}`, power: role[1], col: CL_FAM[b][0], acc: role[2], body: 'soldier', boss: b, j, role: type };
   };
   // l'alien d'un rôle donné, pour l'étape en cours (les petits qui sortent d'un œuf ou d'un jumeau ressemblent aussi au boss)
   const clStageBoss = () => Math.min(CLASSIC_BOSSES.length - 1, clStage(level));
   // un mini-soldat est dessiné une seule fois par taille, puis gardé en image : le jeu reste fluide même avec beaucoup d'aliens
   const CL_SCACHE = new Map();
   function drawSoldier(it, t) {
-    const sp = it.sp, key = sp.boss + ':' + sp.role + ':' + Math.round(it.r) + ':' + (it.invuln ? 1 : 0);
+    const sp = it.sp, key = sp.boss + ':' + sp.j + ':' + sp.role + ':' + Math.round(it.r) + ':' + (it.invuln ? 1 : 0);
     let c = CL_SCACHE.get(key);
     if (!c) {
       const S = Math.ceil(it.r * 5.6); c = document.createElement('canvas'); c.width = c.height = S * 2; c._s = S;
@@ -12026,9 +12153,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // le dessin d'un mini-soldat : le corps de son boss en petit, puis l'équipement de son rôle
   function drawSoldierRaw(it, t) {
-    const sp = it.sp, d = CLASSIC_BOSSES[sp.boss], R = it.r, T = (it.t || 0), A = sp.acc, role = sp.role, wob = reduce ? 0 : 1;
-    const F = CL_SFIT[sp.boss], k = Math.min(1.7 * R / F[2], 1.85 * R / F[3]) * (role === 'chaser' ? .92 : 1);
-    const ex = (F[4] - F[0]) * k, ey = (F[5] - F[1]) * k, top = (F[6] - F[1]) * k; // œil et haut de la tête, en petit
+    const sp = it.sp, R = it.r, T = (it.t || 0), A = sp.acc, role = sp.role, wob = reduce ? 0 : 1;
+    let ex = 0, ey = -R * .3, top = -R; // visage et haut de la tête (donnés par la forme de l'alien)
     const metal = (x, y, w, h, r = 2) => { const g = ctx.createLinearGradient(x, y, x, y + h); g.addColorStop(0, '#c8d0e8'); g.addColorStop(.5, '#6a7290'); g.addColorStop(1, '#2a2e40'); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
     const glow = (x, y, r, c, a = 1) => { ctx.globalAlpha = a; ctx.drawImage(softSprite(c), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; };
     ctx.save(); ctx.translate(it.x, it.y);
@@ -12038,21 +12164,11 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (role === 'dark') { const g = ctx.createRadialGradient(0, 0, R * .5, 0, 0, R * 1.9); g.addColorStop(0, 'rgba(20, 0, 40, .7)'); g.addColorStop(1, 'rgba(20, 0, 40, 0)'); ctx.fillStyle = g; ctx.fillRect(-R * 2, -R * 2, R * 4, R * 4); }
     if (role === 'vortex') { ctx.strokeStyle = A; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const rr = R * (1.25 + ((T * .8 + i / 3) % 1) * 1.1); ctx.globalAlpha = .5 * (1 - (rr / R - 1.25) / 1.1); ctx.beginPath(); ctx.arc(0, 0, rr, T * 3 + i * 2, T * 3 + i * 2 + 4); ctx.stroke(); } ctx.globalAlpha = 1; }
     if (role === 'saucer') for (const s of [-1, 1]) { metal(s * R * .8 - R * .18, -R * .15, R * .36, R * .5, 3); ctx.fillStyle = '#1a1c28'; ctx.fillRect(s * R * .8 - R * .08, R * .3, R * .16, R * .28); }
-    // le corps : le boss en petit (sa matière, ses couleurs, son visage et ses expressions)
-    const fb = { def: d, x: 0, y: 0, r: d.r, t: T + sp.boss, idx: sp.boss, hp: 1, maxHp: 1, spin: 0, alpha: 1, hitT: it.hitT || 0, mini: true };
-    ctx.save(); ctx.scale(k, k); ctx.translate(-F[0], -F[1]); try { d.draw(fb, t, wob); } catch (e) { } ctx.restore();
-    ctx.globalAlpha = 1;
+    // le corps : un alien de la famille du boss (ses couleurs, sa matière, son petit détail), avec sa forme à lui
+    { const an = drawClAlien(sp.boss, sp.j || 0, R * 1.08); ex = an.face[0]; ey = an.face[1]; top = an.top[1]; }
     // devant le corps : l'équipement du rôle
     switch (role) {
-      case 'chaser': { // casque d'éclaireur avec antenne qui clignote
-        const hy = top + R * .22, g = ctx.createLinearGradient(0, hy - R * .3, 0, hy); g.addColorStop(0, '#aeb8d8'); g.addColorStop(1, '#3a4060');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(ex, hy, R * .46, R * .3, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#2a2e40'; ctx.fillRect(ex - R * .52, hy - R * .03, R * 1.04, R * .08);
-        ctx.strokeStyle = 'rgba(255, 255, 255, .7)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.ellipse(ex, hy - R * .02, R * .36, R * .2, 0, Math.PI * 1.15, Math.PI * 1.55); ctx.stroke();
-        ctx.strokeStyle = '#8a92b0'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex + R * .2, hy - R * .25); ctx.lineTo(ex + R * .36, hy - R * .62); ctx.stroke();
-        glow(ex + R * .36, hy - R * .65, R * .2, A, .5 + .5 * Math.sin(T * 8)); break; }
-      case 'sniper': case 'kamikaze': { // visière (rouge pour le fonceur) ; fusil pour le tireur
-        ctx.fillStyle = role === 'sniper' ? 'rgba(79, 224, 200, .55)' : 'rgba(255, 60, 90, .6)'; ctx.beginPath(); ctx.roundRect(ex - R * .5, ey - R * .14, R, R * .28, R * .13); ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, .75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex - R * .38, ey - R * .08); ctx.lineTo(ex - R * .02, ey - R * .08); ctx.stroke();
+      case 'sniper': case 'kamikaze': { // fusil pour le tireur, crête rouge pour le fonceur
         if (role === 'sniper') { ctx.save(); ctx.translate(R * .7, R * .1); ctx.rotate(1.2); metal(-R * .08, -R * .2, R * .16, R * 1.2, 2); ctx.fillStyle = A; ctx.fillRect(-R * .05, R * .9, R * .1, R * .12); ctx.restore(); }
         else { ctx.fillStyle = '#ff4f6d'; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(ex + i * R * .2 - R * .07, top + R * .12); ctx.lineTo(ex + i * R * .2, top - R * (.3 - Math.abs(i) * .07)); ctx.lineTo(ex + i * R * .2 + R * .07, top + R * .12); ctx.fill(); } }
         break; }
@@ -12069,8 +12185,6 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       case 'stalactite': { ctx.fillStyle = 'rgba(200, 240, 255, .85)'; for (let i = -2; i <= 2; i++) { const h = R * (.5 + (i % 2 ? .15 : 0)); ctx.beginPath(); ctx.moveTo(i * R * .22 - R * .07, R * .8); ctx.lineTo(i * R * .22, R * .8 + h); ctx.lineTo(i * R * .22 + R * .07, R * .8); ctx.fill(); } break; }
       case 'lava': { ctx.strokeStyle = '#ff7b2a'; ctx.lineWidth = 1.6; ctx.shadowColor = '#ff5a1a'; ctx.shadowBlur = 6; for (let i = 0; i < 4; i++) { const a = i * 1.6 + .3; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * .2, Math.sin(a) * R * .2); ctx.lineTo(Math.cos(a + .3) * R * .55, Math.sin(a + .3) * R * .55); ctx.lineTo(Math.cos(a) * R * .8, Math.sin(a) * R * .8); ctx.stroke(); } ctx.shadowBlur = 0; break; }
       case 'spore': { for (let i = -2; i <= 2; i++) { ctx.fillStyle = i % 2 ? '#7adf4a' : '#9dff6b'; ctx.beginPath(); ctx.arc(ex + i * R * .24, top + R * .05 - (2 - Math.abs(i)) * R * .06, R * .12, 0, 7); ctx.fill(); } for (let i = 0; i < 4; i++) glow(ex + Math.sin(T * 2 + i * 1.7) * R * .8, top - R * (.2 + ((T * .4 + i / 4) % 1) * .6), R * .1, '#c8ff9a', .7); break; }
-      case 'saucer': case 'bomber': case 'flame': case 'dark': case 'vortex': case 'ghost': default: { // insigne sur la poitrine
-        ctx.fillStyle = A; ctx.beginPath(); ctx.moveTo(0, R * .38); ctx.lineTo(R * .14, R * .55); ctx.lineTo(0, R * .72); ctx.lineTo(-R * .14, R * .55); ctx.closePath(); ctx.fill(); break; }
     }
     ctx.restore();
   }
