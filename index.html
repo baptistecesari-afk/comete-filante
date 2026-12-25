@@ -7343,7 +7343,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     player = { x: W * (duo ? .38 : .5), y: H * .72, r: 12, vx: 0, vy: 0, tilt: 0, hurt: 0 };
     sayLeft = 0; talkQ = []; talkAt = 0; smokes = []; sayAt = 0;
     for (const id of ['sayBubble', 'talk']) { const el = document.getElementById(id); if (el) el.hidden = true; }
-    items = []; parts = []; pops = []; shots = []; ebullets = []; boss = null; run = { perfect: 0, bossHit: false, clean: true, nextLife: 2500, credited: 0, bestBefore: best, lives: 0, bosses: 0, scored: 0, noPow: true, bossPow: false, bossT0: 0, streak: 0, secrets: [] }; runTrophies = []; defiRun = 0; defiRunWon = null; secretAt = null; bonusT = 0; bh = null; zaps = []; bossCount = 0; sector = 0; world = startWorld; bossInWorld = 0; cycle = 0; storyAt = 0; clacAt = 0; bordAt = 0; zooAt = 0; pet = { x: player.x - 46, y: player.y + 10, fireT: 1, guardT: 0, abilT: 0 }; cineT = 0; lvT = 0; newSector = false; fireT = 0; clEndAt = 0;
+    items = []; parts = []; pops = []; shots = []; ebullets = []; boss = null; run = { perfect: 0, bossHit: false, clean: true, nextLife: 2500, credited: 0, bestBefore: best, lives: 0, bosses: 0, scored: 0, noPow: true, bossPow: false, bossT0: 0, streak: 0, secrets: [] }; runTrophies = []; defiRun = 0; defiRunWon = null; secretAt = null; bonusT = 0; bh = null; zaps = []; bossCount = 0; sector = 0; world = startWorld; bossInWorld = 0; cycle = 0; storyAt = 0; clacAt = 0; bordAt = 0; zooAt = 0; pet = { x: player.x - 46, y: player.y + 10, fireT: 1, guardT: 0, abilT: 0 }; cineT = 0; lvT = 0; newSector = false; fireT = 0; clEndAt = 0; clPortal = null;
     equipLoadout();
     // la 2e fusée a le même pistolet que la 1re, avec son propre chargeur
     p2 = duo && (netRole !== 'host' || netPeer) ? { x: W * .62, y: H * .72, r: 12, vx: 0, vy: 0, tilt: 0, hurt: 0, chill: 0, fireT: 0, ammo: gun.mag, reload: 0, lives: maxLives() } : null;
@@ -7404,7 +7404,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   };
   // la fusée est-elle protégée (bouclier, pouvoir, clignotement après un coup) ?
   // une fusée protégée (bouclier, juste touchée, ou son propre pouvoir qui la rend invincible)
-  const playerSafe = (pl = player) => { const pw = powOf(pl); return shield > 0 || pl.hurt > 0 || (pw.active > 0 && ['hyper', 'supernova', 'miroir', 'voile'].includes(pw.def.id)); };
+  const playerSafe = (pl = player) => { const pw = powOf(pl); return shield > 0 || pl.hurt > 0 || (clPortal && performance.now() - clPortal.t < CL_PORTAL_MS * .8) || (pw.active > 0 && ['hyper', 'supernova', 'miroir', 'voile'].includes(pw.def.id)); };
   function bossTier(it) { return Math.min(2, (it.idx || 0) / 9 + world * .3 + cycle * .3); }
   function sigCooldown(it) { return Math.max(5.5, 12 - (it.idx || 0) * .5 - world * .7); }
   function startSig(it) {
@@ -15681,6 +15681,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         else if ((level - 1) % 5 === 0) {
           const st = clStage(level);
           levelFx.name = `Étape ${st + 1} · ${CL_STAGES[st]}`;
+          // après un boss, un portail s'ouvre et nous emmène dans une autre galaxie (le titre apparaît à l'arrivée)
+          if (level > 1) {
+            clPortal = { t: performance.now(), st, prev: clStage(level - 1) }; levelFx.t += CL_PORTAL_MS * .5; ebullets = [];
+            beep(140, 1.4, 'sine', .14, 700); setTimeout(() => beep(880, .5, 'triangle', .1, -500), CL_PORTAL_MS * .5);
+          }
+          const pd = level > 1 ? CL_PORTAL_MS * .5 : 0;
+          setTimeout(() => { if (state !== 'play' || !classic) return;
           // on entre dans le vaisseau géant, puis son réacteur saute : grosse secousse et explosions tout autour
           if (st === 6) showBanner('Tu entres dans le vaisseau géant !', 'Tiens bon dans le couloir');
           if (st === 8) {
@@ -15689,6 +15696,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
             beep(60, 1.6, 'sawtooth', .22, 20);
           }
           if (st === 9) showBanner('La Lune noire', 'Le palais de la Reine est juste derrière');
+          }, pd);
         }
         else levelFx.name = `${CL_STAGES[clStage(level)]} · ça accélère !`;
       }
@@ -19769,7 +19777,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     { name: 'Palais de la Reine', top: '#12041a', bottom: '#2e0a30', neb: ['#ff6ad5', '#9a5ae0'], feature: 'none' },
   ];
   const CL_THEME0 = THEMES.length - 11;
-  let bgIdx = 0, bgPrev = 0, bgStart = -1e9, levelFx = null;
+  let bgIdx = 0, bgPrev = 0, bgStart = -1e9, levelFx = null, clPortal = null;
   const vignette = { w: 0, h: 0, g: null };
   // le monde 1 parcourt les 12 premiers décors, chaque autre monde a les siens
   const themeIndex = lv => { if (classic) return CL_THEME0 + clStage(lv); const l = WORLDS[world].themes; return l ? l[(lv - 1) % l.length] : (lv - 1) % 12; };
@@ -20954,10 +20962,95 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ctx.restore();
   }
   // far : la Voie lactée du monde 1 est très loin, derrière tout le reste ; les autres décors sont devant les planètes
+  // Autre mode : passage d'une étape à l'autre par un portail qui s'ouvre, nous avale et nous dépose dans une autre galaxie
+  const CL_PORTAL_MS = 3400;
+  function drawClPortal(t) {
+    const p = clPortal; if (!p) return;
+    const q = (t - p.t) / CL_PORTAL_MS;
+    if (q >= 1) { clPortal = null; return; }
+    if (q < 0) return;
+    const cx = W / 2, cy = H * .42, S = Math.min(W, H), far = Math.hypot(W, H) * .75, T = (t - p.t) / 1000;
+    const [c1, c2] = CL_SKY[p.st], rim = CL_RIM[p.st], ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+    // taille du portail : il s'ouvre, puis grandit jusqu'à remplir l'écran (on passe dedans), puis l'onde se dissipe
+    const open = ease(q / .3), dive = ease((q - .3) / .25), R = S * .34 * open + (far - S * .34) * dive;
+    ctx.save();
+    if (q < .55) {
+      // les étoiles et la poussière autour sont aspirées vers le portail, en spirale
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 90; i++) {
+        const u = (seeded(i + 4100) + T * (.35 + seeded(i + 4200) * .4)) % 1, a0 = seeded(i + 4300) * Math.PI * 2 + u * 3.2, d = R + (1 - u) * far * .9;
+        const x = cx + Math.cos(a0) * d, y = cy + Math.sin(a0) * d * .92, x2 = cx + Math.cos(a0 - .12) * (d + 26 + u * 40), y2 = cy + Math.sin(a0 - .12) * (d + 26 + u * 40) * .92;
+        ctx.globalAlpha = Math.min(1, open * 1.4) * (.25 + u * .6); ctx.strokeStyle = i % 4 ? '#e6ecff' : rim; ctx.lineWidth = 1 + u * 2;
+        ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x, y); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      // de l'autre côté du portail : la nouvelle galaxie (le vrai décor de l'étape qui arrive), qui tourne doucement
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, R), 0, 7); ctx.clip();
+      ctx.globalAlpha = Math.min(1, open * 1.6);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(reduce ? 0 : -T * .25); const z = 1.25 - dive * .25; ctx.scale(z, z);
+      ctx.drawImage(decorLayer('c' + p.st), -W / 2, -H * .42, W, H); ctx.restore();
+      // le cœur du tunnel : un puits de lumière au centre et des anneaux qui filent vers nous
+      const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(2, R));
+      cg.addColorStop(0, 'rgba(255, 255, 255, .75)'); cg.addColorStop(.07, rim + '99'); cg.addColorStop(.3, c2 + '22'); cg.addColorStop(1, c1 + '00');
+      ctx.globalAlpha = .4 + dive * .25; ctx.fillStyle = cg; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 7; i++) {
+        const u = ((i / 7) + T * .9) % 1, rr = Math.max(1, R * u * u);
+        ctx.globalAlpha = (1 - u) * .5 * open; ctx.strokeStyle = i % 2 ? rim : '#ffffff'; ctx.lineWidth = 1 + u * 5;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * .94, 0, 0, 7); ctx.stroke();
+      }
+      ctx.restore();
+      // le bord du portail : des bras de lumière qui tournent en spirale, comme une galaxie
+      ctx.globalCompositeOperation = 'lighter';
+      for (let arm = 0; arm < 5; arm++) {
+        ctx.strokeStyle = arm % 2 ? rim : '#ff8ae0'; ctx.lineCap = 'round';
+        for (let s = 0; s < 3; s++) {
+          ctx.globalAlpha = open * (.5 - s * .14); ctx.lineWidth = (7 - s * 2) * (S / 500);
+          ctx.beginPath();
+          for (let j = 0; j <= 26; j++) { const v = j / 26, a = arm / 5 * Math.PI * 2 + T * 2.2 + v * 2.4 + s * .05, d = R * (1 - v * .55) + s * 3; const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * .94; j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = open * .9; ctx.lineWidth = 3 * (S / 500); ctx.strokeStyle = '#ffffff';
+      ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(1, R), Math.max(1, R * .94), 0, 0, 7); ctx.stroke();
+      ctx.globalAlpha = open * .5; ctx.drawImage(softSprite(rim), cx - R * 1.3, cy - R * 1.3, R * 2.6, R * 2.6);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    // traversée : traits de vitesse qui partent du centre, et un éclair blanc au moment où on passe
+    if (q > .28 && q < .75 && !reduce) {
+      const k = Math.sin(ease((q - .28) / .47) * Math.PI);
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (let i = 0; i < 80; i++) {
+        const a = seeded(i + 4500) * Math.PI * 2, d = ((seeded(i + 4600) + T * 2.4) % 1) * far, L = 40 + d * .4 * k;
+        ctx.globalAlpha = k * .7; ctx.strokeStyle = i % 3 ? '#ffffff' : rim; ctx.lineWidth = 1 + d / 260;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); ctx.lineTo(cx + Math.cos(a) * (d + L), cy + Math.sin(a) * (d + L)); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    const fl = Math.max(0, 1 - Math.abs(q - .52) / .08);
+    if (fl > 0) { ctx.globalAlpha = fl * .85; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); }
+    // arrivée : l'onde du portail s'élargit et s'efface sur la nouvelle galaxie, avec des étincelles
+    if (q > .52) {
+      const u = ease((q - .52) / .48), rr = S * .2 + u * far;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = (1 - u) * .7; ctx.lineWidth = 10 * (1 - u) + 2; ctx.strokeStyle = rim;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * .9, 0, 0, 7); ctx.stroke();
+      ctx.globalAlpha = (1 - u) * .5; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rr * .8, rr * .72, 0, 0, 7); ctx.stroke();
+      for (let i = 0; i < 26; i++) {
+        const a = seeded(i + 4700) * Math.PI * 2, d = rr * (.4 + seeded(i + 4800) * .7), z = 4 + seeded(i + 4900) * 8;
+        ctx.globalAlpha = (1 - u) * .8; ctx.drawImage(softSprite(i % 2 ? rim : '#ffffff'), cx + Math.cos(a) * d - z, cy + Math.sin(a) * d * .9 - z, z * 2, z * 2);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.restore();
+  }
   function drawWorldDecor(t, on, far) {
-    const w = classic && state !== 'menu' ? 'c' + clStage(level) : Math.max(0, Math.min(WORLDS.length - 1, world));
+    let w = classic && state !== 'menu' ? 'c' + clStage(level) : Math.max(0, Math.min(WORLDS.length - 1, world));
+    // pendant le portail, l'ancienne galaxie reste jusqu'au moment où on passe, puis la nouvelle apparaît d'un coup
+    if (classic && clPortal && t - clPortal.t < CL_PORTAL_MS * .5) w = 'c' + clPortal.prev;
     if (w !== decorW) { decorPrev = decorW; decorW = w; decorStart = t; }
-    const k = Math.min(1, Math.max(0, (t - decorStart) / 2000)), A = on ? 1 : 0;
+    const k = Math.min(1, Math.max(0, (t - decorStart) / (clPortal ? 250 : 2000))), A = on ? 1 : 0;
     for (const [ww, a] of [[decorPrev, (1 - k) * A], [decorW, k * A]]) {
       if (a <= .01 || (ww === 0) !== !!far) continue;
       ctx.globalAlpha = a; ctx.drawImage(decorLayer(ww), 0, 0, W, H); ctx.globalAlpha = 1;
@@ -21075,7 +21168,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (state === 'menu' && !$('menu').hidden) drawMenuSky(t);
     // (la fusée de l'accueil est maintenant dessinée en grand au centre du menu : voir drawHomeShip)
     // passage de niveau : saut en vitesse lumière, vague de couleur du nouveau décor et grand titre
-    if (levelFx && playing) {
+    if (classic && clPortal && playing) drawClPortal(t);
+    if (levelFx && playing && t >= levelFx.t) {
       const q = (t - levelFx.t) / 1800;
       if (q >= 1) levelFx = null;
       else {
