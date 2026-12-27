@@ -72,6 +72,7 @@ body.sanscurseur #game { cursor: none; }
 .lives { display: flex; gap: 6px; margin-top: 4px; }
 .lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--tail); box-shadow: 0 0 10px var(--tail); }
 .lives i.extra { background: var(--star); box-shadow: 0 0 10px var(--star); }
+.lives .ln { font: 13px var(--display); color: #fff; line-height: 12px; align-self: center; }
 .lives.two { flex-direction: column; align-items: flex-end; gap: 5px; }
 .lives .lv { display: flex; gap: 5px; align-items: center; }
 .lives .lv b { font: 11px var(--display); margin-right: 2px; color: #ffd86b; }
@@ -2954,6 +2955,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   // couche 3 : brume basse entre le décor et le jeu
   function drawMist(t) {
+    // la Cité-anneau a déjà sa brume dans ses plans : un voile de plus délaverait le premier plan
+    if (hwDirect && decorW === 'c1') return;
     const D = depthOf(), y0 = H * .45, g = ctx.createLinearGradient(0, y0, 0, H);
     g.addColorStop(0, D.mist + '00'); g.addColorStop(1, D.mist + '77');
     ctx.fillStyle = g; ctx.fillRect(-20, y0, W + 40, H - y0 + 20);
@@ -7675,7 +7678,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     $('level').textContent = level;
     $('levelLabel').textContent = classic ? 'Autre mode · Niveau' : `Monde ${world + 1} · Niveau`;
     $('combo').textContent = combo > 1 ? 'combo ×' + combo : '';
-    const dots = n => Array.from({ length: Math.max(maxLives(), n) }, (_, i) => `<i class="${i < n ? '' : 'lost'}${i >= maxLives() ? ' extra' : ''}"></i>`).join('');
+    // au-delà de 5 vies, une forme compacte (un point + le nombre) pour ne pas traverser l'écran
+    const dots = n => Math.max(maxLives(), n) > 5 ? `<i class="${n > 0 ? '' : 'lost'}${n > maxLives() ? ' extra' : ''}"></i><b class="ln">×${n}</b>`
+      : Array.from({ length: Math.max(maxLives(), n) }, (_, i) => `<i class="${i < n ? '' : 'lost'}${i >= maxLives() ? ' extra' : ''}"></i>`).join('');
     // partie à deux : une rangée de vies par fusée (J1 en or, J2 en turquoise)
     $('lives').classList.toggle('two', !!(duo && p2));
     $('lives').innerHTML = duo && p2 ? `<span class="lv j1${player.ko ? ' ko' : ''}"><b>J1</b>${dots(Math.max(0, lives))}</span><span class="lv j2${p2.ko ? ' ko' : ''}"><b>J2</b>${dots(Math.max(0, p2.lives | 0))}</span>` : dots(lives);
@@ -19028,6 +19033,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const ownSky = classic && (decorW === 'c0' || decorW === 'c1');
     for (const o of scenery) {
       if (ownSky && (o.type === 'planet' || o.type === 'astre')) continue;
+      // sur la Cité-anneau, pas de vaisseau 3D qui se perd derrière le tube
+      if (ownSky && decorW === 'c1' && o.type === 'ship3d') continue;
       // dans le Néant, les planètes restent presque invisibles
       if (o.type === 'planet') {
         const pa = world === WORLDS.length - 1 ? .18 : 1, mo = o.moon;
@@ -21358,7 +21365,6 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     k.globalAlpha = 1;
     // planète ambrée : bandes, taches, terminateur progressif, fin croissant d'atmosphère côté lumière (en haut à gauche)
     const px = w * .74, py = h * .2, pr = S * .15, lx = -.62, ly = -.55;
-    ctBlob(k, px, py, pr * 1.55, pr * 1.55, '#e8a060', .16);
     k.save(); k.beginPath(); k.arc(px, py, pr, 0, 7); k.clip();
     g = k.createLinearGradient(px, py - pr, px, py + pr); g.addColorStop(0, '#c89060'); g.addColorStop(.5, '#a06a48'); g.addColorStop(1, '#6a4436'); k.fillStyle = g; k.fillRect(px - pr, py - pr, pr * 2, pr * 2);
     for (let i = 0; i < 22; i++) { const yy = py - pr + ctR(i + 2100) * pr * 2, th = pr * (.02 + ctR(i + 2200) * .08); k.globalAlpha = .22; k.fillStyle = i % 3 ? '#e8b888' : '#4a2a24'; k.beginPath(); k.ellipse(px, yy, pr * 1.2, th, .1, 0, 7); k.fill(); }
@@ -21366,29 +21372,29 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     k.globalAlpha = 1;
     g = k.createRadialGradient(px + lx * pr * .5, py + ly * pr * .5, pr * .2, px + lx * pr * .2, py + ly * pr * .2, pr * 1.9); g.addColorStop(0, 'rgba(255, 240, 220, .18)'); g.addColorStop(.35, 'rgba(0, 0, 0, 0)'); g.addColorStop(.7, 'rgba(6, 4, 18, .78)'); g.addColorStop(1, 'rgba(6, 4, 18, .97)');
     k.fillStyle = g; k.fillRect(px - pr, py - pr, pr * 2, pr * 2); k.restore();
-    const la = Math.atan2(ly, lx);
-    k.save(); k.globalAlpha = .7; k.strokeStyle = '#ffd8a8'; k.lineWidth = Math.max(1, pr * .03); k.beginPath(); k.arc(px, py, pr - .5, la - 1.25, la + 1.25); k.stroke();
-    k.globalAlpha = .25; k.lineWidth = pr * .08; k.beginPath(); k.arc(px, py, pr + pr * .04, la - 1, la + 1); k.stroke(); k.restore();
+    // atmosphère : un fin halo centré exactement sur la planète, en dégradé, sans bord dur
+    g = k.createRadialGradient(px, py, pr * .97, px, py, pr * 1.14); g.addColorStop(0, 'rgba(255, 200, 150, .32)'); g.addColorStop(.35, 'rgba(240, 170, 120, .14)'); g.addColorStop(1, 'rgba(240, 170, 120, 0)');
+    k.fillStyle = g; k.beginPath(); k.arc(px, py, pr * 1.14, 0, Math.PI * 2); k.moveTo(px + pr * .97, py); k.arc(px, py, pr * .97, 0, Math.PI * 2, true); k.fill();
     // brume claire et un peu chaude sur l'horizon
     g = k.createLinearGradient(0, hz - h * .2, 0, hz + h * .1); g.addColorStop(0, 'rgba(150, 120, 200, 0)'); g.addColorStop(1, 'rgba(190, 150, 190, .3)'); k.fillStyle = g; k.fillRect(-HW_M, hz - h * .2, w + HW_M * 2, h * .3);
   }
   // ville lointaine : deux rangées de silhouettes claires et brumeuses, fenêtres à peine visibles
   function ctFar(k, w, h) {
     const S = Math.min(w, h), hz = h * .62;
-    for (const [L, col, hm, a] of [[0, '#7a6aa8', .2, .5], [1, '#584a8a', .14, .72]]) {
+    for (const [L, col, hm, a] of [[0, '#8e9ccc', .2, 1], [1, '#7380b8', .14, 1]]) {
       let x = -HW_M, i = 0;
       while (x < w + HW_M) {
         const bw = S * (.025 + ctR(i * 7 + L * 77 + 3000) * .06), bh = h * hm * (.3 + ctR(i * 5 + L * 91 + 3100) * .7), top = hz - bh + L * h * .05;
         k.globalAlpha = a; k.fillStyle = col; k.fillRect(x, top, bw, h - top);
         if (ctR(i + 3200 + L) > .55) k.fillRect(x + bw * .45, top - S * .03, Math.max(1, bw * .06), S * .03);
         if (ctR(i + 3250 + L) > .7) { k.beginPath(); k.moveTo(x, top); k.lineTo(x + bw / 2, top - bw * .4); k.lineTo(x + bw, top); k.fill(); }
-        k.globalAlpha = a * .55;
-        for (let yy = top + 3; yy < hz + h * .1; yy += 4) for (let xx = x + 2; xx < x + bw - 2; xx += 4) { const v = ctR(Math.round(xx * 3 + yy * 7) + L * 5); if (v > .8) { k.fillStyle = v > .95 ? '#ffd8a8' : '#d8d0ff'; k.fillRect(xx, yy, 1.2, 1.2); } }
+        k.globalAlpha = .5;
+        for (let yy = top + 3; yy < hz + h * .1; yy += 4) for (let xx = x + 2; xx < x + bw - 2; xx += 4) { const v = ctR(Math.round(xx * 3 + yy * 7) + L * 5); if (v > .8) { k.fillStyle = v > .95 ? '#ffe0c0' : '#e8ecff'; k.fillRect(xx, yy, 1.2, 1.2); } }
         x += bw + S * ctR(i + 3300 + L) * .008; i++;
       }
     }
     k.globalAlpha = 1;
-    const g = k.createLinearGradient(0, hz - S * .1, 0, h); g.addColorStop(0, 'rgba(170, 140, 210, 0)'); g.addColorStop(.3, 'rgba(170, 140, 210, .3)'); g.addColorStop(1, 'rgba(120, 90, 170, .45)');
+    const g = k.createLinearGradient(0, hz - S * .1, 0, h); g.addColorStop(0, 'rgba(160, 175, 225, 0)'); g.addColorStop(.3, 'rgba(160, 175, 225, .3)'); g.addColorStop(1, 'rgba(130, 140, 200, .5)');
     k.fillStyle = g; k.fillRect(-HW_M, hz - S * .1, w + HW_M * 2, h);
   }
   // l'anneau : un grand tube lisse en arc (dégradé de cylindre), anneaux, joints, hublots ambrés et piliers ; la station au dôme
@@ -21409,6 +21415,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     for (const [lw, col, oy] of [[tw * 1.12, '#0c0a20', tw * .06], [tw, '#26224a', 0], [tw * .78, '#332e5e', -tw * .04], [tw * .5, '#423c74', -tw * .1], [tw * .22, '#5a5490', -tw * .2], [tw * .07, '#9a94d0', -tw * .32]]) {
       k.save(); k.translate(0, oy); k.strokeStyle = col; k.lineWidth = lw; arc(); k.stroke(); k.restore();
     }
+    // liseré ambré sur le dessus du tube, plus fort du côté de la planète (à droite)
+    for (let i = 0; i < 40; i++) { const a0 = A.a0 + (A.a1 - A.a0) * i / 40, a1 = A.a0 + (A.a1 - A.a0) * (i + 1) / 40; k.globalAlpha = .15 + .55 * (i / 40); k.strokeStyle = '#ffb868'; k.lineWidth = Math.max(1, tw * .05); k.beginPath(); k.ellipse(A.cx, A.cy - tw * .47, A.rx, A.ry, 0, a0, a1); k.stroke(); }
+    k.globalAlpha = 1;
     // joints fins et anneaux épais, perpendiculaires au tube ; hublots ambrés entre eux
     const N = 64;
     for (let i = 1; i < N; i++) {
@@ -21440,83 +21449,90 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     // voile de distance léger sur tout le plan (l'anneau est plus loin que la ville proche)
     k.globalCompositeOperation = 'source-atop'; k.fillStyle = 'rgba(120, 100, 180, .16)'; k.fillRect(-HW_M, 0, w + HW_M * 2, h); k.globalCompositeOperation = 'source-over';
   }
-  // ville proche : immeubles variés, côté droit dans l'ombre, haut et arête gauche éclairés, fenêtres par groupes, détails de façade
-  function ctFront(k, w, h) {
-    const S = Math.min(w, h), blds = []; let x = -HW_M - S * .05, i = 0;
+  // ville : la rangée du milieu (violette, un peu brumeuse) puis le premier plan (indigo très sombre), tous les deux opaques
+  // La planète, en haut à droite, éclaire la scène : fin liseré ambré sur les toits et les arêtes tournées vers elle, côté gauche dans l'ombre.
+  function ctRow(k, w, h, back) {
+    const S = Math.min(w, h), blds = []; let x = -HW_M - S * .05, i = back ? 40 : 0;
     while (x < w + HW_M) {
-      const bw = S * (.09 + ctR(i * 3 + 4000) * .13), cx = x + bw / 2, mid = Math.exp(-Math.pow((cx - w / 2) / (w * .2), 2));
-      const bh = h * (.22 + ctR(i * 5 + 4100) * .36) * (1 - mid * .4);
-      blds.push({ x, bw, bh, i, back: i % 2 === 1 }); x += bw * (.62 + ctR(i * 7 + 4200) * .3); i++;
+      const bw = S * (back ? .07 + ctR(i * 3 + 4000) * .1 : .1 + ctR(i * 3 + 4000) * .13), cx = x + bw / 2, mid = Math.exp(-Math.pow((cx - w / 2) / (w * .2), 2));
+      const bh = h * (back ? .34 + ctR(i * 5 + 4100) * .3 : .18 + ctR(i * 5 + 4100) * .3) * (1 - mid * (back ? .25 : .45));
+      blds.push({ x, bw, bh, i }); x += bw * (back ? .85 + ctR(i * 7 + 4200) * .4 : .7 + ctR(i * 7 + 4200) * .35); i++;
     }
-    blds.sort((a, b) => (a.back === b.back ? 0 : a.back ? -1 : 1));
+    const base = back ? '#3a2c66' : '#100d26', rimA = back ? .4 : .7;
     for (const b of blds) {
-      const sh = b.back ? .12 : 0, top = h - b.bh - (b.back ? h * .06 : 0), x0 = b.x, bw = b.bw, side = bw * .11, ii = b.i;
-      const base = b.back ? '#24204a' : '#1a1838';
-      // corps : face avant en dégradé (plus clair en haut et à gauche)
-      let g = k.createLinearGradient(x0, top, x0 + bw, h); g.addColorStop(0, mixHex(base, '#8a7ac8', .16 + sh)); g.addColorStop(.6, mixHex(base, '#000000', .05)); g.addColorStop(1, mixHex(base, '#000000', .3));
+      const top = h - b.bh, x0 = b.x, bw = b.bw, side = bw * .1, ii = b.i;
+      // corps opaque : face avant en dégradé (plus clair en haut, plus sombre en bas)
+      let g = k.createLinearGradient(0, top, 0, h); g.addColorStop(0, mixHex(base, back ? '#8a78c0' : '#4a3a7a', back ? .22 : .2)); g.addColorStop(.5, base); g.addColorStop(1, mixHex(base, '#000000', .3));
       k.fillStyle = g; k.fillRect(x0, top, bw, h - top);
-      // côté droit dans l'ombre, en perspective légère
-      k.fillStyle = mixHex(base, '#000000', .42); k.beginPath(); k.moveTo(x0 + bw, top); k.lineTo(x0 + bw + side, top + side * .5); k.lineTo(x0 + bw + side, h); k.lineTo(x0 + bw, h); k.closePath(); k.fill();
-      // toit vu de dessus, éclairé
-      k.fillStyle = mixHex(base, '#a89ae0', .35); k.beginPath(); k.moveTo(x0, top); k.lineTo(x0 + bw, top); k.lineTo(x0 + bw + side, top + side * .5); k.lineTo(x0 + side, top + side * .5); k.closePath(); k.globalAlpha = .55; k.fill(); k.globalAlpha = 1;
-      k.strokeStyle = 'rgba(190, 180, 240, .45)'; k.lineWidth = 1; k.beginPath(); k.moveTo(x0 + .5, h); k.lineTo(x0 + .5, top + .5); k.lineTo(x0 + bw, top + .5); k.stroke();
-      // fenêtres : chaque immeuble a son style ; groupes d'étages et de colonnes allumés ou éteints, intensités variées
-      const style = Math.floor(ctR(ii + 4300) * 4), fh = S * [.022, .03, .018, .026][style], fwid = bw / [6, 4, 8, 5][style], pad = [.25, .18, .3, .15][style];
-      const cols = Math.max(2, Math.floor((bw - 6) / fwid)), cw = (bw - 6) / cols;
+      // côté gauche dans l'ombre (la lumière vient de la droite)
+      k.fillStyle = mixHex(base, '#000000', .45); k.beginPath(); k.moveTo(x0, top); k.lineTo(x0 - side, top + side * .5); k.lineTo(x0 - side, h); k.lineTo(x0, h); k.closePath(); k.fill();
+      // fenêtres : allumées par zones (surtout ambre, quelques touches cyan), le reste presque éteint ; certaines façades restent sombres
+      const style = Math.floor(ctR(ii + 4300) * 4), fh = S * [.022, .03, .018, .026][style] * (back ? .8 : 1), fwid = bw / [6, 4, 8, 5][style], pad = [.25, .18, .3, .15][style];
+      const cols = Math.max(2, Math.floor((bw - 6) / fwid)), cw = (bw - 6) / cols, rows = Math.max(1, Math.floor((h - top - fh * 1.4) / fh));
+      const dark = ctR(ii + 4320) < .3, zones = [];
+      if (!dark) for (let z = 0; z < 1 + Math.floor(ctR(ii + 4330) * 3); z++) { const r0 = Math.floor(ctR(ii * 3 + z + 4340) * rows * .8), c0 = Math.floor(ctR(ii * 5 + z + 4350) * cols * .6); zones.push([r0, r0 + 2 + Math.floor(ctR(ii + z + 4360) * 5), c0, c0 + 1 + Math.floor(ctR(ii + z + 4370) * cols * .6), ctR(ii + z + 4380) > .85]); }
       for (let r = 0, y = top + fh * 1.4; y < h - fh * .5; r++, y += fh) {
-        const band = ctR(ii * 31 + Math.floor(r / 3) + 4400), warmBand = ctR(ii * 17 + Math.floor(r / 4) + 4450) > .72;
         for (let c = 0; c < cols; c++) {
-          const grp = ctR(ii * 13 + Math.floor(c / 2) * 7 + Math.floor(r / 2) * 3 + 4500), v = ctR(ii * 101 + r * 31 + c * 7 + 4600);
-          const on = band > .35 ? grp > .35 && v > .25 : grp > .8 && v > .4;
+          const v = ctR(ii * 101 + r * 31 + c * 7 + 4600), zn = zones.find(q => r >= q[0] && r <= q[1] && c >= q[2] && c <= q[3]);
+          const on = zn ? v > .18 : v > .965;
           const wx = x0 + 3 + c * cw + cw * pad, wy = y + fh * pad, ww = cw * (1 - pad * 2), wh = fh * (1 - pad * 2) * (style === 2 ? .6 : 1);
-          if (!on) { k.fillStyle = 'rgba(6, 5, 16, .5)'; k.fillRect(wx, wy, ww, wh); continue; }
-          const warm = warmBand ? v > .3 : v > .9, inten = .35 + v * .5;
-          k.globalAlpha = inten * (b.back ? .75 : 1) * (Math.abs(wx - w / 2) < w * .16 ? .7 : 1); k.fillStyle = warm ? '#ffc078' : v > .7 ? '#c8d0ff' : '#8a90d8';
-          k.fillRect(wx, wy, ww, wh); k.globalAlpha *= .4; k.fillStyle = '#ffffff'; k.fillRect(wx, wy, ww, Math.max(.6, wh * .2));
+          if (!on) { k.fillStyle = mixHex(base, '#000000', .35); k.fillRect(wx, wy, ww, wh); continue; }
+          const cyan = zn && zn[4];
+          k.globalAlpha = (.3 + v * .35) * (back ? .75 : 1) * (Math.abs(wx - w / 2) < w * .16 ? .65 : 1); k.fillStyle = cyan ? '#5ab8d0' : v > .8 ? '#f0c898' : '#e8984a';
+          k.fillRect(wx, wy, ww, wh);
         }
         k.globalAlpha = 1;
-        // rebord d'étage tous les quelques étages
-        if (r % [4, 3, 5, 4][style] === 0) { k.fillStyle = 'rgba(10, 8, 26, .55)'; k.fillRect(x0, y - 1, bw, Math.max(1, S * .004)); k.fillStyle = 'rgba(170, 160, 230, .18)'; k.fillRect(x0, y - 2, bw, 1); }
+        if (r % [4, 3, 5, 4][style] === 0) { k.fillStyle = mixHex(base, '#000000', .4); k.fillRect(x0, y - 1, bw, Math.max(1, S * .004)); }
       }
-      // conduit vertical, panneaux, climatiseurs
-      k.fillStyle = mixHex(base, '#000000', .35); const dux = x0 + bw * (.1 + ctR(ii + 4700) * .75); k.fillRect(dux, top + S * .02, Math.max(2, S * .007), h - top);
-      k.fillStyle = 'rgba(160, 150, 230, .12)'; k.fillRect(dux, top + S * .02, 1, h - top);
-      for (let j = 0; j < 3 + Math.floor(ctR(ii + 4750) * 3); j++) {
-        const ax = x0 + bw * ctR(ii * 5 + j + 4800) * .85, ay = top + (h - top) * (.15 + ctR(ii * 3 + j + 4850) * .75), aw = S * .02, ah = S * .012;
-        k.fillStyle = '#3a3468'; k.fillRect(ax, ay, aw, ah); k.fillStyle = 'rgba(0, 0, 0, .4)'; k.fillRect(ax, ay + ah - 1, aw, 1); k.fillStyle = 'rgba(180, 170, 240, .3)'; k.fillRect(ax, ay, aw, 1);
-        k.strokeStyle = 'rgba(10, 8, 24, .6)'; k.lineWidth = .7; k.beginPath(); for (let q = 1; q < 4; q++) { k.moveTo(ax + aw * q / 4, ay + 1); k.lineTo(ax + aw * q / 4, ay + ah - 1); } k.stroke();
+      // conduit, climatiseurs
+      if (!back) {
+        k.fillStyle = mixHex(base, '#000000', .3); const dux = x0 + bw * (.1 + ctR(ii + 4700) * .75); k.fillRect(dux, top + S * .02, Math.max(2, S * .007), h - top);
+        for (let j = 0; j < 2 + Math.floor(ctR(ii + 4750) * 3); j++) {
+          const ax = x0 + bw * ctR(ii * 5 + j + 4800) * .85, ay = top + (h - top) * (.15 + ctR(ii * 3 + j + 4850) * .75), aw = S * .02, ah = S * .012;
+          k.fillStyle = mixHex(base, '#6a5a9a', .3); k.fillRect(ax, ay, aw, ah); k.fillStyle = 'rgba(0, 0, 0, .4)'; k.fillRect(ax, ay + ah - 1, aw, 1);
+        }
       }
-      // toit : terrasse en retrait avec garde-corps, pointe, château d'eau ou antennes
-      const roof = Math.floor(ctR(ii + 4900) * 4), rx = x0 + bw * .2, rw = bw * .6;
-      k.fillStyle = mixHex(base, '#8a7ac8', .12);
-      if (roof === 0) { const th = S * .05; k.fillRect(rx, top - th, rw, th); k.fillStyle = 'rgba(190, 180, 240, .35)'; k.fillRect(rx, top - th, rw, 1); k.strokeStyle = 'rgba(190, 180, 240, .35)'; k.lineWidth = .8; k.beginPath(); for (let q = 0; q <= 8; q++) { k.moveTo(x0 + q * bw / 8, top); k.lineTo(x0 + q * bw / 8, top - S * .01); } k.moveTo(x0, top - S * .01); k.lineTo(x0 + bw, top - S * .01); k.stroke(); for (let q = 0; q < 4; q++) if (ctR(ii + q + 4950) > .4) { k.globalAlpha = .7; k.fillStyle = '#ffc078'; k.fillRect(rx + rw * (.1 + q * .22), top - th * .6, rw * .12, th * .3); k.globalAlpha = 1; } }
-      else if (roof === 1) { k.beginPath(); k.moveTo(x0, top); k.lineTo(x0 + bw * .5, top - bw * .45); k.lineTo(x0 + bw, top); k.closePath(); k.fill(); k.strokeStyle = 'rgba(200, 190, 245, .45)'; k.lineWidth = 1; k.beginPath(); k.moveTo(x0, top); k.lineTo(x0 + bw * .5, top - bw * .45); k.stroke(); }
-      else if (roof === 2) { k.fillRect(x0 + bw * .15, top - S * .03, bw * .22, S * .03); k.beginPath(); k.ellipse(x0 + bw * .65, top - S * .035, bw * .12, S * .012, 0, 0, 7); k.fill(); k.fillRect(x0 + bw * .53, top - S * .035, bw * .24, S * .035); }
-      const ah = S * (.04 + ctR(ii + 5000) * .07), axx = x0 + bw * (roof === 1 ? .5 : .78), ay0 = roof === 1 ? top - bw * .45 : top - (roof === 0 ? S * .05 : 0);
-      k.strokeStyle = '#6a64a0'; k.lineWidth = Math.max(1, S * .003); k.beginPath(); k.moveTo(axx, ay0); k.lineTo(axx, ay0 - ah); k.moveTo(axx - S * .008, ay0 - ah * .6); k.lineTo(axx + S * .008, ay0 - ah * .6); k.stroke();
-      CT.blink.push({ x: axx, y: ay0 - ah, r: S * .012, ph: ctR(ii + 5050) * 6.28, back: b.back });
-      // enseigne sobre, de temps en temps
-      if (ctR(ii + 5100) > .62 && !b.back) { const sy = top + (h - top) * (.12 + ctR(ii + 5150) * .3), sw = Math.max(6, S * .012), shh = Math.min((h - top) * .3, S * .12), sx = ctR(ii + 5200) > .5 ? x0 - sw * .3 : x0 + bw - sw * .7; k.fillStyle = '#12102a'; k.fillRect(sx, sy, sw, shh); k.globalAlpha = .55; k.fillStyle = ii % 3 ? '#ffb868' : '#7ac8e8'; k.fillRect(sx + 1.5, sy + 1.5, sw - 3, shh - 3); k.globalAlpha = .35; k.fillStyle = '#fff4e0'; for (let q = 0; q < 4; q++) k.fillRect(sx + sw * .3, sy + shh * (.15 + q * .2), sw * .4, Math.max(1, shh * .08)); k.globalAlpha = 1; }
-      // voile de profondeur sur les immeubles de la rangée arrière
-      if (b.back) { k.fillStyle = 'rgba(120, 100, 180, .22)'; k.fillRect(x0, top, bw + side, h - top); }
+      // toits futuristes : terrasse, dôme, flèche, toit biseauté, bouquet d'antennes ; rarement une pointe
+      const roofC = mixHex(base, back ? '#8a78c0' : '#3a2e66', .25), rim = (x1, y1, x2, y2) => { k.globalAlpha = rimA; k.strokeStyle = '#ffb868'; k.lineWidth = 1; k.beginPath(); k.moveTo(x1, y1); k.lineTo(x2, y2); k.stroke(); k.globalAlpha = 1; };
+      const rr = ctR(ii + 4900), roof = rr < .28 ? 0 : rr < .48 ? 1 : rr < .64 ? 2 : rr < .82 ? 3 : rr < .94 ? 4 : 5;
+      let tipX = x0 + bw * .75, tipY = top;
+      k.fillStyle = roofC;
+      if (roof === 0) { const th = S * .035; k.fillRect(x0 + bw * .2, top - th, bw * .6, th); rim(x0 + bw * .2, top - th + .5, x0 + bw * .8, top - th + .5); rim(x0 + bw * .8 - .5, top - th, x0 + bw * .8 - .5, top); k.strokeStyle = mixHex(base, '#8a78c0', .4); k.lineWidth = .8; k.beginPath(); k.moveTo(x0, top - S * .008); k.lineTo(x0 + bw, top - S * .008); for (let q = 0; q <= 6; q++) { k.moveTo(x0 + q * bw / 6, top); k.lineTo(x0 + q * bw / 6, top - S * .008); } k.stroke(); tipY = top - th; }
+      else if (roof === 1) { const rd = bw * .32; k.beginPath(); k.arc(x0 + bw / 2, top, rd, Math.PI, 0); k.fill(); k.globalAlpha = rimA; k.strokeStyle = '#ffb868'; k.lineWidth = 1.2; k.beginPath(); k.arc(x0 + bw / 2, top, rd - .5, -1.3, -.1); k.stroke(); k.globalAlpha = 1; tipX = x0 + bw / 2; tipY = top - rd; }
+      else if (roof === 2) { k.beginPath(); k.moveTo(x0 + bw * .4, top); k.lineTo(x0 + bw * .5, top - bw * .9); k.lineTo(x0 + bw * .6, top); k.closePath(); k.fill(); rim(x0 + bw * .5, top - bw * .9, x0 + bw * .6, top); tipX = x0 + bw * .5; tipY = top - bw * .9; }
+      else if (roof === 3) { k.beginPath(); k.moveTo(x0, top); k.lineTo(x0, top - bw * .12); k.lineTo(x0 + bw * .7, top - bw * .3); k.lineTo(x0 + bw, top - bw * .3); k.lineTo(x0 + bw, top); k.closePath(); k.fill(); rim(x0, top - bw * .12, x0 + bw * .7, top - bw * .3); rim(x0 + bw * .7, top - bw * .3, x0 + bw, top - bw * .3); tipY = top - bw * .3; }
+      else if (roof === 5) { k.beginPath(); k.moveTo(x0, top); k.lineTo(x0 + bw * .5, top - bw * .4); k.lineTo(x0 + bw, top); k.closePath(); k.fill(); rim(x0 + bw * .5, top - bw * .4, x0 + bw, top); tipX = x0 + bw * .5; tipY = top - bw * .4; }
+      if (roof !== 2) {
+        const n = roof === 4 ? 3 : 1;
+        for (let q = 0; q < n; q++) { const ax = roof === 4 ? x0 + bw * (.25 + q * .25) : tipX, ah = S * (.03 + ctR(ii + q + 5000) * .06) * (roof === 4 ? 1 - q * .2 : 1); k.strokeStyle = mixHex(base, '#a090d0', .5); k.lineWidth = Math.max(1, S * .0025); k.beginPath(); k.moveTo(ax, tipY); k.lineTo(ax, tipY - ah); k.stroke(); if (q === 0) CT.blink.push({ x: ax, y: tipY - ah, r: S * .011, ph: ctR(ii + 5050) * 6.28, back, L: back ? 'mid' : 'front' }); }
+      }
+      // liseré ambré sur le haut et l'arête droite, tournés vers la planète
+      rim(x0 + bw * .1, top + .5, x0 + bw, top + .5); rim(x0 + bw - .5, top, x0 + bw - .5, top + (h - top) * .55);
+      // enseigne sobre
+      if (!back && ctR(ii + 5100) > .7) { const sy = top + (h - top) * (.15 + ctR(ii + 5150) * .3), sw = Math.max(6, S * .012), shh = Math.min((h - top) * .3, S * .1), sx = x0 + bw - sw * .6; k.fillStyle = '#0c0a1e'; k.fillRect(sx, sy, sw, shh); k.globalAlpha = .45; k.fillStyle = ii % 4 ? '#ffa858' : '#5ac0d8'; k.fillRect(sx + 1.5, sy + 1.5, sw - 3, shh - 3); k.globalAlpha = 1; }
     }
     // passerelles entre voisins
     for (let j = 0; j < blds.length - 1; j++) {
-      if (ctR(j + 5300) < .55) continue; const a = blds[j], b = blds.find(o => o.i === a.i + 1); if (!b) continue;
+      if (ctR(j + 5300 + (back ? 50 : 0)) < .6) continue; const a = blds[j], b = blds[j + 1];
       const y = h - Math.min(a.bh, b.bh) * (.35 + ctR(j + 5350) * .4), x0 = a.x + a.bw * .5, x1 = b.x + b.bw * .5;
-      k.fillStyle = '#211d44'; k.fillRect(Math.min(x0, x1), y, Math.abs(x1 - x0), S * .012); k.fillStyle = 'rgba(190, 180, 240, .4)'; k.fillRect(Math.min(x0, x1), y, Math.abs(x1 - x0), 1);
-      k.globalAlpha = .5; k.fillStyle = '#ffc078'; for (let q = Math.min(x0, x1) + 4; q < Math.max(x0, x1) - 4; q += S * .02) k.fillRect(q, y + S * .004, S * .008, S * .004); k.globalAlpha = 1;
+      k.fillStyle = mixHex(base, '#000000', .15); k.fillRect(x0, y, x1 - x0, S * .012); k.globalAlpha = rimA * .8; k.fillStyle = '#ffb868'; k.fillRect(x0, y, x1 - x0, 1); k.globalAlpha = 1;
     }
-    // en bas : lueur chaude des rues et brume qui monte entre les immeubles
-    let g = k.createLinearGradient(0, h * .72, 0, h); g.addColorStop(0, 'rgba(255, 170, 100, 0)'); g.addColorStop(.6, 'rgba(255, 160, 100, .12)'); g.addColorStop(1, 'rgba(255, 150, 90, .26)'); k.fillStyle = g; k.fillRect(-HW_M, h * .72, w + HW_M * 2, h * .28);
-    g = k.createLinearGradient(0, h * .78, 0, h); g.addColorStop(0, 'rgba(110, 90, 170, 0)'); g.addColorStop(1, 'rgba(90, 70, 150, .45)'); k.fillStyle = g; k.fillRect(-HW_M, h * .78, w + HW_M * 2, h * .22);
+    if (back) {
+      // brume violette légère au pied de la rangée du milieu : elle crée la distance sans transparence
+      const g = k.createLinearGradient(0, h * .55, 0, h); g.addColorStop(0, 'rgba(120, 90, 180, 0)'); g.addColorStop(1, 'rgba(110, 80, 170, .55)'); k.fillStyle = g; k.fillRect(-HW_M, h * .55, w + HW_M * 2, h * .45);
+    } else {
+      // lueur chaude des rues et brume légère en bas
+      let g = k.createLinearGradient(0, h * .8, 0, h); g.addColorStop(0, 'rgba(255, 160, 90, 0)'); g.addColorStop(1, 'rgba(255, 150, 80, .22)'); k.fillStyle = g; k.fillRect(-HW_M, h * .8, w + HW_M * 2, h * .2);
+      g = k.createLinearGradient(0, h * .86, 0, h); g.addColorStop(0, 'rgba(90, 70, 150, 0)'); g.addColorStop(1, 'rgba(70, 55, 130, .35)'); k.fillStyle = g; k.fillRect(-HW_M, h * .86, w + HW_M * 2, h * .14);
+    }
   }
+  const ctMid = (k, w, h) => ctRow(k, w, h, true), ctFront = (k, w, h) => ctRow(k, w, h, false);
   function ctBuild() {
     const d = DPR, w = W + HW_M * 2, key = W + 'x' + H + ':' + d;
     if (CT && CT.key === key) return CT;
     CT = { key, blink: [] };
     const mk = paint => { const [c, k] = hwCanvas(w, H, d); k.translate(HW_M, 0); paint(k, W, H); return c; };
-    CT.sky = mk(ctSky); CT.far = mk(ctFar); CT.ring = mk(ctRing); CT.front = mk(ctFront);
+    CT.sky = mk(ctSky); CT.far = mk(ctFar); CT.ring = mk(ctRing); CT.mid = mk(ctMid); CT.front = mk(ctFront);
     return CT;
   }
   function clCity(t, a, part = 0) {
@@ -21526,20 +21542,19 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ctx.save(); ctx.globalAlpha = a;
     if (part !== 2) {
       hwPut(CT.sky, r1(par * .08)); hwPut(CT.far, r1(par * .2));
-      // petits véhicules lointains, discrets, qui filent entre les tours sur trois voies
-      for (let i = 0; i < 10; i++) {
-        const lane = i % 3, dir = lane === 1 ? -1 : 1, sp = .025 + seeded(i + 12900) * .02, u = ((seeded(i + 12920) + T * sp * dir) % 1 + 1) % 1, x = -20 + u * (W + 40) + par * .2, y = H * (.56 + lane * .045) + Math.sin(T * .7 + i) * 2;
-        ctx.globalAlpha = a * .55; ctx.fillStyle = dir > 0 ? '#ffd8a0' : '#ff8a7a'; ctx.fillRect(x, y, 2.2, 1.2);
-        ctx.globalAlpha = a * .25; ctx.drawImage(softSprite(dir > 0 ? '#ffd8a0' : '#ff8a7a'), x - 5, y - 4, 10, 8);
-      }
       ctx.globalAlpha = a;
     }
     if (part === 1) { ctx.restore(); return; }
     hwPut(CT.ring, r1(par * .35));
-    // navettes qui suivent le tube de l'anneau
-    { const A = ctRingArc(W, H); for (let i = 0; i < 4; i++) { const u = (T * .02 + seeded(i + 12950)) % 1, ang = A.a0 + (A.a1 - A.a0) * u, [x, y] = A.P(ang); ctx.globalAlpha = a * .7; ctx.drawImage(softSprite(i % 2 ? '#ffd88a' : '#b8c8ff'), x - 6 + par * .35, y - S * .045 - 6, 12, 12); } }
-    hwPut(CT.front, r1(par * .6));
-    for (const b of CT.blink) { const p = Math.max(0, Math.sin(T * 1.4 + b.ph)); if (p < .3) continue; ctx.globalAlpha = a * p * (b.back ? .5 : .8); ctx.drawImage(softSprite('#ff6a6a'), b.x + par * .6 - b.r, b.y - b.r, b.r * 2, b.r * 2); }
+    hwPut(CT.mid, r1(par * .45));
+    // petits véhicules lointains, discrets, qui filent au pied des tours entre les deux rangées
+    for (let i = 0; i < 9; i++) {
+      const lane = i % 3, dir = lane === 1 ? -1 : 1, sp = .02 + seeded(i + 12900) * .02, u = ((seeded(i + 12920) + T * sp * dir) % 1 + 1) % 1, x = -20 + u * (W + 40) + par * .5, y = H * (.74 + lane * .05);
+      ctx.globalAlpha = a * .5; ctx.fillStyle = dir > 0 ? '#ffd0a0' : '#ff8070'; ctx.fillRect(x, y, 2.4, 1.2);
+      ctx.globalAlpha = a * .22; ctx.drawImage(softSprite(dir > 0 ? '#ffd0a0' : '#ff8070'), x - 5, y - 4, 10, 8);
+    }
+    ctx.globalAlpha = a; hwPut(CT.front, r1(par * .62));
+    for (const b of CT.blink) { const p = Math.max(0, Math.sin(T * 1.4 + b.ph)); if (p < .3) continue; ctx.globalAlpha = a * p * (b.back ? .5 : .8); ctx.drawImage(softSprite('#ff6a6a'), b.x + par * (b.back ? .45 : .62) - b.r, b.y - b.r, b.r * 2, b.r * 2); }
     ctx.restore();
   }
   function classicLayer(s, k, S) {
