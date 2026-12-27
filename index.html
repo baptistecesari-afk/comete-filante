@@ -9111,6 +9111,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   let clRec = { lv: 0, done: 0 };
   try { const r = JSON.parse(localStorage.getItem('comete-classique') || '{}'); clRec = { lv: Math.max(0, r.lv | 0), done: r.done | 0 }; } catch (e) {}
   function saveClassic() { try { lsSet('comete-classique', JSON.stringify(clRec)); } catch (e) {} }
+  // l'étiquette NOUVEAU disparaît pour de bon dès qu'on a vu la présentation et lancé une partie de l'Autre mode
+  let clSeen = false; try { clSeen = localStorage.getItem('comete-classique-vu') === '1'; } catch (e) {}
 
   // ===== Mode classique (Galerie) : 11 boss qui ne font pas partie de l'histoire =====
   // ils sont dessinés d'après les modèles de Baptiste : 5 en feutrine, 3 en bois peint, 3 en gelée brillante
@@ -14598,7 +14600,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const play = () => { duo = false; classic = false; if (prologueSeen(startWorld)) start(); else { initAudio(); startPrologue(startWorld); } };
   // partie à deux : l'histoire d'Étincelle la première fois, puis on décolle
   // Autre mode (mode classique) : une partie seul, hors histoire, avec ses 11 boss
-  const playClassic = () => { if (netRole) return; duo = false; classic = true; initAudio(); start(); };
+  const playClassic = () => { if (netRole) return; duo = false; classic = true; if (!clSeen) { clSeen = true; try { lsSet('comete-classique-vu', '1'); } catch (e) {} const n = document.querySelector('.mqother .mqnew'); if (n) n.hidden = true; } initAudio(); start(); };
   const playDuo = () => { duo = true; classic = false; initAudio(); duoTakeoff(() => { duo = true; start(); }, duoSeen); };
   $('startBtn').onclick = play;
   $('duoBtn').onclick = () => openTeam();
@@ -23986,6 +23988,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const toNext = CHEST_EVERY - ((stats.points || 0) % CHEST_EVERY);
     set('coffre', shop.chests > 0, shop.chests > 0 ? `${shop.chests} à ouvrir` : `${mFmt(toNext)} pts`, false, shop.chests > 1 ? String(Math.min(99, shop.chests)) : '!');
     const ns = newSkins();
+    { const n = document.querySelector('.mqother .mqnew'); if (n) n.hidden = clSeen || clRec.lv > 0; }
     $('mOtherRec').textContent = clRec.done ? 'Terminé !' : clRec.lv ? `Record niv. ${clRec.lv}` : '55 niveaux';
     set('cadeau', ns > 0, ns > 0 ? `${ns} nouveau${ns > 1 ? 'x' : ''}` : 'Aucun', !ns, ns > 1 ? String(Math.min(99, ns)) : '!');
   }
