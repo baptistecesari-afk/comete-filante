@@ -1835,6 +1835,88 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 </style>
 
 <body>
+<!-- écran de chargement : pluie d'étoiles filantes au démarrage du jeu (s'efface tout seul, ou d'une touche) -->
+<style>
+#bootSplash { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(120% 90% at 50% 38%, #241a5a 0%, #140e36 45%, #0b0820 100%); transition: opacity .7s ease; }
+#bootSplash.out { opacity: 0; pointer-events: none; }
+#bootSplash canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#bootSplash .bs-mid { position: relative; text-align: center; padding: 0 20px; pointer-events: none; }
+#bootSplash h1 { margin: 0; font-family: var(--display); font-weight: 400; color: #fff6d8; letter-spacing: .04em; line-height: 1.02;
+  font-size: clamp(34px, 9vw, 76px); text-shadow: 0 0 18px rgba(255,216,107,.55), 0 0 42px rgba(255,122,168,.35), 0 3px 0 #3a1f6e;
+  opacity: 0; transform: translateY(10px) scale(.96); animation: bsIn .9s .25s ease-out forwards; }
+#bootSplash h1 span { display: block; font-size: .62em; color: #ffd86b; }
+#bootSplash .bs-bar { width: min(260px, 64vw); height: 6px; margin: 26px auto 10px; border-radius: 6px; background: rgba(255,255,255,.12);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); opacity: 0; animation: bsIn .6s .6s ease-out forwards; }
+#bootSplash .bs-bar i { display: block; height: 100%; width: 0; border-radius: 6px; position: relative;
+  background: linear-gradient(90deg, rgba(255,122,168,.2), #ff7aa8 55%, #ffd86b); box-shadow: 0 0 10px rgba(255,216,107,.7); }
+#bootSplash .bs-bar i::after { content: ""; position: absolute; right: -5px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 30%, #ffd86b 55%, rgba(255,216,107,0) 72%); }
+#bootSplash small { display: block; font-family: var(--body); font-size: 14px; color: #a99fd0; letter-spacing: .08em; opacity: 0; animation: bsIn .6s .7s ease-out forwards; }
+@keyframes bsIn { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #bootSplash h1, #bootSplash .bs-bar, #bootSplash small { animation-duration: .01s; animation-delay: 0s; } }
+</style>
+<div id="bootSplash" role="status" aria-label="Chargement du jeu">
+  <canvas id="bootSky" aria-hidden="true"></canvas>
+  <div class="bs-mid"><h1>Comète<span>Filante</span></h1><div class="bs-bar"><i id="bootBar"></i></div><small>Chargement…</small></div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('bootSplash'), cv = document.getElementById('bootSky'), bar = document.getElementById('bootBar');
+  if (!box || !cv || !cv.getContext) return;
+  var ctx = cv.getContext('2d'), W = 0, H = 0, dpr = 1;
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MIN = calm ? 1200 : 3200, t0 = performance.now(), loaded = document.readyState === 'complete', done = false, raf = 0, last = t0;
+  var dots = [], stars = [];
+  var TINTS = [[255,246,216], [255,216,107], [255,122,168], [170,220,255]];
+  function size() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dots = []; for (var i = 0, n = Math.round(W * H / 3200); i < n; i++) dots.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28 });
+  }
+  function shoot(first) {
+    var big = Math.random() < .14, sp = (big ? 0.55 : 0.75 + Math.random() * .6) * Math.max(W, H) / 1000;
+    var a = 2.2 + Math.random() * .25; /* vers le bas à gauche */
+    return { x: Math.random() * (W + H * .6), y: first ? Math.random() * H * .8 - H * .3 : -40 - Math.random() * H * .4,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, len: (big ? 220 : 70 + Math.random() * 120) * Math.max(.7, W / 1200 + .3),
+      w: big ? 3.2 : 1 + Math.random() * 1.4, c: TINTS[big ? 1 : (Math.random() * TINTS.length) | 0] };
+  }
+  function frame(now) {
+    var dt = Math.min(now - last, 50); last = now;
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < dots.length; i++) { var d = dots[i]; ctx.globalAlpha = .35 + .35 * Math.sin(now / 600 + d.p); ctx.fillStyle = '#fff'; ctx.fillRect(d.x, d.y, d.r, d.r); }
+    ctx.globalAlpha = 1;
+    var want = calm ? 4 : Math.round(14 + W / 70);
+    while (stars.length < want) stars.push(shoot(stars.length < want / 2 && now - t0 < 100));
+    ctx.globalCompositeOperation = 'lighter';
+    for (i = stars.length - 1; i >= 0; i--) {
+      var s = stars[i]; s.x += s.vx * dt; s.y += s.vy * dt;
+      var k = s.len / Math.hypot(s.vx, s.vy), tx = s.x - s.vx * k, ty = s.y - s.vy * k, c = s.c;
+      var g = ctx.createLinearGradient(s.x, s.y, tx, ty);
+      g.addColorStop(0, 'rgba(' + c + ',.95)'); g.addColorStop(.25, 'rgba(' + c + ',.45)'); g.addColorStop(1, 'rgba(' + c + ',0)');
+      ctx.strokeStyle = g; ctx.lineWidth = s.w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(tx, ty); ctx.stroke();
+      var h = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.w * 5);
+      h.addColorStop(0, 'rgba(255,255,255,1)'); h.addColorStop(.3, 'rgba(' + c + ',.7)'); h.addColorStop(1, 'rgba(' + c + ',0)');
+      ctx.fillStyle = h; ctx.beginPath(); ctx.arc(s.x, s.y, s.w * 5, 0, 6.29); ctx.fill();
+      if (s.y - s.len > H || s.x + s.len < 0) stars.splice(i, 1);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    var p = Math.min(1, (now - t0) / MIN); if (!loaded) p = Math.min(p, .88);
+    bar.style.width = (p * 100).toFixed(1) + '%';
+    if (p >= 1 && loaded) return end();
+    raf = requestAnimationFrame(frame);
+  }
+  function end() {
+    if (done) return; done = true; bar.style.width = '100%'; box.classList.add('out');
+    setTimeout(function () { cancelAnimationFrame(raf); if (box.parentNode) box.parentNode.removeChild(box); }, 750);
+  }
+  size(); addEventListener('resize', size);
+  addEventListener('load', function () { loaded = true; });
+  box.addEventListener('pointerdown', function () { if (loaded || document.readyState !== 'loading') { loaded = true; end(); } });
+  setTimeout(function () { loaded = true; }, 9000); /* jamais bloqué sur l'écran de chargement */
+  raf = requestAnimationFrame(frame);
+})();
+</script>
 <svg class="icsprite" width="0" height="0" aria-hidden="true" focusable="false"><defs><linearGradient id="icg-gold" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#fff6cf"/><stop offset="0.45" stop-color="#ffd86b"/><stop offset="1" stop-color="#d98a12"/></linearGradient><linearGradient id="icg-pink" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#ffd6e5"/><stop offset="0.5" stop-color="#ff7aa8"/><stop offset="1" stop-color="#b8325f"/></linearGradient><linearGradient id="icg-cyan" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#dafff9"/><stop offset="0.5" stop-color="#4fe0c8"/><stop offset="1" stop-color="#127a6c"/></linearGradient><linearGradient id="icg-steel" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#cfc9ea"/><stop offset="1" stop-color="#6a6294"/></linearGradient><linearGradient id="icg-fire" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#fff3a0"/><stop offset="0.45" stop-color="#ff9a3c"/><stop offset="1" stop-color="#d8381a"/></linearGradient><linearGradient id="icg-violet" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#ead2ff"/><stop offset="0.5" stop-color="#a26bff"/><stop offset="1" stop-color="#46278f"/></linearGradient><linearGradient id="icg-red" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#ffc0b0"/><stop offset="0.5" stop-color="#ff5252"/><stop offset="1" stop-color="#9c1626"/></linearGradient><linearGradient id="icg-green" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#d8ffdc"/><stop offset="0.5" stop-color="#57e07a"/><stop offset="1" stop-color="#16773a"/></linearGradient><linearGradient id="icg-ice" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#9fe8ff"/><stop offset="1" stop-color="#2b78b5"/></linearGradient><linearGradient id="icg-wood" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#ffe6bb"/><stop offset="0.5" stop-color="#d9a066"/><stop offset="1" stop-color="#8a5530"/></linearGradient><linearGradient id="icg-parch" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#fff3d6"/><stop offset="0.5" stop-color="#e9c98f"/><stop offset="1" stop-color="#b3834a"/></linearGradient><linearGradient id="icg-slate" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#6c6196"/><stop offset="1" stop-color="#251d44"/></linearGradient><linearGradient id="icg-rock" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#c9c0e6"/><stop offset="0.55" stop-color="#8f86b8"/><stop offset="1" stop-color="#463e6c"/></linearGradient><linearGradient id="icg-basalt" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#8a5a4a"/><stop offset="1" stop-color="#2c1714"/></linearGradient><linearGradient id="icg-leaf" gradientUnits="userSpaceOnUse" x1="0" y1="-9.6" x2="0" y2="0"><stop offset="0" stop-color="#7fe08f"/><stop offset="0.5" stop-color="#2ea852"/><stop offset="1" stop-color="#0c5226"/></linearGradient><linearGradient id="icg-bronze" gradientUnits="userSpaceOnUse" x1="12" y1="2" x2="12" y2="22"><stop offset="0" stop-color="#ffd2b0"/><stop offset="0.5" stop-color="#e0905a"/><stop offset="1" stop-color="#8e4a22"/></linearGradient><radialGradient id="icg-glass" gradientUnits="userSpaceOnUse" cx="11.3" cy="9.3" r="3"><stop offset="0" stop-color="#f0ffff"/><stop offset="0.55" stop-color="#5ad1ff"/><stop offset="1" stop-color="#1a4a8a"/></radialGradient><radialGradient id="icg-nebula" gradientUnits="userSpaceOnUse" cx="12" cy="12" r="10.5"><stop offset="0" stop-color="#ff7aa8" stop-opacity=0.55/><stop offset="0.5" stop-color="#6a3ac0" stop-opacity=0.4/><stop offset="1" stop-color="#2a1660" stop-opacity=0/></radialGradient><radialGradient id="icg-portal" gradientUnits="userSpaceOnUse" cx="12" cy="15" r="6"><stop offset="0" stop-color="#ffffff"/><stop offset="0.45" stop-color="#9ffcf0"/><stop offset="1" stop-color="#4b2a9e"/></radialGradient><radialGradient id="icg-void" gradientUnits="userSpaceOnUse" cx="12" cy="12" r="11"><stop offset="0" stop-color="#c86bff" stop-opacity=0.65/><stop offset="0.6" stop-color="#5b1f9e" stop-opacity=0.3/><stop offset="1" stop-color="#140a24" stop-opacity=0/></radialGradient></defs>
 <symbol id="ic-rocket" viewBox="0 0 24 24"><path d="M10.2 18.2h3.6c0 1.6-.7 2.9-1.8 4.1-1.1-1.2-1.8-2.5-1.8-4.1z" fill="url(#icg-fire)"/>
 <path d="M8.7 12.8 5.4 16.2v2.6l3.8-1.7zM15.3 12.8l3.3 3.4v2.6l-3.8-1.7z" fill="url(#icg-pink)" stroke="#1a1030" stroke-width=".8" stroke-linejoin="round"/>
