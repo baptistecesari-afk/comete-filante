@@ -2867,7 +2867,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   function midTone(dim) {
     const k = midL.k, D = depthOf();
     k.setTransform(1, 0, 0, 1, 0, 0); k.shadowBlur = 0;
-    k.globalCompositeOperation = 'source-atop'; k.globalAlpha = .42 + dim * .14; k.fillStyle = D.tint; k.fillRect(0, 0, midL.cv.width, midL.cv.height);
+    k.globalCompositeOperation = 'source-atop'; k.globalAlpha = (classic && decorW === 'c0' ? .1 : .42) + dim * .14; k.fillStyle = D.tint; k.fillRect(0, 0, midL.cv.width, midL.cv.height);
     k.globalCompositeOperation = 'source-over'; k.globalAlpha = 1;
   }
   // couche 3 : brume basse entre le décor et le jeu
@@ -20968,7 +20968,291 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     cam.grad = 1;
     draw3D(k, F, cam);
   }
+  // ===== Autre mode, étape 1 : l'autoroute stellaire, peinte en 4 plans nets (ciel, ville lointaine, ville moyenne, route) =====
+  // Chaque plan est peint une fois à la vraie résolution de l'écran, puis posé avec sa propre parallaxe.
+  // Une seule lumière : elle vient d'en haut à gauche (planète, façades, portiques). Dominante bleu nuit et cyan, moins vive que le jeu.
+  const HW_M = 48; // marge de chaque côté pour la parallaxe
+  let HW = null, hwDirect = false;
+  const hwGeo = (w, h) => { const y0 = Math.round(h * .3), hb = Math.max(w * .62, 230); return { y0, hb, vx: w / 2, yOf: z => y0 + (h - y0) / z, xOf: (X, z) => w / 2 + X / z }; };
+  function hwCanvas(w, h, d) { const c = document.createElement('canvas'); c.width = Math.ceil(w * d); c.height = Math.ceil(h * d); const k = c.getContext('2d'); k.setTransform(d, 0, 0, d, 0, 0); return [c, k]; }
+  const hwR = i => seeded(9100 + i);
+  // ciel : dégradé de nuit, nébuleuse en plusieurs voiles, étoiles de tailles et d'éclats variés, planète en relief avec son atmosphère
+  function hwSky(k, w, h, G) {
+    let g = k.createLinearGradient(0, 0, 0, G.y0 + h * .05); g.addColorStop(0, '#04071a'); g.addColorStop(.55, '#0b1634'); g.addColorStop(1, '#1b3560');
+    k.fillStyle = g; k.fillRect(0, 0, w, h);
+    const blob = (x, y, rx, ry, col, a, rot = 0) => { k.save(); k.translate(x, y); k.rotate(rot); k.scale(1, ry / rx); const q = k.createRadialGradient(0, 0, 0, 0, 0, rx); q.addColorStop(0, col); q.addColorStop(1, col + '00'); k.globalAlpha = a; k.fillStyle = q; k.fillRect(-rx, -rx, rx * 2, rx * 2); k.restore(); };
+    const S = Math.min(w, h);
+    // grands voiles de gaz, puis filaments plus fins, puis bandes de poussière sombre
+    for (let i = 0; i < 9; i++) blob(w * (.05 + hwR(i) * .9), G.y0 * (.1 + hwR(i + 9) * .8), S * (.35 + hwR(i + 18) * .35), S * (.12 + hwR(i + 27) * .14), ['#2a4a9a', '#3a2a7a', '#1a6a8a', '#5a2a6a'][i % 4], .22 + hwR(i + 36) * .14, -.35 + hwR(i + 45) * .3);
+    for (let i = 0; i < 22; i++) blob(w * hwR(i + 60), G.y0 * hwR(i + 90) * .95, S * (.06 + hwR(i + 120) * .12), S * (.015 + hwR(i + 150) * .03), ['#6ab8e8', '#8a7ad8', '#c87ab8', '#4fa8c8'][i % 4], .12 + hwR(i + 180) * .12, -.4 + hwR(i + 210) * .3);
+    for (let i = 0; i < 6; i++) blob(w * hwR(i + 240), G.y0 * (.2 + hwR(i + 250) * .6), S * (.2 + hwR(i + 260) * .2), S * (.02 + hwR(i + 270) * .03), '#02030a', .35, -.35 + hwR(i + 280) * .2);
+    // étoiles : beaucoup de petites, quelques moyennes, de rares brillantes avec un halo
+    for (let i = 0; i < 520; i++) {
+      const x = hwR(i + 300) * w, y = Math.pow(hwR(i + 900), 1.25) * (G.y0 + h * .05), z = hwR(i + 1500), a = .25 + z * .65, r = z > .985 ? 1.5 : z > .9 ? 1 : .55 + z * .3;
+      k.globalAlpha = a * (1 - y / (G.y0 + h * .08) * .5); k.fillStyle = z > .8 ? ['#ffffff', '#cfe4ff', '#ffe8d0'][i % 3] : '#b8c8e8';
+      k.beginPath(); k.arc(x, y, r, 0, 7); k.fill();
+      if (z > .985) { blob(x, y, 7, 7, '#cfe4ff', .5); k.globalAlpha = .45; k.fillStyle = '#e8f2ff'; k.fillRect(x - 6, y - .3, 12, .6); k.fillRect(x - .3, y - 6, .6, 12); }
+    }
+    k.globalAlpha = 1;
+    // planète : surface en bandes et taches, terminateur progressif, atmosphère fine du côté éclairé (lumière en haut à gauche)
+    const px = w * .8, py = G.y0 * .42, pr = S * .1, lx = -.62, ly = -.55;
+    blob(px, py, pr * 1.6, pr * 1.6, '#3a7ac8', .22);
+    k.save(); k.beginPath(); k.arc(px, py, pr, 0, 7); k.clip();
+    g = k.createLinearGradient(px, py - pr, px, py + pr); g.addColorStop(0, '#4a7ab8'); g.addColorStop(.5, '#3a5a98'); g.addColorStop(1, '#2a4078'); k.fillStyle = g; k.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+    for (let i = 0; i < 18; i++) { const yy = py - pr + hwR(i + 2100) * pr * 2, th = pr * (.03 + hwR(i + 2200) * .1); k.globalAlpha = .25; k.fillStyle = i % 3 ? '#6a9ad8' : '#1a2a58'; k.beginPath(); k.ellipse(px, yy, pr * 1.2, th, -.12, 0, 7); k.fill(); }
+    for (let i = 0; i < 10; i++) { const a = hwR(i + 2300) * 6.28, d = Math.sqrt(hwR(i + 2400)) * pr * .8; k.globalAlpha = .2; k.fillStyle = '#9ac8ff'; k.beginPath(); k.ellipse(px + Math.cos(a) * d, py + Math.sin(a) * d, pr * (.05 + hwR(i + 2500) * .1), pr * .03, -.12, 0, 7); k.fill(); }
+    k.globalAlpha = 1;
+    g = k.createRadialGradient(px + lx * pr * .5, py + ly * pr * .5, pr * .2, px + lx * pr * .2, py + ly * pr * .2, pr * 1.9); g.addColorStop(0, 'rgba(255, 255, 255, .16)'); g.addColorStop(.35, 'rgba(0, 0, 0, 0)'); g.addColorStop(.7, 'rgba(2, 4, 16, .75)'); g.addColorStop(1, 'rgba(2, 4, 16, .97)');
+    k.fillStyle = g; k.fillRect(px - pr, py - pr, pr * 2, pr * 2); k.restore();
+    k.save(); k.globalAlpha = .75; k.strokeStyle = '#8ad0ff'; k.lineWidth = Math.max(1, pr * .035); k.beginPath(); k.arc(px, py, pr - .5, Math.atan2(ly, lx) - 1.25, Math.atan2(ly, lx) + 1.25); k.stroke();
+    k.globalAlpha = .3; k.lineWidth = pr * .09; k.beginPath(); k.arc(px, py, pr + pr * .04, Math.atan2(ly, lx) - 1, Math.atan2(ly, lx) + 1); k.stroke(); k.restore();
+    // petite lune, éclairée du même côté
+    const mx = px - pr * 1.9, my = py + pr * .9, mr = pr * .18;
+    g = k.createRadialGradient(mx + lx * mr * .5, my + ly * mr * .5, 0, mx, my, mr); g.addColorStop(0, '#b8c4dc'); g.addColorStop(.7, '#4a5470'); g.addColorStop(1, '#141a2a'); k.fillStyle = g; k.beginPath(); k.arc(mx, my, mr, 0, 7); k.fill();
+    // brume claire sur l'horizon (le plus loin est le plus clair)
+    g = k.createLinearGradient(0, G.y0 - h * .12, 0, G.y0 + h * .04); g.addColorStop(0, 'rgba(90, 160, 220, 0)'); g.addColorStop(1, 'rgba(110, 180, 230, .32)'); k.fillStyle = g; k.fillRect(0, G.y0 - h * .12, w, h * .16);
+  }
+  // ville lointaine : silhouettes claires et brumeuses, très peu de contraste, fenêtres à peine visibles ; halo au point de fuite
+  function hwFarCity(k, w, h, G) {
+    const S = Math.min(w, h);
+    for (const [L, col, hm, a] of [[0, '#5a7ab0', .13, .55], [1, '#3e5a8e', .09, .75]]) {
+      let x = -10;
+      while (x < w + 10) {
+        const bw = S * (.018 + hwR(Math.round(x * 7) + L * 77 + 3000) * .05), bh = h * hm * (.25 + hwR(Math.round(x * 5) + L * 91 + 3100) * .75) * (1 - Math.abs(x - w / 2) / w * .5);
+        k.globalAlpha = a; k.fillStyle = col; k.fillRect(x, G.y0 - bh, bw, bh + h * .03);
+        if (hwR(Math.round(x) + 3200 + L) > .6) { k.fillRect(x + bw * .4, G.y0 - bh - S * .02, Math.max(1, bw * .08), S * .02); }
+        k.globalAlpha = a * .5; k.fillStyle = '#bfe4ff';
+        for (let yy = G.y0 - bh + 3; yy < G.y0 - 2; yy += 4) for (let xx = x + 2; xx < x + bw - 2; xx += 4) if (hwR(Math.round(xx * 3 + yy * 7) + L) > .82) k.fillRect(xx, yy, 1.2, 1.2);
+        x += bw + S * (hwR(Math.round(x) + 3300 + L) * .01);
+      }
+    }
+    k.globalAlpha = 1;
+    // le point de fuite : une ville plus dense au bout de la route, baignée dans un halo cyan et rose
+    const blob = (x, y, rx, ry, col, a) => { k.save(); k.translate(x, y); k.scale(1, ry / rx); const q = k.createRadialGradient(0, 0, 0, 0, 0, rx); q.addColorStop(0, col); q.addColorStop(1, col + '00'); k.globalAlpha = a; k.fillStyle = q; k.fillRect(-rx, -rx, rx * 2, rx * 2); k.restore(); };
+    blob(G.vx, G.y0, S * .5, S * .16, '#4fd0f0', .35); blob(G.vx, G.y0 - S * .02, S * .22, S * .1, '#ff7ad0', .18);
+    for (let i = 0; i < 26; i++) {
+      const u = (i - 12.5) / 12.5, bw = S * (.01 + hwR(i + 3400) * .02), bh = S * (.03 + hwR(i + 3500) * .1) * (1 - Math.abs(u) * .6), x = G.vx + u * S * .26 - bw / 2;
+      k.globalAlpha = .8; k.fillStyle = '#6a8cc0'; k.fillRect(x, G.y0 - bh, bw, bh);
+      k.globalAlpha = .6; k.fillStyle = '#d8f4ff'; for (let yy = G.y0 - bh + 2; yy < G.y0 - 1; yy += 3) if (hwR(i * 31 + Math.round(yy)) > .55) k.fillRect(x + 1, yy, bw - 2, .8);
+    }
+    k.globalAlpha = 1;
+    // brume lumineuse sur toute la ligne d'horizon
+    const g = k.createLinearGradient(0, G.y0 - S * .06, 0, G.y0 + S * .05); g.addColorStop(0, 'rgba(120, 200, 240, 0)'); g.addColorStop(.6, 'rgba(140, 210, 245, .38)'); g.addColorStop(1, 'rgba(90, 150, 220, .2)');
+    k.fillStyle = g; k.fillRect(0, G.y0 - S * .06, w, S * .11);
+  }
+  // ville moyenne : immeubles le long de la route, en perspective, ancrés sous la route et fondus dans une brume lumineuse
+  function hwMidCity(k, w, h, G) {
+    const fog = '#7aa8d8', S = Math.min(w, h), blds = [];
+    for (const side of [-1, 1]) {
+      let z = 9, i = 0;
+      while (z > 1.05 && i < 40) {
+        const d = .35 + hwR(i * 13 + side * 7 + 4000) * .6, X0 = G.hb * (1.25 + hwR(i * 17 + side + 4100) * .5), wd = G.hb * (.35 + hwR(i * 19 + side + 4200) * .55);
+        const hh = h * (.35 + hwR(i * 23 + side + 4300) * .75), roof = Math.floor(hwR(i * 29 + side + 4400) * 4);
+        blds.push({ side, z, d, X0, wd, hh, roof, i });
+        z -= d + .08 + hwR(i * 31 + side + 4500) * .25; i++;
+      }
+    }
+    blds.sort((a, b) => b.z - a.z);
+    for (const b of blds) {
+      const zf = b.z, zn = Math.max(1.02, b.z - b.d), sf = 1 / zf, sn = 1 / zn, yb = (z) => G.yOf(z);
+      const xi = z => G.vx + b.side * b.X0 / z, xo = z => G.vx + b.side * (b.X0 + b.wd) / z, top = z => yb(z) - b.hh / z;
+      const far = Math.min(1, (zf - 1) / 8), lit = b.side > 0; // les faces tournées vers la gauche prennent la lumière
+      const base = mixHex(lit ? '#2a3e66' : '#172440', fog, far * .55), front = mixHex('#1f3054', fog, far * .55);
+      const bottom = h + 40;
+      // face du côté de la route (en perspective)
+      k.beginPath(); k.moveTo(xi(zf), top(zf)); k.lineTo(xi(zn), top(zn)); k.lineTo(xi(zn), bottom); k.lineTo(xi(zf), bottom); k.closePath();
+      let g = k.createLinearGradient(0, top(zn), 0, yb(zn)); g.addColorStop(0, mixHex(base, '#ffffff', lit ? .08 : 0)); g.addColorStop(1, mixHex(base, '#000000', .25)); k.fillStyle = g; k.fill();
+      // face avant (vers nous)
+      k.beginPath(); k.moveTo(xi(zn), top(zn)); k.lineTo(xo(zn), top(zn)); k.lineTo(xo(zn), bottom); k.lineTo(xi(zn), bottom); k.closePath();
+      g = k.createLinearGradient(xi(zn), 0, xo(zn), 0); g.addColorStop(0, mixHex(front, '#ffffff', lit ? .05 : .02)); g.addColorStop(1, mixHex(front, '#000000', .2)); k.fillStyle = g; k.fill();
+      // arête éclairée et rebord de toit
+      k.globalAlpha = .55 * (1 - far * .6); k.strokeStyle = lit ? '#9cc8f0' : '#4a6a9a'; k.lineWidth = 1; k.beginPath(); k.moveTo(xi(zn), top(zn)); k.lineTo(xi(zn), yb(zn)); k.stroke(); k.globalAlpha = 1;
+      k.fillStyle = mixHex('#3a5480', fog, far * .5); k.fillRect(Math.min(xi(zn), xo(zn)) - 1, top(zn) - 2 * sn, Math.abs(xo(zn) - xi(zn)) + 2, 3 * sn);
+      // fenêtres : par groupes, allumées ou non, d'intensités différentes (face avant)
+      const fw = Math.abs(xo(zn) - xi(zn)), fx0 = Math.min(xi(zn), xo(zn)), ty = top(zn), floors = Math.max(3, Math.floor(b.hh * sn / (7 * sn + 3))), cols = Math.max(2, Math.floor(fw / Math.max(4, 9 * sn)));
+      const cw = fw / cols, rh = (yb(zn) + 40 * sn - ty) / floors;
+      for (let r = 1; r < floors; r++) {
+        const rowOn = hwR(b.i * 101 + r * 7 + b.side + 4600) > .35;
+        for (let c = 0; c < cols; c++) {
+          const v = hwR(b.i * 211 + r * 31 + c * 7 + b.side + 4700); if (!rowOn && v > .15) continue; if (v < .35) continue;
+          const warm = hwR(b.i * 7 + r + c * 3 + 4800) > .93;
+          k.globalAlpha = (.25 + (v - .35) * .9) * (1 - far * .55); k.fillStyle = warm ? '#ffd8a0' : v > .85 ? '#d8f4ff' : '#7ac8f0';
+          k.fillRect(fx0 + c * cw + cw * .2, ty + r * rh + rh * .2, cw * .6, rh * .45);
+        }
+      }
+      // fenêtres de la face en perspective : bandes horizontales qui suivent la fuite
+      for (let r = 1; r < floors; r++) {
+        if (hwR(b.i * 53 + r + b.side + 4900) < .4) continue;
+        const u0 = .1 + hwR(b.i * 59 + r + 5000) * .3, u1 = u0 + .2 + hwR(b.i * 61 + r + 5100) * .4, fr = r / floors;
+        const P = u => { const z = zf + (zn - zf) * u; return [xi(z), top(z) + (yb(z) + 40 / z - top(z)) * fr]; };
+        const [ax, ay] = P(u0), [bx, by] = P(Math.min(.95, u1));
+        k.globalAlpha = (.18 + hwR(b.i + r * 3 + 5200) * .3) * (1 - far * .55); k.strokeStyle = lit ? '#9ad8ff' : '#5aa0d8'; k.lineWidth = Math.max(.8, 3 * sn); k.beginPath(); k.moveTo(ax, ay); k.lineTo(bx, by); k.stroke();
+      }
+      k.globalAlpha = 1;
+      // détails : rebords d'étage, panneau, conduits, climatiseurs, antennes, enseigne sobre
+      k.strokeStyle = 'rgba(10, 16, 34, .45)'; k.lineWidth = Math.max(.6, 1.6 * sn);
+      for (let r = 2; r < floors; r += 3) { k.beginPath(); k.moveTo(fx0, ty + r * rh); k.lineTo(fx0 + fw, ty + r * rh); k.stroke(); }
+      if (fw > 10) {
+        k.fillStyle = mixHex('#0e1730', fog, far * .4); const dx = fx0 + fw * (.15 + hwR(b.i + 5300) * .6); k.fillRect(dx, ty + 4 * sn, Math.max(1, 3 * sn), yb(zn) - ty);
+        for (let j = 0; j < 3; j++) { const ax = fx0 + fw * hwR(b.i * 3 + j + 5400) * .8, ay = ty + rh * (2 + Math.floor(hwR(b.i * 5 + j + 5500) * (floors - 3))); k.fillStyle = mixHex('#3a4a6a', fog, far * .4); k.fillRect(ax, ay, Math.max(2, 8 * sn), Math.max(1.5, 5 * sn)); k.fillStyle = 'rgba(0, 0, 0, .35)'; k.fillRect(ax, ay + Math.max(1.5, 5 * sn) - 1, Math.max(2, 8 * sn), 1); }
+      }
+      const rx = (xi(zn) + xo(zn)) / 2, rw = fw;
+      k.fillStyle = mixHex('#2a3c62', fog, far * .5);
+      if (b.roof === 0) { k.fillRect(rx - rw * .3, ty - 10 * sn, rw * .6, 10 * sn); k.fillRect(rx - rw * .15, ty - 18 * sn, rw * .3, 8 * sn); }
+      else if (b.roof === 1) { k.beginPath(); k.moveTo(rx - rw / 2, ty); k.lineTo(rx + rw * .2, ty - 22 * sn); k.lineTo(rx + rw / 2, ty); k.closePath(); k.fill(); }
+      else if (b.roof === 2) { k.fillRect(rx - rw * .35, ty - 6 * sn, rw * .2, 6 * sn); k.fillRect(rx + rw * .1, ty - 9 * sn, rw * .25, 9 * sn); }
+      k.strokeStyle = mixHex('#5a6a8a', fog, far * .5); k.lineWidth = Math.max(.6, 1.4 * sn); k.beginPath(); k.moveTo(rx + rw * .25, ty - (b.roof === 0 ? 18 : 6) * sn); k.lineTo(rx + rw * .25, ty - (b.roof === 0 ? 18 : 6) * sn - 30 * sn); k.stroke();
+      HW.blink.push({ x: rx + rw * .25, y: ty - (b.roof === 0 ? 18 : 6) * sn - 30 * sn, r: Math.max(3, 7 * sn), ph: hwR(b.i + b.side * 3 + 5600) * 6.28, far });
+      if (fw > 18 && hwR(b.i * 7 + b.side + 5700) > .6) { const sy = ty + rh * 2, sh = Math.max(3, 12 * sn); k.globalAlpha = .55 * (1 - far * .6); k.fillStyle = b.i % 2 ? '#3fa8c8' : '#a85a9a'; k.fillRect(fx0 + fw * .15, sy, fw * .7, sh); k.globalAlpha = .4; k.fillStyle = '#e8f8ff'; k.fillRect(fx0 + fw * .22, sy + sh * .4, fw * .56, Math.max(.8, sh * .15)); k.globalAlpha = 1; }
+      // passerelle vers le voisin de temps en temps
+      if (hwR(b.i * 11 + b.side + 5800) > .75 && zn > 1.3) { const py = top(zn) + (yb(zn) - top(zn)) * .4; k.fillStyle = mixHex('#24365c', fog, far * .5); k.fillRect(Math.min(xi(zn), xo(zn)) - 30 * sn * b.side * 0, py, 1, 1); k.fillRect(b.side < 0 ? xo(zn) - 40 * sn : xo(zn), py, 40 * sn, 4 * sn); k.globalAlpha = .5; k.fillStyle = '#7ad8ff'; k.fillRect(b.side < 0 ? xo(zn) - 40 * sn : xo(zn), py + 4 * sn, 40 * sn, Math.max(.6, sn)); k.globalAlpha = 1; }
+      // brume de distance posée sur l'immeuble
+      if (far > .05) { k.globalAlpha = far * .45; k.fillStyle = fog; k.beginPath(); k.moveTo(xi(zf), top(zf)); k.lineTo(xi(zn), top(zn)); k.lineTo(xo(zn), top(zn)); k.lineTo(xo(zn), bottom); k.lineTo(xi(zf), bottom); k.closePath(); k.fill(); k.globalAlpha = 1; }
+    }
+    // la route est surélevée : sous son niveau, les immeubles se fondent dans une brume lumineuse
+    for (const side of [-1, 1]) {
+      k.save(); k.beginPath(); k.moveTo(G.vx + side * G.hb * .04, G.y0); k.lineTo(G.vx + side * G.hb * 1.2, h); k.lineTo(side < 0 ? -HW_M : w + HW_M, h); k.lineTo(side < 0 ? -HW_M : w + HW_M, G.y0); k.closePath(); k.clip();
+      const g = k.createLinearGradient(0, G.y0, 0, h); g.addColorStop(0, 'rgba(120, 200, 240, .18)'); g.addColorStop(.3, 'rgba(80, 150, 220, .32)'); g.addColorStop(.75, 'rgba(50, 100, 190, .55)'); g.addColorStop(1, 'rgba(30, 60, 150, .7)');
+      k.fillStyle = g; k.fillRect(-HW_M, G.y0, w + HW_M * 2, h - G.y0);
+      for (let i = 0; i < 5; i++) { const yy = G.y0 + (h - G.y0) * (.15 + i * .2), q = k.createLinearGradient(0, yy - 20, 0, yy + 30); q.addColorStop(0, 'rgba(140, 210, 250, 0)'); q.addColorStop(.5, 'rgba(140, 210, 250, .1)'); q.addColorStop(1, 'rgba(140, 210, 250, 0)'); k.fillStyle = q; k.fillRect(-HW_M, yy - 20, w + HW_M * 2, 50); }
+      k.restore();
+    }
+  }
+  // route : plaques en perspective, joints, usure légère, glissières, néons cyan et rose et leurs reflets doux
+  function hwRoad(k, w, h, G) {
+    const L = G.vx - G.hb * 1.12, R2 = G.vx + G.hb * 1.12, edge = (s, z) => G.vx + s * G.hb * 1.12 / z;
+    // tablier sous la route (épaisseur visible sur les côtés)
+    for (const s of [-1, 1]) { k.beginPath(); k.moveTo(G.vx + s * G.hb * .02, G.y0); k.lineTo(s < 0 ? L : R2, h); k.lineTo(s < 0 ? L - G.hb * .08 : R2 + G.hb * .08, h); k.lineTo(G.vx + s * G.hb * .03, G.y0); k.closePath(); k.fillStyle = '#0c1428'; k.fill(); }
+    k.beginPath(); k.moveTo(G.vx - G.hb * .02, G.y0); k.lineTo(G.vx + G.hb * .02, G.y0); k.lineTo(R2, h); k.lineTo(L, h); k.closePath();
+    let g = k.createLinearGradient(0, G.y0, 0, h); g.addColorStop(0, '#3a5480'); g.addColorStop(.12, '#1f2e52'); g.addColorStop(.5, '#141e3a'); g.addColorStop(1, '#0c1430'); k.fillStyle = g; k.fill();
+    k.save(); k.clip();
+    // plaques : lignes de joints longitudinales et transversales, chaque plaque un peu plus claire ou plus sombre
+    const rows = [];
+    for (let z = 1; z < 40; z *= 1.16) rows.push(z);
+    for (let i = 0; i < rows.length - 1; i++) {
+      const za = rows[i], zb = rows[i + 1], ya = G.yOf(za), yb = G.yOf(zb);
+      for (let c = -4; c < 4; c++) {
+        const v = hwR(i * 17 + c + 6000) - .5; if (Math.abs(v) < .12) continue;
+        const xa0 = G.vx + c * G.hb * .28 / za, xa1 = G.vx + (c + 1) * G.hb * .28 / za, xb0 = G.vx + c * G.hb * .28 / zb, xb1 = G.vx + (c + 1) * G.hb * .28 / zb;
+        k.globalAlpha = Math.abs(v) * .22; k.fillStyle = v > 0 ? '#5a74a8' : '#04060e';
+        k.beginPath(); k.moveTo(xa0, ya); k.lineTo(xa1, ya); k.lineTo(xb1, yb); k.lineTo(xb0, yb); k.closePath(); k.fill();
+      }
+    }
+    k.globalAlpha = .35; k.strokeStyle = '#060a18'; k.lineWidth = 1;
+    k.beginPath(); for (let c = -4; c <= 4; c++) { k.moveTo(G.vx, G.y0); k.lineTo(G.vx + c * G.hb * .28, h); } k.stroke();
+    // usure : petites taches et traces de pneus, plus nettes près de nous
+    for (let i = 0; i < 260; i++) {
+      const z = 1 + Math.pow(hwR(i + 6100), 2) * 12, X = (hwR(i + 6200) - .5) * 2 * G.hb, y = G.yOf(z), x = G.vx + X / z, r = (2 + hwR(i + 6300) * 7) / z;
+      k.globalAlpha = .12 + hwR(i + 6400) * .12; k.fillStyle = hwR(i + 6500) > .5 ? '#04060e' : '#4a5c88'; k.beginPath(); k.ellipse(x, y, r * 2.5, r * .5, 0, 0, 7); k.fill();
+    }
+    for (const lane of [-.42, -.14, .14, .42]) { k.globalAlpha = .1; k.strokeStyle = '#02030a'; k.lineWidth = 6; k.beginPath(); k.moveTo(G.vx + lane * G.hb * .02, G.y0); k.lineTo(G.vx + lane * G.hb * 1.1, h); k.stroke(); }
+    // reflets doux des néons sur la route : cyan à gauche, rose à droite, flous et peu saturés
+    for (const [s, col] of [[-1, '79, 200, 240'], [1, '220, 110, 200']]) {
+      g = k.createLinearGradient(edge(s, 1), 0, G.vx + s * G.hb * .55, 0); g.addColorStop(0, `rgba(${col}, .2)`); g.addColorStop(1, `rgba(${col}, 0)`);
+      k.globalAlpha = 1; k.fillStyle = g; k.beginPath(); k.moveTo(G.vx, G.y0); k.lineTo(edge(s, 1), h); k.lineTo(G.vx + s * G.hb * .4, h); k.closePath(); k.fill();
+    }
+    // centre plus sombre : rien de vif là où on joue
+    g = k.createRadialGradient(G.vx, h * .72, 0, G.vx, h * .72, G.hb * .9); g.addColorStop(0, 'rgba(4, 6, 18, .35)'); g.addColorStop(1, 'rgba(4, 6, 18, 0)'); k.fillStyle = g; k.fillRect(0, G.y0, w, h);
+    k.restore(); k.globalAlpha = 1;
+    // glissières : un muret avec des panneaux, puis le néon et son halo
+    for (const [s, neon] of [[-1, '#5fd8f8'], [1, '#e86ad0']]) {
+      const wall = z => G.vx + s * G.hb * 1.12 / z, wallTop = z => G.yOf(z) - G.hb * .07 / z;
+      k.beginPath(); k.moveTo(wall(40), G.yOf(40)); k.lineTo(wall(1), h); k.lineTo(wall(1), wallTop(1)); k.lineTo(wall(40), wallTop(40)); k.closePath();
+      g = k.createLinearGradient(0, G.y0, 0, h); g.addColorStop(0, '#2a3a60'); g.addColorStop(1, s < 0 ? '#1a2848' : '#24345a'); k.fillStyle = g; k.fill();
+      k.strokeStyle = 'rgba(6, 10, 24, .6)'; k.lineWidth = 1; k.beginPath(); for (let z = 1.1; z < 30; z *= 1.22) { k.moveTo(wall(z), G.yOf(z)); k.lineTo(wall(z), wallTop(z)); } k.stroke();
+      for (const [lw, a] of [[10, .08], [5, .16], [2, .8]]) { k.globalAlpha = a; k.strokeStyle = neon; k.lineWidth = lw; k.beginPath(); k.moveTo(wall(40), wallTop(40)); k.lineTo(wall(1), wallTop(1)); k.stroke(); }
+      k.globalAlpha = .5; k.strokeStyle = '#f0fbff'; k.lineWidth = .7; k.beginPath(); k.moveTo(wall(40), wallTop(40)); k.lineTo(wall(1), wallTop(1)); k.stroke(); k.globalAlpha = 1;
+    }
+  }
+  // portiques : 4 modèles différents (poutres, treillis avec câbles, arche à lumières, panneau holographique), peints une fois à leur plus grande taille
+  function hwGantrySprite(v, w, h, G, d) {
+    const Z = 1.35, s = 1 / Z, span = G.hb * 1.25 * s, top = G.hb * .95 * s, pw = Math.max(4, G.hb * .06 * s), cw = span * 2 + pw * 4, ch = top + pw * 3 + 20;
+    const [c, k] = hwCanvas(cw, ch, d), cx = cw / 2, gy = ch - 2;
+    const metal = (x, y, ww, hh, lit = true) => { const g = k.createLinearGradient(x, 0, x + ww, 0); g.addColorStop(0, lit ? '#6a84b0' : '#2a3a5e'); g.addColorStop(.45, lit ? '#3a5080' : '#22304e'); g.addColorStop(1, '#141c34'); k.fillStyle = g; k.fillRect(x, y, ww, hh); };
+    const beamY = gy - top;
+    for (const sd of [-1, 1]) { metal(cx + sd * span - pw / 2, beamY, pw, top, sd < 0); k.fillStyle = 'rgba(0, 0, 0, .3)'; for (let y = beamY + pw * 2; y < gy; y += pw * 2.5) k.fillRect(cx + sd * span - pw / 2, y, pw, 1); }
+    if (v === 0) { // deux poutres pleines et feux de signalisation
+      for (const o of [0, pw * 1.4]) { const g = k.createLinearGradient(0, beamY + o - pw * .5, 0, beamY + o + pw * .5); g.addColorStop(0, '#6a84b0'); g.addColorStop(1, '#172240'); k.fillStyle = g; k.fillRect(cx - span - pw, beamY + o - pw * .5, span * 2 + pw * 2, pw); }
+      for (let i = -3; i <= 3; i++) { k.fillStyle = '#0c1226'; k.fillRect(cx + i * span * .25 - pw * .4, beamY + pw * 2, pw * .8, pw * .8); k.fillStyle = i % 2 ? '#7ad8ff' : '#ff8ad8'; k.globalAlpha = .6; k.fillRect(cx + i * span * .25 - pw * .25, beamY + pw * 2.15, pw * .5, pw * .5); k.globalAlpha = 1; }
+    } else if (v === 1) { // treillis avec câbles qui pendent
+      const t0 = beamY - pw * .6, t1 = beamY + pw * 1.2;
+      metal(cx - span - pw, t0, span * 2 + pw * 2, pw * .4); metal(cx - span - pw, t1, span * 2 + pw * 2, pw * .4);
+      k.strokeStyle = '#3a5080'; k.lineWidth = Math.max(1, pw * .2); k.beginPath(); for (let x = cx - span; x < cx + span; x += pw * 1.8) { k.moveTo(x, t0 + pw * .4); k.lineTo(x + pw * .9, t1); k.lineTo(x + pw * 1.8, t0 + pw * .4); } k.stroke();
+      k.strokeStyle = 'rgba(10, 14, 30, .8)'; k.lineWidth = Math.max(.8, pw * .1); k.beginPath(); for (let i = 0; i < 5; i++) { const x0 = cx - span * .8 + i * span * .4; k.moveTo(x0, t1 + pw * .4); k.quadraticCurveTo(x0 + span * .2, t1 + pw * (1.8 + i % 2), x0 + span * .4, t1 + pw * .4); } k.stroke();
+    } else if (v === 2) { // arche lumineuse
+      k.lineWidth = pw * .9; k.strokeStyle = '#2a3a60'; k.beginPath(); k.moveTo(cx - span, beamY + pw); k.quadraticCurveTo(cx, beamY - pw * 3.5, cx + span, beamY + pw); k.stroke();
+      k.lineWidth = pw * .3; k.strokeStyle = '#6a84b0'; k.beginPath(); k.moveTo(cx - span, beamY + pw * .7); k.quadraticCurveTo(cx, beamY - pw * 3.8, cx + span, beamY + pw * .7); k.stroke();
+      for (let i = 1; i < 12; i++) { const u = i / 12, x = cx - span + u * span * 2, y = (1 - u) * (1 - u) * (beamY + pw) + 2 * u * (1 - u) * (beamY - pw * 3.5) + u * u * (beamY + pw); k.globalAlpha = .7; k.fillStyle = i % 2 ? '#9ae4ff' : '#c8b4ff'; k.beginPath(); k.arc(x, y + pw * .3, pw * .22, 0, 7); k.fill(); k.globalAlpha = 1; }
+    } else { // poutre simple et grand panneau holographique sobre sur un côté
+      const g = k.createLinearGradient(0, beamY - pw * .5, 0, beamY + pw * .5); g.addColorStop(0, '#6a84b0'); g.addColorStop(1, '#172240'); k.fillStyle = g; k.fillRect(cx - span - pw, beamY - pw * .5, span * 2 + pw * 2, pw);
+      const px = cx + span * .2, pwid = span * .7, ph = pw * 3.2; k.fillStyle = '#0a1426'; k.fillRect(px, beamY + pw * .6, pwid, ph);
+      k.globalAlpha = .55; k.fillStyle = '#2a7aa8'; k.fillRect(px + pw * .2, beamY + pw * .8, pwid - pw * .4, ph - pw * .4);
+      k.globalAlpha = .8; k.fillStyle = '#d8f4ff'; for (let i = 0; i < 3; i++) k.fillRect(px + pw * .5, beamY + pw * (1.2 + i * .8), pwid * (.4 + (i % 2) * .3), Math.max(1, pw * .22));
+      k.globalAlpha = 1;
+    }
+    // petites lampes sous la poutre
+    for (const sd of [-1, 1]) { k.globalAlpha = .55; k.fillStyle = '#bfe8ff'; k.fillRect(cx + sd * span - pw * .35, beamY + pw * 1.6, pw * .7, pw * .25); k.globalAlpha = 1; }
+    return { c, cw, ch, Z, cx, gy };
+  }
+  function hwBuild() {
+    const d = DPR, w = W + HW_M * 2, h = H, G = hwGeo(W, H), key = W + 'x' + H + ':' + d;
+    if (HW && HW.key === key) return HW;
+    HW = { key, blink: [], G };
+    const mk = paint => { const [c, k] = hwCanvas(w, h, d); k.translate(HW_M, 0); paint(k, W, H, G); return c; };
+    HW.sky = mk(hwSky); HW.far = mk(hwFarCity); HW.mid = mk(hwMidCity); HW.road = mk(hwRoad);
+    HW.gant = [0, 1, 2, 3].map(v => hwGantrySprite(v, W, H, G, d));
+    return HW;
+  }
+  // pose un plan avec un décalage horizontal (la route est posée en bandes : plus elle est proche, plus elle se décale)
+  function hwPut(c, ox, y0 = 0, y1 = H) { const d = c.width / (W + HW_M * 2); ctx.drawImage(c, 0, y0 * d, c.width, (y1 - y0) * d, -HW_M + ox, y0, W + HW_M * 2, y1 - y0); }
+  function hwPortique(T, a, par) {
+    const G = HW.G, sp = 2.6, n = 6;
+    for (let i = n - 1; i >= 0; i--) {
+      const z = 1.15 + ((i * sp - T * 1.1) % (n * sp) + n * sp) % (n * sp); if (z > 14) continue;
+      const g = HW.gant[(i + Math.floor((T * 1.1 - i * sp) / (n * sp) + 1000)) % 4], sc = g.Z / z, fade = Math.min(1, (14 - z) / 4) * (1 - Math.min(1, (z - 1) / 14) * .5);
+      const ox = par * (.25 + .6 / z), dw = g.cw * sc, dh = g.ch * sc, x = G.vx - g.cx * sc + ox, y = G.yOf(z) - g.gy * sc;
+      ctx.globalAlpha = a * fade; ctx.drawImage(g.c, x, y, dw, dh);
+    }
+    ctx.globalAlpha = a;
+  }
+  // tout le décor de l'autoroute pour une image : plans fixes en parallaxe, puis ce qui bouge (marquages, portiques, véhicules de lumière, feux)
+  // part : 0 = tout, 1 = ciel et ville lointaine seulement, 2 = ville moyenne, route et ce qui bouge
+  // (en partie, les vaisseaux du fond passent entre les deux : derrière la ville, devant le ciel)
+  function clHighway(t, a, part = 0) {
+    hwBuild();
+    const T = reduce ? 0 : t / 1000, par = typeof player !== 'undefined' && player && state === 'play' && !reduce ? (W / 2 - player.x) * .05 : 0, G = HW.G;
+    const r1 = x => Math.round(x * DPR) / DPR;
+    ctx.save(); ctx.globalAlpha = a;
+    if (part !== 2) { hwPut(HW.sky, r1(par * .08)); hwPut(HW.far, r1(par * .2)); }
+    if (part === 1) { ctx.restore(); return; }
+    hwPut(HW.mid, r1(par * .45));
+    // la route en 12 bandes : le loin bouge peu, le près bouge plus
+    const N = 12; for (let i = 0; i < N; i++) { const y0 = G.y0 + (H - G.y0) * Math.pow(i / N, 1.6), y1 = G.y0 + (H - G.y0) * Math.pow((i + 1) / N, 1.6) + .5, u = (y1 - G.y0) / (H - G.y0); hwPut(HW.road, r1(par * (.2 + u * .7)), Math.floor(y0), Math.ceil(y1)); }
+    // marquages qui défilent vers nous (discrets au centre)
+    for (const [lane, col] of [[-.28, '#5fb8d8'], [0, '#9a6ab8'], [.28, '#5fb8d8']]) {
+      for (let j = 0; j < 14; j++) {
+        const z0 = 1 + ((j * 1.6 - T * 4.2) % 22.4 + 22.4) % 22.4, z1 = z0 + .55; if (z0 > 22) continue;
+        const ya = G.yOf(z0), yb = G.yOf(z1), u = (ya - G.y0) / (H - G.y0), ox = par * (.2 + u * .7), wa = G.hb * .018 / z0, wb = G.hb * .018 / z1, xa = G.vx + lane * G.hb / z0 + ox, xb = G.vx + lane * G.hb / z1 + ox;
+        ctx.globalAlpha = a * (lane === 0 ? .32 : .42) * Math.min(1, (22 - z0) / 6); ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(xa - wa, ya); ctx.lineTo(xa + wa, ya); ctx.lineTo(xb + wb, yb); ctx.lineTo(xb - wb, yb); ctx.closePath(); ctx.fill();
+      }
+    }
+    hwPortique(T, a, par);
+    // véhicules de lumière au loin, sur les voies latérales, discrets
+    for (let i = 0; i < 8; i++) {
+      const q = (seeded(i + 9500) + T * (.18 + seeded(i + 9520) * .12)) % 1, z = 20 - q * 18.5, side = i % 2 ? 1 : -1, X = side * G.hb * (.62 + seeded(i + 9540) * .3), y = G.yOf(z), x = G.vx + X / z + par * (.2 + (y - G.y0) / (H - G.y0) * .7), L = G.hb * .12 / z;
+      ctx.globalAlpha = a * .5 * Math.min(1, q * 3) * (1 - q * .5); ctx.strokeStyle = side < 0 ? '#ffe0b0' : '#ff7a8a'; ctx.lineWidth = Math.max(1, 6 / z);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - L * .2); ctx.stroke();
+      ctx.globalAlpha *= .5; ctx.drawImage(softSprite(side < 0 ? '#ffe0b0' : '#ff7a8a'), x - L, y - L * .5, L * 2, L);
+    }
+    // feux des antennes qui clignotent doucement
+    for (const b of HW.blink) { const p = Math.max(0, Math.sin(T * 1.6 + b.ph)); if (p < .3) continue; ctx.globalAlpha = a * p * (1 - b.far * .6) * .8; ctx.drawImage(softSprite('#ff6a7a'), b.x - HW_M * 0 + par * .45 - b.r, b.y - b.r, b.r * 2, b.r * 2); }
+    ctx.restore();
+  }
+  // version fixe (aperçus, menus) : tous les plans empilés, les portiques à leur place
+  function hwStatic(k) { const old = ctx; ctx = k; try { clHighway(0, 1); } finally { ctx = old; } }
   function classicLayer(s, k, S) {
+    if (s === 0) { hwStatic(k); return; }
     const R = i => seeded(s * 1000 + i);
     const glowDot = (x, y, r, col, a) => { const g = k.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, col + '00'); k.globalAlpha = a; k.fillStyle = g; k.fillRect(x - r, y - r, r * 2, r * 2); k.globalAlpha = 1; };
     const lin = (x0, y0, x1, y1, stops) => { const g = k.createLinearGradient(x0, y0, x1, y1); for (const [o, c] of stops) g.addColorStop(o, c); return g; };
@@ -21402,6 +21686,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     const k = Math.min(1, Math.max(0, (t - decorStart) / (clPortal ? 250 : 2000))), A = on ? 1 : 0;
     for (const [ww, a] of [[decorPrev, (1 - k) * A], [decorW, k * A]]) {
       if (a <= .01 || (ww === 0) !== !!far) continue;
+      if (ww === 'c0') { if (!hwDirect) clHighway(t, a); continue; } // l'autoroute a ses 4 plans nets en parallaxe
       ctx.globalAlpha = a; ctx.drawImage(decorLayer(ww), 0, 0, W, H); ctx.globalAlpha = 1;
       drawDecorLive(ww, t, a);
     }
@@ -21419,9 +21704,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       bgDim += ((boss && cineT <= 0 ? 1 : 0) - bgDim) * Math.min(1, dd * 1.5);
       // le ciel lointain bouge à peine : on ne le repeint qu'une image sur deux (le jeu, lui, reste à pleine vitesse)
       farSkip = !!farL.cv && t - farL.t < 28 && farL.w === world && farL.W === W && farL.H === H;
+      // sur l'autoroute de l'Autre mode, le ciel opaque de l'autoroute recouvre tout : inutile de repeindre le ciel lointain
+      hwDirect = classic && decorW === 'c0' && !clPortal && t - decorStart > 2100 && !!farL.cv && farL.W === W && farL.H === H;
+      if (hwDirect) farSkip = true;
       if (farSkip) ctx = mainK;
       else { farL.t = t; farL.w = world; farL.W = W; farL.H = H; ctx = layerStart(farL, Math.max(.35, Math.min(.6, DPR * .27))); }
-    } else farSkip = false;
+    } else { farSkip = false; hwDirect = false; }
     const g = ctx.createLinearGradient(0, 0, 0, H);
     const th = bgNow(t);
     g.addColorStop(0, th.top); g.addColorStop(1, th.bottom);
@@ -21494,7 +21782,9 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (toned) {
       // couche 1 prête : on la pose, puis on peint la couche 2 à part
       if (!farSkip) farTone(t, bgDim, par);
-      ctx = mainK; ctx.drawImage(farL.cv, -20, -20, farL.cv.width / farL.s, farL.cv.height / farL.s);
+      ctx = mainK;
+      // l'autoroute de l'Autre mode est peinte directement à la vraie résolution de l'écran (nette, même sur Retina)
+      if (hwDirect) clHighway(t, 1, 1); else ctx.drawImage(farL.cv, -20, -20, farL.cv.width / farL.s, farL.cv.height / farL.s);
       ctx = layerStart(midL, Math.max(.6, Math.min(1, DPR * .5)), true);
     }
     // planètes et vaisseaux lointains, puis devant eux le décor propre au monde en cours : glace, volcans, lianes, vide…
@@ -21507,6 +21797,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       // couche 2 prête : voilée de brume, posée sur le ciel ; puis la brume basse et les particules proches
       midTone(bgDim);
       ctx = mainK; ctx.drawImage(midL.cv, -20, -20, midL.cv.width / midL.s, midL.cv.height / midL.s);
+      if (hwDirect) clHighway(t, 1, 2);
       bgL = null;
       drawMist(t);
       drawNear(t, drift, par);
