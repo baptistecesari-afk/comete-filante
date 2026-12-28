@@ -7630,7 +7630,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   const phoneMQ = matchMedia('(max-width: 560px)'), turnMQ = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
   const phoneUI = () => phoneMQ.matches;
   const homeStill = () => phoneUI() && state === 'menu' && !$('menu').hidden;
-  let stillKey = '', stillT = 0, stillN = 0, wasTurned = false;
+  let stillKey = '', wasTurned = false;
   // on verrouille le portrait là où le navigateur le permet (appli installée, Android) ; Safari sur iPhone refuse souvent : l'écran « Tourne ton téléphone » prend le relais
   addEventListener('pointerdown', () => {
     if (state === 'duel' || document.body.classList.contains('wideok') || Math.min(screen.width, screen.height) >= 500 || !matchMedia('(pointer: coarse)').matches) return;
@@ -25088,21 +25088,22 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     else if (state === 'dying') updateDying(dt);
     else if (state === 'film') updatePrologue(dt);
     else if (state === 'over') updateFx(dt);
-    // accueil du téléphone : le fond est peint une fois puis reste immobile (rien ne passe, rien ne dérive)
+    // accueil du téléphone : un mouvement doux seulement. Le décor dérive lentement (planètes, astres, décors),
+    // mais rien ne traverse l'écran : pas de comètes, de météores, de combats ni de vaisseaux qui passent
     const still = homeStill();
     if (still) {
-      const key = `${cv.width}x${cv.height}:${bgIdx}:${world}`;
-      if (!stillKey) resetScenery(false);
-      if (key !== stillKey) { stillKey = key; stillT = performance.now() + 2100; stillN = 12; }
+      if (!stillKey) { stillKey = 'on'; resetScenery(false); }
+      fightT = cruiserT = meteorT = cometT = swarmT = bigT = 99;
+      ship3dT = 99;
+      updateScenery(dt * .35);
     } else stillKey = '';
     if (!still && state !== 'pause' && state !== 'story' && state !== 'talk') updateScenery(dt);
     document.body.classList.toggle('jeu', !cineReplay && ['play', 'pause', 'launch', 'dying', 'talk'].includes(state));
     document.body.classList.toggle('sanscurseur', !cineReplay && state === 'play');
     // fluidité : derrière un panneau (Hangar, trophées, carte…), le décor n'est qu'un fond voilé qui bouge à peine,
     // on le redessine donc une image sur trois ; toute la puissance va aux aperçus du Hangar
-    if (still ? stillN > 0 : (state !== 'hangar' || t - bgDrawn > 45)) {
+    if (state !== 'hangar' || t - bgDrawn > 45) {
       bgDrawn = t;
-      if (still) { stillN--; t = stillT; }
       // chez le pote, la fusée 1 est celle de l'hôte : on prête son style pendant le dessin
       // le décollage est une petite scène : on la dessine à la taille de l'écran ; le reste dans le cadre du terrain
       onScreen(() => drawField(() => { if (netRole === 'guest' && netPeer) { cfg = netPeer.cfg; try { draw(t); } finally { cfg = netMine; } } else draw(t); }));
@@ -25568,29 +25569,22 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // minuteurs : une fois par seconde, seulement quand le menu est affiché
   setInterval(() => { if (!$('menu').hidden && mView === 'home') renderQuick(); if (mSheetPart === 'defi' && defiSave.done) $('mDefiNext').textContent = `Prochain défi dans ${hms(untilMidnight())}.`; }, 1000);
   // le vaisseau équipé, en grand, qui flotte doucement avec sa fumée
-  let shipKey = '', shipN = 0;
   function drawHomeShip(t) {
     const c = $('mShipCv');
     if (!c || mView !== 'home') return;
     const r = Math.min(2, devicePixelRatio || 1), w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r);
     if (!w || !h) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    // sur téléphone, le vaisseau reste immobile : on le peint seulement quand il change (quelques images, le temps que tout soit prêt)
+    // sur téléphone, le vaisseau flotte doucement, sans tourner
     const still = homeStill();
-    if (still) {
-      const key = `${w}x${h}:${JSON.stringify(cfg)}:${JSON.stringify(shop.up)}:${petsFreed()}`;
-      if (key !== shipKey) { shipKey = key; shipN = 12; }
-      if (shipN <= 0) return;
-      shipN--; t = 1000;
-    } else shipKey = '';
     const k = c.getContext('2d');
     k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, w, h);
-    const calm = reduce || still;
-    // sur ordinateur, le vaisseau est plus grand et placé pour que son aura (un cercle) reste entière ; sur téléphone, immobile
-    const desk = deskMQ.matches, s = desk ? Math.min(h / 118, w / 100) : still ? Math.min(h / 104, w / 76, 2.5 * r) : Math.min(h / 92, w / 70), bob = calm ? 0 : Math.sin(t / 650) * 4 * s, x = w / 2, y = h * (desk ? .42 : still ? .4 : .36) + bob;
+    const calm = reduce;
+    // sur ordinateur, le vaisseau est plus grand et placé pour que son aura (un cercle) reste entière ; sur téléphone, il flotte doucement
+    const desk = deskMQ.matches, s = desk ? Math.min(h / 118, w / 100) : still ? Math.min(h / 104, w / 76, 2.5 * r) : Math.min(h / 92, w / 70), bob = calm ? 0 : still ? Math.sin(t / 1400) * 2.5 * s : Math.sin(t / 650) * 4 * s, x = w / 2, y = h * (desk ? .42 : still ? .4 : .36) + bob;
     const conf = { ...cfg, evo: shop.up };
     drawTrailDemo(k, x, y + 14 * s * .9, s * .9, cfg.trail, t, cfg.flame);
-    drawRocket(k, x, y, s * 1.1, conf, t, calm ? 0 : Math.sin(t / 1100) * .08, .35);
+    drawRocket(k, x, y, s * 1.1, conf, t, calm || still ? 0 : Math.sin(t / 1100) * .08, .35);
     if (cfg.pet && petsFreed()) drawPet(k, cfg.pet, x + 30 * s, y + 18 * s - bob * .5, s * .8, t);
   }
   // ----- accueil sur ordinateur : le logo et la vidéo passent dans l'en-tête ; raccourcis clavier -----
