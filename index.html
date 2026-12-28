@@ -19312,7 +19312,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     for (const o of scenery) {
       if (ownSky && (o.type === 'planet' || o.type === 'astre')) continue;
       // sur la Cité-anneau, pas de vaisseau 3D qui se perd derrière le tube
-      if (ownSky && (decorW === 'c1' || decorW === 'c8' || decorW === 'c5') && o.type === 'ship3d') continue;
+      if (ownSky && (decorW === 'c1' || decorW === 'c8' || decorW === 'c5' || decorW === 'c9') && o.type === 'ship3d') continue;
       if (noShips && SHIP_TYPES.has(o.type)) continue;
       // dans le Néant, les planètes restent presque invisibles
       if (o.type === 'planet') {
@@ -22098,8 +22098,171 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ctx.globalAlpha = a; hwPut(CY.near, r1(par * .75));
     ctx.restore();
   }
+  // ===== Autre mode, étape 10 : la Lune noire, en 4 plans nets =====
+  // Une grande lune sombre fissurée d'énergie violette, avec un anneau dense de roches et de poussières qui passe derrière puis devant.
+  // La lumière vient d'une étoile lointaine en haut à gauche : la lune est éclairée de ce côté, et son ombre est progressive.
+  let LN = null;
+  const lnR = i => seeded(18300 + i);
+  const lnPos = (w, h) => { const S = Math.min(w, h); return { px: w * .7, py: h * .3, pr: S * .36, tilt: -.28, rx: S * .36 * 1.85, ry: S * .36 * .38 }; };
+  // le ciel : nébuleuse sombre, étoiles de tailles variées, petite lune lointaine
+  function lnSky(k, w, h) {
+    const S = Math.min(w, h);
+    let g = k.createLinearGradient(0, 0, w * .3, h); g.addColorStop(0, '#120a26'); g.addColorStop(.5, '#1a0e30'); g.addColorStop(1, '#0a0618');
+    k.fillStyle = g; k.fillRect(-HW_M, 0, w + HW_M * 2, h);
+    for (let i = 0; i < 26; i++) ctBlob(k, lnR(i) * w, lnR(i + 40) * h, S * (.15 + lnR(i + 80) * .3), S * (.08 + lnR(i + 120) * .16), ['#4a2a7a', '#2a1a5a', '#6a2a6a', '#1a2a5a'][i % 4], .14 + lnR(i + 160) * .12, lnR(i + 200) * 3);
+    // poussière sombre qui découpe la nébuleuse
+    for (let i = 0; i < 10; i++) ctBlob(k, lnR(i + 240) * w, lnR(i + 260) * h, S * (.1 + lnR(i + 280) * .2), S * .05, '#06040e', .35, lnR(i + 300) * 3);
+    for (let i = 0; i < 320; i++) { const x = lnR(i + 400) * w, y = lnR(i + 800) * h, m = lnR(i + 1200), s = m > .97 ? 1.6 : m > .85 ? 1.1 : .7; k.globalAlpha = .25 + lnR(i + 1600) * .6; k.fillStyle = m > .9 ? '#ffe8d0' : m > .6 ? '#d8d0ff' : '#a8b8ff'; k.beginPath(); k.arc(x, y, s, 0, 7); k.fill(); }
+    k.globalAlpha = 1;
+    // l'étoile lointaine qui éclaire la scène, en haut à gauche, très douce
+    ctBlob(k, w * .08, h * .06, S * .22, S * .22, '#c8b8ff', .18); ctBlob(k, w * .08, h * .06, S * .03, S * .03, '#ffffff', .5);
+    // petite lune lointaine, éclairée du même côté
+    const mx = w * .2, my = h * .2, mr = S * .028;
+    g = k.createRadialGradient(mx - mr * .4, my - mr * .4, mr * .1, mx, my, mr); g.addColorStop(0, '#b0a8c8'); g.addColorStop(.6, '#605878'); g.addColorStop(1, '#201a30');
+    k.fillStyle = g; k.beginPath(); k.arc(mx, my, mr, 0, 7); k.fill();
+  }
+  // la moitié de l'anneau (derrière : de 0 à PI en haut ; devant : en bas), faite de poussière et de milliers de petites roches
+  function lnRing(k, w, h, front) {
+    const P = lnPos(w, h), S = Math.min(w, h);
+    k.save(); k.translate(P.px, P.py); k.rotate(P.tilt);
+    // bandes de poussière
+    for (let i = 0; i < 90; i++) {
+      const f = .64 + i / 90 * .4, dens = Math.max(0, Math.sin(i / 90 * Math.PI)) * (.5 + lnR(i + 1700) * .5) * (i > 52 && i < 58 ? .15 : 1);
+      k.globalAlpha = .13 * dens; k.strokeStyle = mixHex('#6a5a88', '#c8b8e0', lnR(i + 1800)); k.lineWidth = P.rx * .006;
+      k.beginPath(); k.ellipse(0, 0, P.rx * f, P.ry * f, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); k.stroke();
+    }
+    k.globalAlpha = 1;
+    // roches : plus grosses et plus claires sur le côté éclairé (gauche)
+    for (let i = 0; i < 2600; i++) {
+      const u = lnR(i + 2000) * Math.PI * (front ? 1 : -1) + (front ? 0 : 0), f = .66 + lnR(i + 3500) * .38, x = Math.cos(u) * P.rx * f, y = Math.sin(u) * P.ry * f + (lnR(i + 5000) - .5) * P.ry * .08;
+      const lit = .5 - Math.cos(u) * .5, s = (.35 + lnR(i + 6500) ** 4 * 2.2) * S / 800;
+      k.globalAlpha = .35 + lnR(i + 8000) * .45; k.fillStyle = mixHex('#1a1424', '#b8a8d0', lit * (.25 + lnR(i + 9000) * .55));
+      k.beginPath(); k.ellipse(x, y, s, s * .75, lnR(i) * 3, 0, 7); k.fill();
+    }
+    k.restore(); k.globalAlpha = 1;
+  }
+  // la Lune noire : cratères, relief, ombre progressive, fin halo d'atmosphère, fissures ramifiées
+  function lnPlanetBase(k, w, h) {
+    const P = lnPos(w, h), { px, py, pr } = P;
+    // halo d'atmosphère fin, centré
+    let g = k.createRadialGradient(px, py, pr * .96, px, py, pr * 1.12); g.addColorStop(0, 'rgba(150, 110, 230, .35)'); g.addColorStop(1, 'rgba(150, 110, 230, 0)');
+    k.fillStyle = g; k.beginPath(); k.arc(px, py, pr * 1.12, 0, 7); k.moveTo(px + pr * .96, py); k.arc(px, py, pr * .96, 0, 7, true); k.fill();
+    k.save(); k.beginPath(); k.arc(px, py, pr, 0, 7); k.clip();
+    g = k.createRadialGradient(px - pr * .5, py - pr * .5, pr * .1, px - pr * .2, py - pr * .2, pr * 1.35); g.addColorStop(0, '#5a4c70'); g.addColorStop(.45, '#2a2038'); g.addColorStop(1, '#08060e');
+    k.fillStyle = g; k.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+    // grandes plaines sombres et taches de teinte
+    for (let i = 0; i < 14; i++) ctBlob(k, px + (lnR(i + 100) - .5) * pr * 1.8, py + (lnR(i + 120) - .5) * pr * 1.8, pr * (.12 + lnR(i + 140) * .25), pr * (.08 + lnR(i + 160) * .15), i % 3 ? '#0a0812' : '#3a2c50', .35, lnR(i + 180) * 3);
+    // cratères : creux sombre, bord éclairé côté étoile, ombre côté opposé
+    for (let i = 0; i < 110; i++) {
+      const a = lnR(i + 300) * 7, d = Math.sqrt(lnR(i + 400)) * pr * .95, cx = px + Math.cos(a) * d, cy = py + Math.sin(a) * d, cr = pr * (.008 + lnR(i + 500) ** 4 * .1), sq = Math.sqrt(Math.max(.15, 1 - (d / pr) ** 2));
+      const lightK = Math.max(0, 1 - Math.hypot(cx - (px - pr * .5), cy - (py - pr * .5)) / (pr * 1.6));
+      const g2 = k.createRadialGradient(cx + cr * .25, cy + cr * .25, 0, cx, cy, cr); g2.addColorStop(0, 'rgba(4,2,10,.55)'); g2.addColorStop(.8, 'rgba(10,6,18,.3)'); g2.addColorStop(1, 'rgba(10,6,18,0)');
+      k.save(); k.translate(cx, cy); k.rotate(a); k.scale(sq, 1); k.translate(-cx, -cy); k.globalAlpha = 1; k.fillStyle = g2; k.beginPath(); k.arc(cx, cy, cr, 0, 7); k.fill();
+      k.globalAlpha = .22 * lightK + .03; k.strokeStyle = '#c8b8e8'; k.lineWidth = Math.max(.6, cr * .14); k.beginPath(); k.arc(cx, cy, cr, Math.PI * .55 - a, Math.PI * 1.45 + .3 - a); k.stroke();
+      k.restore();
+    }
+    k.globalAlpha = 1;
+    // terminateur : l'ombre progressive du côté opposé à l'étoile
+    g = k.createLinearGradient(px - pr * .6, py - pr * .6, px + pr * .9, py + pr * .9); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(4,2,10,.35)'); g.addColorStop(1, 'rgba(2,1,6,.85)');
+    k.fillStyle = g; k.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+    k.restore();
+    // liseré éclairé sur le bord côté étoile
+    k.globalAlpha = .5; k.strokeStyle = '#b8a8e8'; k.lineWidth = Math.max(1, pr * .012); k.beginPath(); k.arc(px, py, pr * .995, Math.PI * .95, Math.PI * 1.55); k.stroke(); k.globalAlpha = 1;
+  }
+  // les fissures : des branches naturelles qui partent de quelques points, d'épaisseur décroissante (dessinées à part pour pouvoir pulser)
+  function lnCracks(k, w, h) {
+    const P = lnPos(w, h), { px, py, pr } = P;
+    k.save(); k.beginPath(); k.arc(px, py, pr * .99, 0, 7); k.clip(); k.lineCap = 'round'; k.lineJoin = 'round';
+    const segs = [];
+    const branch = (x, y, a, len, wd, depth, n) => {
+      if (depth > 3 || len < pr * .03) return;
+      let cx = x, cy = y; const steps = 9 + (lnR(n) * 6 | 0), pts = [[cx, cy]];
+      for (let i = 0; i < steps; i++) { a += (lnR(n * 7 + i) - .5) * .7; cx += Math.cos(a) * len / steps; cy += Math.sin(a) * len / steps; pts.push([cx, cy]); }
+      segs.push([pts, wd]);
+      const kids = depth < 1 ? 3 : depth < 2 ? 2 : 1;
+      for (let j = 0; j < kids; j++) if (lnR(n * 13 + j) > .3) { const t = pts[1 + (lnR(n * 17 + j) * (pts.length - 2) | 0)]; branch(t[0], t[1], a + (lnR(n * 19 + j) - .5) * 2.2, len * (.45 + lnR(n * 23 + j) * .25), wd * .6, depth + 1, n * 31 + j + 1); }
+    };
+    const roots = [];
+    for (let s = 0; s < 3; s++) { const a = lnR(s + 700) * 7, d = pr * (.15 + lnR(s + 710) * .45); roots.push([px + Math.cos(a) * d, py + Math.sin(a) * d]); branch(px + Math.cos(a) * d, py + Math.sin(a) * d, lnR(s + 720) * 7, pr * (.5 + lnR(s + 730) * .4), pr * .022, 0, s + 1); }
+    // lueur large, puis cœur fin et clair
+    for (const [mul, col, al] of [[8, '#6a1ad0', .12], [4, '#8a3af0', .22], [2, '#b060ff', .45], [1, '#f0d8ff', .9]]) {
+      k.strokeStyle = col; k.globalAlpha = al;
+      for (const [pts, wd] of segs) for (let i = 1; i < pts.length; i++) { const tw = 1 - i / pts.length * .6; k.lineWidth = Math.max(.5, wd * mul * .5 * tw); k.beginPath(); k.moveTo(pts[i - 1][0], pts[i - 1][1]); k.lineTo(pts[i][0], pts[i][1]); k.stroke(); }
+    }
+    // l'énergie qui sort au cœur de chaque fissure
+    for (const [x, y] of roots) { ctBlob(k, x, y, pr * .12, pr * .12, '#8a3af0', .3); ctBlob(k, x, y, pr * .03, pr * .03, '#f0d8ff', .6); }
+    // bords sombres des fissures (relief)
+    k.globalAlpha = .4; k.strokeStyle = '#000000';
+    for (const [pts, wd] of segs) { k.lineWidth = Math.max(.5, wd * .35); k.beginPath(); k.moveTo(pts[0][0] + wd * .6, pts[0][1] + wd * .6); for (const p of pts) k.lineTo(p[0] + wd * .6, p[1] + wd * .6); k.stroke(); }
+    k.restore(); k.globalAlpha = 1;
+  }
+  // plan moyen : quelques gros rochers sombres de l'anneau, flous, sur les côtés
+  function lnMid(k, w, h) {
+    const S = Math.min(w, h);
+    for (let i = 0; i < 7; i++) {
+      const left = i % 2 === 0, x = left ? lnR(i + 900) * w * .2 : w * (.82 + lnR(i + 900) * .2), y = h * (.45 + lnR(i + 920) * .55), r = S * (.02 + lnR(i + 940) * .035);
+      k.save(); k.translate(x, y); k.rotate(lnR(i + 960) * 3); k.filter = 'blur(1px)';
+      k.beginPath(); for (let j = 0; j < 9; j++) { const a = j / 9 * Math.PI * 2, rr = r * (.75 + lnR(i * 11 + j + 980) * .35); j ? k.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * .8) : k.moveTo(Math.cos(a) * rr, Math.sin(a) * rr * .8); } k.closePath();
+      const g = k.createLinearGradient(-r, -r, r, r); g.addColorStop(0, '#4a3c5e'); g.addColorStop(1, '#0c0a14'); k.fillStyle = g; k.fill();
+      k.restore();
+    }
+  }
+  // premier plan : deux gros blocs de roche très sombres, dans les coins du bas
+  function lnNear(k, w, h) {
+    const S = Math.min(w, h);
+    for (const [cx, cy, r] of [[-S * .04, h + S * .02, S * .2], [w + S * .06, h + S * .05, S * .16]]) {
+      k.save(); k.translate(cx, cy); k.filter = 'blur(2px)';
+      k.beginPath(); for (let j = 0; j < 12; j++) { const a = j / 12 * Math.PI * 2, rr = r * (.8 + lnR(j + Math.round(cx) + 1100) * .3); j ? k.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : k.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } k.closePath();
+      const g = k.createLinearGradient(-r, -r, r * .3, r * .3); g.addColorStop(0, '#2a2236'); g.addColorStop(1, '#050409'); k.fillStyle = g; k.fill();
+      k.restore();
+    }
+  }
+  function lnFragSprite(i, sz) {
+    const [c, k] = hwCanvas(sz * 2, sz * 2, DPR); k.translate(sz, sz);
+    k.beginPath(); for (let j = 0; j < 7; j++) { const a = j / 7 * Math.PI * 2, rr = sz * (.55 + lnR(i * 9 + j + 1300) * .4); j ? k.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : k.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } k.closePath();
+    const g = k.createLinearGradient(-sz, -sz, sz, sz); g.addColorStop(0, '#6a5a80'); g.addColorStop(.5, '#2a2036'); g.addColorStop(1, '#0a0810'); k.fillStyle = g; k.fill();
+    k.globalAlpha = .7; k.strokeStyle = '#b070ff'; k.lineWidth = 1; k.stroke();
+    return c;
+  }
+  function lnBuild() {
+    const d = DPR, w = W + HW_M * 2, key = W + 'x' + H + ':' + d;
+    if (LN && LN.key === key) return LN;
+    LN = { key };
+    const mk = paint => { const [c, k] = hwCanvas(w, H, d); k.translate(HW_M, 0); paint(k, W, H); return c; };
+    LN.sky = mk(lnSky);
+    LN.planet = mk((k, w, h) => { lnRing(k, w, h, false); lnPlanetBase(k, w, h); });
+    LN.cracks = mk(lnCracks);
+    LN.ringF = mk((k, w, h) => lnRing(k, w, h, true));
+    LN.mid = mk(lnMid); LN.near = mk(lnNear);
+    const S = Math.min(W, H); LN.frag = [0, 1, 2, 3, 4].map(i => lnFragSprite(i, Math.max(3, S * (.008 + i * .003))));
+    return LN;
+  }
+  function clMoon(t, a, part = 0) {
+    lnBuild();
+    const T = reduce ? 0 : t / 1000, par = typeof player !== 'undefined' && player && state === 'play' && !reduce ? (W / 2 - player.x) * .05 : 0, P = lnPos(W, H);
+    const r1 = x => Math.round(x * DPR) / DPR;
+    ctx.save(); ctx.globalAlpha = a;
+    if (part !== 2) {
+      hwPut(LN.sky, r1(par * .08));
+      const ox = r1(par * .2);
+      hwPut(LN.planet, ox);
+      // fissures qui respirent doucement, comme une énergie vivante
+      ctx.globalAlpha = a * (.75 + Math.sin(T * .9) * .15 + Math.sin(T * 2.3) * .05); hwPut(LN.cracks, ox);
+      // fragments qui se détachent lentement du bord de la lune
+      for (let i = 0; i < 6; i++) {
+        const u = ((lnR(i + 1400) + T * (.012 + lnR(i + 1410) * .01)) % 1), ang = -1.2 + lnR(i + 1420) * 1.4 - Math.PI * .1, d = P.pr * (1.02 + u * .5);
+        const x = P.px + Math.cos(ang) * d + ox, y = P.py + Math.sin(ang) * d, sp = LN.frag[i % 5], s = sp.width / DPR;
+        ctx.globalAlpha = a * Math.min(1, u * 6) * (1 - u) * .9; ctx.save(); ctx.translate(x, y); ctx.rotate(T * (.1 + i * .03) + i); ctx.drawImage(sp, -s / 2, -s / 2, s, sp.height / DPR); ctx.restore();
+      }
+      ctx.globalAlpha = a; hwPut(LN.ringF, ox);
+    }
+    if (part === 1) { ctx.restore(); return; }
+    ctx.globalAlpha = a; hwPut(LN.mid, r1(par * .45));
+    ctx.globalAlpha = a; hwPut(LN.near, r1(par * .7));
+    ctx.restore();
+  }
   // les décors refaits en plans nets : leur fonction de dessin
-  const CL_OWN = { c0: (t, a, p) => clHighway(t, a, p), c1: (t, a, p) => clCity(t, a, p), c8: (t, a, p) => clBlast(t, a, p), c5: (t, a, p) => clCanyon(t, a, p) };
+  const CL_OWN = { c0: (t, a, p) => clHighway(t, a, p), c1: (t, a, p) => clCity(t, a, p), c8: (t, a, p) => clBlast(t, a, p), c5: (t, a, p) => clCanyon(t, a, p), c9: (t, a, p) => clMoon(t, a, p) };
   function classicLayer(s, k, S) {
     if (s === 0) { hwStatic(k); return; }
     if (CL_OWN['c' + s]) { const old = ctx; ctx = k; try { CL_OWN['c' + s](0, 1); } finally { ctx = old; } return; }
