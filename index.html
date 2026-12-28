@@ -19183,7 +19183,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     for (const o of scenery) {
       if (ownSky && (o.type === 'planet' || o.type === 'astre')) continue;
       // sur la Cité-anneau, pas de vaisseau 3D qui se perd derrière le tube
-      if (ownSky && (decorW === 'c1' || decorW === 'c8') && o.type === 'ship3d') continue;
+      if (ownSky && (decorW === 'c1' || decorW === 'c8' || decorW === 'c5') && o.type === 'ship3d') continue;
       if (noShips && SHIP_TYPES.has(o.type)) continue;
       // dans le Néant, les planètes restent presque invisibles
       if (o.type === 'planet') {
@@ -21838,8 +21838,139 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     }
     ctx.restore();
   }
+  // ===== Autre mode, étape 6 : le canyon urbain (sur la coque du vaisseau géant), en 4 plans nets =====
+  // On file entre deux murs de façades en perspective. Au bout : une lueur ambrée dans la brume, des tours lointaines et une circulation discrète.
+  // Ambiance cyan et ambre ; la lumière principale est la lueur du fond, elle éclaire les faces intérieures des murs.
+  let CY = null;
+  const cyR = i => seeded(17100 + i);
+  const cyGeo = (w, h) => { const vx = w / 2, vy = h * .4, k = Math.min(w, h); return { vx, vy, k, Xw: Math.max(w * .3, k * .32), P: (X, Y, z) => [vx + X / z, vy + Y / z] }; };
+  // le fond du canyon : dégradé violet, grande lueur ambrée à l'horizon, brume cyan en bas
+  function cySky(k, w, h) {
+    const G = cyGeo(w, h), S = Math.min(w, h);
+    let g = k.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0c0a22'); g.addColorStop(.3, '#2a1c48'); g.addColorStop(.42, '#6a3a52'); g.addColorStop(.5, '#3a3060'); g.addColorStop(.75, '#1a2a4a'); g.addColorStop(1, '#0e1a30');
+    k.fillStyle = g; k.fillRect(-HW_M, 0, w + HW_M * 2, h);
+    ctBlob(k, G.vx, G.vy, S * .5, S * .22, '#ffb070', .45); ctBlob(k, G.vx, G.vy, S * .18, S * .08, '#ffe0b0', .5);
+    ctBlob(k, G.vx, h * .75, S * .6, S * .25, '#3a8ab0', .25);
+    for (let i = 0; i < 160; i++) { const x = G.vx + (cyR(i) - .5) * w * .5, y = cyR(i + 200) * G.vy * .9; k.globalAlpha = .2 + cyR(i + 400) * .5; k.fillStyle = '#e0d8ff'; k.fillRect(x, y, 1, 1); }
+    k.globalAlpha = 1;
+  }
+  // tours lointaines au bout du canyon, dans la brume (claires, peu contrastées), avec quelques fenêtres
+  function cyFar(k, w, h) {
+    const G = cyGeo(w, h), S = Math.min(w, h);
+    for (const [L, col, sc] of [[0, '#7a6a98', .7], [1, '#5a4a7e', 1]]) {
+      for (let i = 0; i < 18; i++) {
+        const x = G.vx + (cyR(i * 3 + L * 50 + 600) - .5) * S * .55 * sc, bw = S * (.012 + cyR(i + L * 50 + 650) * .03) * sc, bh = S * (.06 + cyR(i + L * 50 + 700) * .2) * sc, top = G.vy - bh;
+        k.fillStyle = col; k.fillRect(x - bw / 2, top, bw, h * .35 + bh);
+        if (cyR(i + L * 50 + 750) > .5) k.fillRect(x - .5, top - S * .02, 1, S * .02);
+        k.globalAlpha = .5; for (let yy = top + 2; yy < G.vy + h * .1; yy += 3) if (cyR(i * 37 + Math.round(yy) + L) > .7) { k.fillStyle = cyR(i + Math.round(yy) * 3) > .6 ? '#ffd8a0' : '#a8e8ff'; k.fillRect(x - bw / 2 + 1 + cyR(Math.round(yy) + i) * (bw - 2), yy, 1, 1); }
+        k.globalAlpha = 1;
+      }
+    }
+    // brume colorée qui monte du fond du canyon
+    let g = k.createLinearGradient(0, G.vy - S * .1, 0, h); g.addColorStop(0, 'rgba(180, 120, 140, 0)'); g.addColorStop(.15, 'rgba(200, 140, 130, .35)'); g.addColorStop(.5, 'rgba(70, 120, 170, .35)'); g.addColorStop(1, 'rgba(30, 60, 110, .5)');
+    k.fillStyle = g; k.fillRect(-HW_M, G.vy - S * .1, w + HW_M * 2, h);
+  }
+  // les deux murs du canyon : façades en perspective, opaques, avec balcons, conduits, passerelles, enseignes et fenêtres variées
+  function cyWalls(k, w, h) {
+    const G = cyGeo(w, h), S = Math.min(w, h), fog = '#7a5a8a', Ybot = h * 3;
+    const segs = [];
+    for (const sd of [-1, 1]) { let z = 10, i = 0; while (z > .55 && i < 40) { const d = .5 + cyR(i * 7 + sd * 3 + 1000) * 1.2, set = G.Xw * (cyR(i * 5 + sd + 1050) * .35); segs.push({ sd, z0: Math.max(.55, z - d), z1: z, X: G.Xw + set, i, style: Math.floor(cyR(i * 3 + sd + 1100) * 4), top: -h * (.5 + cyR(i * 9 + sd + 1150) * .55) }); z -= d + .05; i++; } }
+    segs.sort((a, b) => b.z1 - a.z1);
+    for (const s of segs) {
+      const far = Math.min(1, (s.z0 - .55) / 8), X = s.sd * s.X, P = G.P, Ytop = s.top;
+      const base = mixHex('#1a1630', fog, far * .6), lit = mixHex('#3a2c4c', '#ffb070', .12 * (1 - far));
+      // face intérieure (vers le canyon) : éclairée en ambre par la lueur du fond
+      const [ax, ay] = P(X, Ytop, s.z1), [bx, by] = P(X, Ytop, s.z0), [cx2, cy2] = P(X, Ybot, s.z0), [dx, dy] = P(X, Ybot, s.z1);
+      k.beginPath(); k.moveTo(ax, ay); k.lineTo(bx, by); k.lineTo(cx2, cy2); k.lineTo(dx, dy); k.closePath();
+      let g = k.createLinearGradient(ax, 0, bx, 0); g.addColorStop(0, mixHex(lit, fog, far * .6)); g.addColorStop(1, mixHex(base, '#000000', .15)); k.fillStyle = g; k.fill();
+      // face avant du bloc (tournée vers nous), qui va jusqu'au bord de l'écran
+      const [ex] = P(X + s.sd * G.Xw * 4, 0, s.z0);
+      k.fillStyle = mixHex(base, '#000000', .25); k.fillRect(Math.min(bx, ex) - 1, by, Math.abs(ex - bx) + 2, h - by + 2);
+      // toit : liseré ambré sur l'arête du haut, tourné vers la lueur
+      k.globalAlpha = .55 * (1 - far * .6); k.strokeStyle = '#ffb070'; k.lineWidth = 1; k.beginPath(); k.moveTo(ax, ay); k.lineTo(bx, by); k.lineTo(ex, by); k.stroke(); k.globalAlpha = 1;
+      if (cyR(s.i + s.sd * 5 + 1160) > .5) { const [mx, my] = P(X + s.sd * G.Xw * .3, Ytop, (s.z0 + s.z1) / 2), ah = G.k * .08 / s.z0; k.strokeStyle = mixHex(base, '#a090c0', .3); k.beginPath(); k.moveTo(mx, my); k.lineTo(mx, my - ah); k.stroke(); }
+      // fenêtres de la face intérieure : rangées en perspective, allumées par groupes
+      const rowH = h * .045;
+      for (let r = 0; Ytop + r * rowH < Ybot; r++) {
+        const Y = Ytop + rowH * .6 + r * rowH, on = cyR(s.i * 131 + r * 7 + s.sd + 1200) > (s.style === 1 ? .55 : .35);
+        if ((r % 4) === 3) continue;
+        const cols = 3 + s.style; for (let c = 0; c < cols; c++) {
+          const za = s.z1 - (s.z1 - s.z0) * (c + .2) / cols, zb = s.z1 - (s.z1 - s.z0) * (c + .8) / cols, v = cyR(s.i * 211 + r * 13 + c * 7 + s.sd + 1300);
+          const [p1x, p1y] = P(X, Y, za), [p2x, p2y] = P(X, Y, zb), [p3x, p3y] = P(X, Y + rowH * .6, zb), [p4x, p4y] = P(X, Y + rowH * .6, za);
+          if (p1y > h + 20 && p2y > h + 20) continue; if (p4y < -20 && p3y < -20) continue;
+          k.beginPath(); k.moveTo(p1x, p1y); k.lineTo(p2x, p2y); k.lineTo(p3x, p3y); k.lineTo(p4x, p4y); k.closePath();
+          if (on && v > .3) { k.globalAlpha = (.2 + v * .35) * (1 - far * .5) * Math.min(1, .35 + za * .3); k.fillStyle = v > .92 ? '#7ad8f0' : v > .6 ? '#ffc888' : '#e89050'; }
+          else { k.globalAlpha = .7; k.fillStyle = mixHex(base, '#000000', .35); }
+          k.fill(); k.globalAlpha = 1;
+        }
+        // balcons tous les quelques étages : une dalle avec un garde-corps et un liseré éclairé
+        if (r % 8 === 0 && s.style !== 2) {
+          const out = s.sd * -G.Xw * .06, [q1x, q1y] = P(X, Y, s.z1), [q2x, q2y] = P(X, Y, s.z0), [q3x, q3y] = P(X + out, Y, s.z0), [q4x, q4y] = P(X + out, Y, s.z1);
+          k.fillStyle = mixHex(base, '#000000', .1); k.beginPath(); k.moveTo(q1x, q1y); k.lineTo(q2x, q2y); k.lineTo(q3x, q3y); k.lineTo(q4x, q4y); k.closePath(); k.fill();
+          k.globalAlpha = .5 * (1 - far); k.strokeStyle = '#ffb070'; k.lineWidth = 1; k.beginPath(); k.moveTo(q4x, q4y); k.lineTo(q3x, q3y); k.stroke(); k.globalAlpha = 1;
+        }
+      }
+      // conduit vertical sur la face intérieure
+      { const zc = (s.z0 + s.z1) / 2, [t1x, t1y] = P(X, Ytop, zc), [t2x, t2y] = P(X, Ybot, zc); k.strokeStyle = mixHex(base, '#000000', .4); k.lineWidth = Math.max(1, S * .012 / zc); k.beginPath(); k.moveTo(t1x, t1y); k.lineTo(t2x, t2y); k.stroke(); }
+      // arête éclairée entre la face intérieure et la face avant
+      k.globalAlpha = .6 * (1 - far * .7); k.strokeStyle = '#ffc890'; k.lineWidth = 1; k.beginPath(); k.moveTo(bx, by); k.lineTo(cx2, cy2); k.stroke(); k.globalAlpha = 1;
+      // enseigne verticale sobre, cyan ou ambre, de temps en temps
+      if (cyR(s.i * 7 + s.sd + 1400) > .6) {
+        const Y0 = h * (-.4 + cyR(s.i + s.sd + 1450) * .8), zc = s.z1 - (s.z1 - s.z0) * .3, ow = s.sd * -G.Xw * .05, [s1x, s1y] = P(X + ow, Y0, zc), [s2x, s2y] = P(X + ow, Y0 + h * .35, zc), wv = Math.max(2, S * .02 / zc);
+        k.fillStyle = '#0a0818'; k.fillRect(s1x - wv / 2 - 1, s1y, wv + 2, s2y - s1y); k.globalAlpha = .28 * (1 - far * .6); k.fillStyle = s.i % 3 ? '#c8804a' : '#3a98b0'; k.fillRect(s1x - wv / 2, s1y + 1, wv, s2y - s1y - 2); k.globalAlpha = 1;
+      }
+      // voile de brume par la distance
+      if (far > .05) { k.globalAlpha = far * .5; k.fillStyle = fog; k.beginPath(); k.moveTo(ax, ay); k.lineTo(bx, by); k.lineTo(cx2, cy2); k.lineTo(dx, dy); k.closePath(); k.fill(); k.globalAlpha = 1; }
+    }
+    // passerelles qui traversent le canyon, loin, dans la brume
+    for (let i = 0; i < 4; i++) {
+      const z = 2.5 + i * 1.8 + cyR(i + 1500), Y = h * (-.15 + cyR(i + 1520) * .7), far = Math.min(1, z / 12), [l1x, l1y] = P0(G, -G.Xw, Y, z), [r1x, r1y] = P0(G, G.Xw, Y, z), th = Math.max(2, S * .05 / z);
+      k.fillStyle = mixHex('#14102a', fog, far * .6); k.fillRect(l1x, l1y, r1x - l1x, th);
+      k.globalAlpha = .55 * (1 - far * .6); k.fillStyle = '#ffb070'; k.fillRect(l1x, l1y, r1x - l1x, 1);
+      k.fillStyle = '#7ad8f0'; for (let x = l1x + th; x < r1x - th; x += th * 2.5) k.fillRect(x, l1y + th * .45, th * .8, Math.max(1, th * .15)); k.globalAlpha = 1;
+    }
+  }
+  function P0(G, X, Y, z) { return G.P(X, Y, z); }
+  // premier plan : deux piliers sombres aux bords de l'écran, avec câbles et un petit feu (jamais au centre)
+  function cyNear(k, w, h) {
+    const S = Math.min(w, h);
+    for (const sd of [-1, 1]) {
+      const x0 = sd < 0 ? -HW_M : w + HW_M - S * .06, pw = S * .06 + HW_M;
+      let g = k.createLinearGradient(x0, 0, x0 + pw, 0); g.addColorStop(sd < 0 ? 0 : 1, '#06050e'); g.addColorStop(sd < 0 ? 1 : 0, '#14102a'); k.fillStyle = g; k.fillRect(x0, 0, pw, h);
+      k.fillStyle = 'rgba(255, 176, 112, .35)'; k.fillRect(sd < 0 ? x0 + pw - 1 : x0, 0, 1, h);
+      k.fillStyle = '#0a0816'; for (let y = S * .2; y < h; y += S * .45) k.fillRect(x0, y, pw, S * .02);
+      
+    }
+  }
+  function cyBuild() {
+    const d = DPR, w = W + HW_M * 2, key = W + 'x' + H + ':' + d;
+    if (CY && CY.key === key) return CY;
+    CY = { key };
+    const mk = paint => { const [c, k] = hwCanvas(w, H, d); k.translate(HW_M, 0); paint(k, W, H); return c; };
+    CY.sky = mk(cySky); CY.far = mk(cyFar); CY.walls = mk(cyWalls); CY.near = mk(cyNear);
+    return CY;
+  }
+  function clCanyon(t, a, part = 0) {
+    cyBuild();
+    const T = reduce ? 0 : t / 1000, par = typeof player !== 'undefined' && player && state === 'play' && !reduce ? (W / 2 - player.x) * .05 : 0, G = cyGeo(W, H);
+    const r1 = x => Math.round(x * DPR) / DPR;
+    ctx.save(); ctx.globalAlpha = a;
+    if (part !== 2) {
+      hwPut(CY.sky, r1(par * .08)); hwPut(CY.far, r1(par * .2));
+      // circulation lointaine : de petites lumières qui traversent le bout du canyon sur trois voies
+      for (let i = 0; i < 12; i++) {
+        const lane = i % 3, dir = lane === 1 ? -1 : 1, u = ((cyR(i + 1600) + T * (.03 + cyR(i + 1620) * .03) * dir) % 1 + 1) % 1, x = G.vx + (u - .5) * G.Xw * 1.6 + par * .2, y = G.vy + G.k * (.01 + lane * .025);
+        ctx.globalAlpha = a * .5; ctx.fillStyle = dir > 0 ? '#ffd0a0' : '#8ae0ff'; ctx.fillRect(x, y, 2, 1);
+      }
+      ctx.globalAlpha = a;
+    }
+    if (part === 1) { ctx.restore(); return; }
+    hwPut(CY.walls, r1(par * .45));
+    ctx.globalAlpha = a; hwPut(CY.near, r1(par * .75));
+    ctx.restore();
+  }
   // les décors refaits en plans nets : leur fonction de dessin
-  const CL_OWN = { c0: (t, a, p) => clHighway(t, a, p), c1: (t, a, p) => clCity(t, a, p), c8: (t, a, p) => clBlast(t, a, p) };
+  const CL_OWN = { c0: (t, a, p) => clHighway(t, a, p), c1: (t, a, p) => clCity(t, a, p), c8: (t, a, p) => clBlast(t, a, p), c5: (t, a, p) => clCanyon(t, a, p) };
   function classicLayer(s, k, S) {
     if (s === 0) { hwStatic(k); return; }
     if (CL_OWN['c' + s]) { const old = ctx; ctx = k; try { CL_OWN['c' + s](0, 1); } finally { ctx = old; } return; }
