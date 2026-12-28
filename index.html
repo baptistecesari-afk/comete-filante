@@ -1833,6 +1833,112 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   .mship { min-height: 90px; }
 }
 @media (prefers-reduced-motion: reduce) { .mdot { animation: none; } .tbi, .mq, .marrow { transition: none; } }
+/* ===== Téléphone : l'accueil tient dans un seul écran, fixe et simple (l'ordinateur ne change pas) ===== */
+.mdvoir, .collgifts, .turnphone { display: none; }
+.mdefisall { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 560px) {
+  /* la barre d'onglets se pose juste au-dessus de la barre de l'iPhone, sans grand vide dessous */
+  :root { --safeb: max(4px, calc(env(safe-area-inset-bottom, 0px) - 12px)); }
+  /* un seul écran : la hauteur vraiment visible, ni défilement, ni rebond, ni zoom */
+  #menu { height: 100vh; height: 100dvh; bottom: auto; box-sizing: border-box; padding-top: 0; overflow: hidden; overscroll-behavior: none; scrollbar-width: none; }
+  #menu::-webkit-scrollbar { display: none; }
+  #menu .mtop, #mHome { touch-action: none; }
+  #menu .mtop { position: relative; }
+  #menu .mcoins { height: 44px; }
+  #menu .mview#mHome {
+    flex: 1 1 0; min-height: 0; width: 100%; padding: 2px 14px 10px;
+    display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "w w w" "s s s" "l ship r" "d d d" "o o o" "p p p";
+    align-items: center; gap: clamp(6px, 1.5dvh, 14px) 6px;
+  }
+  #menu .mview#mHome[hidden] { display: none; }
+  /* ce qui part de l'accueil : le titre du jeu, la dernière partie, le coffre et le cadeau (dans la Boutique), les cinématiques (dans les Paramètres) */
+  #mHome .mlogo, #mHome .mcine, #mQuick [data-q="coffre"], #mQuick [data-q="cadeau"], #mHome .mstats > div:first-child { display: none; }
+  #mHome .mplay, #mHome .mquick { display: contents; }
+  #mHome .mworld { grid-area: w; justify-self: center; min-height: 44px; }
+  /* une seule ligne : meilleur score et boss battus */
+  #mHome .mstats { grid-area: s; display: flex; justify-content: center; align-items: center; gap: 10px; }
+  #mHome .mstats > div:last-child { order: -1; flex-direction: row; align-items: baseline; gap: 8px; height: 38px; padding: 0 16px; box-sizing: border-box; align-items: center; border-radius: 999px; }
+  #mHome .mbadge { order: 1; width: auto; height: 38px; flex-direction: row; align-items: center; gap: 6px; padding: 0 16px; }
+  #mHome .mbadge::before { clip-path: none; border-radius: 999px; }
+  #mHome .mbadge::after { clip-path: none; border-radius: 999px; inset: 1.5px; }
+  #mHome .mbadge b { font-size: 16px; }
+  #mHome .mbadge small { font-size: 10.5px; }
+  #mHome .mstats b { font-size: 16px; }
+  /* le vaisseau au centre, avec les flèches de chaque côté */
+  #mHome .mship { grid-area: ship; align-self: stretch; height: auto; min-height: 0; max-height: none; flex: none; }
+  #mPrev { grid-area: l; justify-self: start; }
+  #mNext { grid-area: r; justify-self: end; }
+  #mHome .marrow { width: 48px; height: 48px; }
+  /* un seul défi, le plus proche d'être réussi, et « Voir tout » */
+  #mHome .mdefis { grid-area: d; gap: 4px; }
+  #mHome .mdefis h2 { align-items: center; }
+  #mHome .mdefis h2 small { display: none; }
+  #mDefis .mdrow:not(.best) { display: none; }
+  #mDefis .mdrow { min-height: 48px; }
+  .mdvoir { display: inline-flex; align-items: center; gap: 2px; margin: -12px -6px -12px 0; padding: 12px 6px; min-height: 44px; box-sizing: border-box; background: none; border: 0; font: 700 13px/1 var(--body); color: #c9c2ea; cursor: var(--cur-clic); -webkit-tap-highlight-color: transparent; }
+  .mdvoir .ic { width: 14px; height: 14px; }
+  .mdvoir:active { color: var(--star); transform: scale(.95); }
+  /* « Autre mode » : un bouton plus discret, juste au-dessus de Jouer */
+  #mHome .mqother { grid-area: o; justify-self: center; flex-direction: row; gap: 8px; height: 44px; padding: 0 16px 0 5px; border-radius: 999px;
+    background: rgba(20, 14, 48, .62); border: 1px solid rgba(122, 240, 255, .4); transition: transform .12s; }
+  #mHome .mqother:active { transform: scale(.95); }
+  #mHome .mqother .mq { width: 34px; height: 34px; margin: 0; filter: none; }
+  #mHome .mqother .mq .ic { width: 20px; height: 20px; }
+  #mHome .mqother small { font-size: 14px; max-width: none; }
+  #mHome .mqother time { font-size: 12px; min-height: 0; }
+  #mHome .mqother .mqnew { position: static; transform: none; order: 3; font-size: 8.5px; padding: 2px 6px; box-shadow: none; }
+  /* le grand bouton Jouer */
+  #menu #mHome #mPlay { grid-area: p; justify-self: center; width: 100%; max-width: 320px; }
+  /* rien ne bouge sur l'accueil : seul l'appui sur un bouton répond */
+  #menu :is(.mtop, #mHome) *, #menu :is(.mtop, #mHome) *::before, #menu :is(.mtop, #mHome) *::after, #tabbar *, #tabbar *::before { animation: none !important; }
+  /* le coffre gratuit et le cadeau, dans la Boutique */
+  .collgifts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin: 2px 0 4px; }
+  .cgift { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 10px 6px 6px; border-radius: 16px; text-align: left; font: inherit; color: var(--ink);
+    background: rgba(20, 14, 48, .62); border: 1px solid rgba(180, 170, 225, .3); cursor: var(--cur-clic); -webkit-tap-highlight-color: transparent; transition: transform .12s; }
+  .cgift:active { transform: scale(.96); }
+  .cgift.ready { border-color: rgba(87, 224, 122, .6); }
+  .cgift .mq { width: 44px; height: 44px; flex: none; }
+  .cgift .mq .ic { width: 24px; height: 24px; }
+  .cgift .mdot { animation: none; }
+  .cgift span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cgift b { font-size: 13.5px; line-height: 1.15; }
+  .cgift time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cgift.ready time { color: #9fffc0; }
+  .cgift.off .mq { filter: grayscale(.7) brightness(.8); }
+}
+/* Boutique, Hangar, Trophées sur téléphone : la liste défile, l'en-tête et la croix restent en place (le menu du bas est déjà fixe) */
+@media (max-width: 560px) {
+  :is(#collection, #hangar, #trophies, #rankPanel) .xclose { position: fixed; z-index: 8; top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(14px, env(safe-area-inset-right, 0px)); }
+  #collection .hangar > h2 { position: sticky; top: -14px; z-index: 6; margin: -14px -14px 0; padding: 14px 70px 10px 14px; background: #1b1542; box-shadow: 0 8px 12px -8px rgba(0, 0, 0, .6); }
+  :is(#trophies, #rankPanel) .subtabs { position: sticky; top: -14px; z-index: 6; margin-top: -14px; margin-right: 56px; background: #1b1542; box-shadow: 0 0 0 10px #1b1542; }
+}
+/* petits téléphones : on réduit les espaces et le vaisseau, jamais de défilement */
+@media (max-width: 560px) and (max-height: 700px) {
+  #mHome .mworld b { font-size: 26px; }
+  #mHome .mworld small { font-size: 12px; }
+  #menu #mHome #mPlay { padding: 12px 20px; font-size: 23px; }
+  #mHome .mstats > div:last-child, #mHome .mbadge { height: 34px; }
+  .mprof { padding-top: 2px; padding-bottom: 2px; }
+  .mava { width: 46px; height: 46px; }
+}
+@media (max-width: 560px) and (max-height: 600px) {
+  #menu .mview#mHome { gap: 5px 6px; padding-bottom: 6px; }
+  #mHome .mworld b { font-size: 22px; }
+  #mDefis .mdrow { min-height: 44px; padding-top: 3px; padding-bottom: 3px; }
+  #menu #mHome #mPlay { padding: 10px 20px; font-size: 21px; }
+  #mHome .mqother { height: 44px; }
+}
+/* pas de rotation : le jeu reste en portrait (le Duel des Gardiens, lui, se joue en largeur) */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  body:not(.wideok) .turnphone { display: flex; position: fixed; inset: 0; z-index: 2147483100; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    background: radial-gradient(ellipse at 50% 40%, #241a52, var(--night) 70%); color: var(--ink); text-align: center; touch-action: none; }
+  .turnphone svg { width: 84px; height: 84px; }
+  .turnphone b { font-family: var(--display); font-weight: 400; font-size: 26px; color: var(--star); }
+  .turnphone small { font-size: 15px; color: #c9c2ea; }
+}
 /* ===== Accueil sur ordinateur (à partir de 1024 px, avec souris ou trackpad) : en-tête, menu à gauche, scène au centre, infos à droite ===== */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   :root { --dside: 220px; --dinfo: 340px; --dcol: 32px; --dtop: 84px; --dgut: max(24px, calc((100vw - 1440px) / 2 + 24px)); }
@@ -2221,6 +2327,13 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 
 <div class="banner" id="banner"></div>
 
+<!-- téléphone tourné en largeur (hors Duel des Gardiens) : la partie se met en pause -->
+<div class="turnphone" id="turnPhone" role="alertdialog" aria-labelledby="turnPhoneT">
+  <svg viewBox="0 0 84 84" aria-hidden="true" focusable="false"><rect x="27" y="10" width="30" height="54" rx="6" fill="#1a1240" stroke="#ffd86b" stroke-width="3"/><rect x="32" y="17" width="20" height="38" rx="2" fill="#3a2a78"/><circle cx="42" cy="59" r="2" fill="#ffd86b"/><path d="M14 52a30 30 0 0 0 20 22" fill="none" stroke="#c9c2ea" stroke-width="3" stroke-linecap="round"/><path d="M30 68l5 7-8 2" fill="none" stroke="#c9c2ea" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <b id="turnPhoneT">Tourne ton téléphone</b>
+  <small>Comète Filante se joue en hauteur. La partie est en pause.</small>
+</div>
+
 <div class="panel" id="menu">
   <header class="mtop">
     <button type="button" class="mprof" id="mProfile" aria-label="Ton profil de pilote">
@@ -2306,6 +2419,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
         </div>
         <p class="msnote" id="mDefiNext"></p>
       </div>
+      <div class="mspart" data-part="defis"><div class="mdefisall" id="mDefisAll"></div></div>
       <div class="mspart" data-part="profil"><div class="mprofil" id="mProfil"></div></div>
       <div class="mspart" data-part="reglages">
         <div class="msgrid">
@@ -2670,6 +2784,11 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     <button class="xclose" data-back="collBack" aria-label="Fermer" title="Fermer"><svg class="ic flat" aria-hidden="true" focusable="false"><use href="#ic-close"/></svg></button>
     <h2>Coffres</h2>
     <p class="wallet" id="collCount"></p>
+    <!-- sur téléphone, le coffre gratuit et le cadeau de l'accueil sont ici -->
+    <div class="collgifts" id="collGifts" role="group" aria-label="Récompenses">
+      <button type="button" class="cgift" data-q="coffre"><span class="mq"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-chest"/></svg><em class="mdot" hidden>!</em></span><span><b>Coffre gratuit</b><time></time></span></button>
+      <button type="button" class="cgift" data-q="cadeau"><span class="mq"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-gift"/></svg><em class="mdot" hidden>!</em></span><span><b>Cadeau</b><time></time></span></button>
+    </div>
     <section class="chestbox" id="chestBox">
       <canvas id="chestPv" width="460" height="300" aria-label="Le coffre choisi"></canvas>
       <div class="chestinfo">
@@ -7507,6 +7626,16 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
 
   // --- état ---
   let state = 'menu';
+  // téléphone (portrait) : accueil fixe et immobile ; téléphone tourné en largeur : écran « Tourne ton téléphone » (sauf Duel)
+  const phoneMQ = matchMedia('(max-width: 560px)'), turnMQ = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
+  const phoneUI = () => phoneMQ.matches;
+  const homeStill = () => phoneUI() && state === 'menu' && !$('menu').hidden;
+  let stillKey = '', stillT = 0, stillN = 0, wasTurned = false;
+  // on verrouille le portrait là où le navigateur le permet (appli installée, Android) ; Safari sur iPhone refuse souvent : l'écran « Tourne ton téléphone » prend le relais
+  addEventListener('pointerdown', () => {
+    if (state === 'duel' || document.body.classList.contains('wideok') || Math.min(screen.width, screen.height) >= 500 || !matchMedia('(pointer: coarse)').matches) return;
+    try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait'); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }, { passive: true });
   let mouseFire = false, btnFire = false, infAt = null, tapShots = 0, grab = null, secretAt = null, bonusT = 0, bonusSpawn = 0;
   // au doigt : le premier doigt sur l'écran déplace la fusée, les autres doigts tirent ; le stylet tire tout seul
   let moveId = null, penId = null; const fireTouches = new Set();
@@ -22527,7 +22656,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
       if (bgDim > .01) { ctx.globalAlpha = bgDim * .22; ctx.fillStyle = '#000000'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalAlpha = 1; }
     }
     if (state === 'launch') drawLaunch(t);
-    if (state === 'menu' && !$('menu').hidden) drawMenuSky(t);
+    if (state === 'menu' && !$('menu').hidden && !homeStill()) drawMenuSky(t);
     // (la fusée de l'accueil est maintenant dessinée en grand au centre du menu : voir drawHomeShip)
     // passage de niveau : saut en vitesse lumière, vague de couleur du nouveau décor et grand titre
     if (classic && clPortal && playing) drawClPortal(t);
@@ -24796,13 +24925,21 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     else if (state === 'dying') updateDying(dt);
     else if (state === 'film') updatePrologue(dt);
     else if (state === 'over') updateFx(dt);
-    if (state !== 'pause' && state !== 'story' && state !== 'talk') updateScenery(dt);
+    // accueil du téléphone : le fond est peint une fois puis reste immobile (rien ne passe, rien ne dérive)
+    const still = homeStill();
+    if (still) {
+      const key = `${cv.width}x${cv.height}:${bgIdx}:${world}`;
+      if (!stillKey) resetScenery(false);
+      if (key !== stillKey) { stillKey = key; stillT = performance.now() + 2100; stillN = 12; }
+    } else stillKey = '';
+    if (!still && state !== 'pause' && state !== 'story' && state !== 'talk') updateScenery(dt);
     document.body.classList.toggle('jeu', !cineReplay && ['play', 'pause', 'launch', 'dying', 'talk'].includes(state));
     document.body.classList.toggle('sanscurseur', !cineReplay && state === 'play');
     // fluidité : derrière un panneau (Hangar, trophées, carte…), le décor n'est qu'un fond voilé qui bouge à peine,
     // on le redessine donc une image sur trois ; toute la puissance va aux aperçus du Hangar
-    if (state !== 'hangar' || t - bgDrawn > 45) {
+    if (still ? stillN > 0 : (state !== 'hangar' || t - bgDrawn > 45)) {
       bgDrawn = t;
+      if (still) { stillN--; t = stillT; }
       // chez le pote, la fusée 1 est celle de l'hôte : on prête son style pendant le dessin
       // le décollage est une petite scène : on la dessine à la taille de l'écran ; le reste dans le cadre du terrain
       onScreen(() => drawField(() => { if (netRole === 'guest' && netPeer) { cfg = netPeer.cfg; try { draw(t); } finally { cfg = netMine; } } else draw(t); }));
@@ -24813,6 +24950,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (state === 'duel') { const up = dUpright() && !!duel && duel.phase !== 'end'; if ($('duelTurn').hidden === up) $('duelTurn').hidden = !up; dHostSend(t); dPadUi(); if (!$('duelEnd').hidden) try { drawDuelWinner(t); } catch (e) { console.error(e); } }
     if (!$('team').hidden) drawTeam(t);
     if (!$('menu').hidden) try { drawHomeShip(t); } catch (e) { console.error(e); }
+    // téléphone tourné en largeur : le Duel des Gardiens se joue ainsi ; ailleurs, écran « Tourne ton téléphone » et la partie se met en pause
+    const wide = state === 'duel' || !$('duelPanel').hidden || !$('duelEnd').hidden || !$('duelMenu').hidden;
+    if (wide !== document.body.classList.contains('wideok')) document.body.classList.toggle('wideok', wide);
+    const turned = turnMQ.matches && !wide;
+    if (turned && !wasTurned && state === 'play') togglePause();
+    wasTurned = turned;
     drawFill(t);
     // une erreur de dessin dans le Hangar ne doit jamais bloquer tout le jeu
     if (state === 'hangar' && !$('hangar').hidden) try { drawPreview(t); drawCarousel(t); drawActs(t); drawBuyPreview(t); } catch (e) { console.error(e); }
@@ -24993,10 +25136,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // rangée d'icônes rapides : pastille « ! » quand c'est prêt, minuteur sinon
   function renderQuick() {
     const set = (q, ready, time, off, dot) => {
-      const b = $('mQuick').querySelector(`[data-q="${q}"]`);
-      b.classList.toggle('ready', !!ready); b.classList.toggle('off', !!off);
-      const d = b.querySelector('.mdot'); d.hidden = !ready; d.textContent = dot || '!';
-      b.querySelector('time').textContent = time || '';
+      // la même récompense sur l'accueil et, sur téléphone, dans la Boutique
+      for (const b of [$('mQuick').querySelector(`[data-q="${q}"]`), $('collGifts').querySelector(`[data-q="${q}"]`)]) {
+        b.classList.toggle('ready', !!ready); b.classList.toggle('off', !!off);
+        const d = b.querySelector('.mdot'); d.hidden = !ready; d.textContent = dot || '!';
+        b.querySelector('time').textContent = time || '';
+      }
     };
     const toNext = CHEST_EVERY - ((stats.points || 0) % CHEST_EVERY);
     set('coffre', shop.chests > 0, shop.chests > 0 ? `${shop.chests} à ouvrir` : `${mFmt(toNext)} pts`, false, shop.chests > 1 ? String(Math.min(99, shop.chests)) : '!');
@@ -25017,18 +25162,22 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   }
   function renderMDefis() {
     const c = defiToday(), done = defiSave.done, p = done ? c.g : Math.min(defiSave.p, c.g);
-    $('mDefisHead').innerHTML = `Défis en cours <small>${ICO('trophy', 'flat')} ${mFmt(stats.won.length)} réussis</small>`;
+    $('mDefisHead').innerHTML = `Défis en cours <small>${ICO('trophy', 'flat')} ${mFmt(stats.won.length)} réussis</small><button type="button" class="mdvoir" id="mDefisAllBtn">Voir tout ${ICO('chev', 'flat')}</button>`;
     const row = (cls, ico, txt, prog, pct, act, label) => `<button type="button" class="mdrow ${cls}" data-go="${act}" aria-label="${label}">${ICO(ico)}<span>${txt}</span><em>${prog}</em><span class="mbar"><i style="width:${pct}%"></i></span></button>`;
-    let h = row('today' + (done ? ' done' : ''), done ? 'done' : 'target', `${done ? 'Réussi : ' : ''}${c.text}`, done ? 'Réussi' : `${defiShow(c, p)} · +${mFmt(c.r)}`, Math.round(p / c.g * 100), 'defi', `Défi du jour : ${c.text}`);
+    // sur téléphone, l'accueil ne montre que le défi le plus proche d'être réussi (classe « best ») ; « Voir tout » ouvre la liste complète
+    const rows = [{ cls: 'today' + (done ? ' done' : ''), r: done ? -1 : p / c.g, h: [done ? 'done' : 'target', `${done ? 'Réussi : ' : ''}${c.text}`, done ? 'Réussi' : `${defiShow(c, p)} · +${mFmt(c.r)}`, Math.round(p / c.g * 100), 'defi', `Défi du jour : ${c.text}`] }];
     for (const g of mGoals()) {
       const t = g.t, txt = `${t.name || t.col.name} : ${mFmt(t.goal)} ${STAT_UNITS[t.stat]}`;
-      h += row('', 'trophy', txt, `${mFmt(g.v)} / ${mFmt(t.goal)}`, Math.round(g.r * 100), 'trophees', `Trophée ${trophyName(t)} : ${txt}`);
+      rows.push({ cls: '', r: g.r, h: ['trophy', txt, `${mFmt(g.v)} / ${mFmt(t.goal)}`, Math.round(g.r * 100), 'trophees', `Trophée ${trophyName(t)} : ${txt}`] });
     }
-    $('mDefis').innerHTML = h;
+    let bi = 0; rows.forEach((x, i) => { if (x.r > rows[bi].r) bi = i; });
+    $('mDefis').innerHTML = rows.map((x, i) => row(x.cls + (i === bi ? ' best' : ''), ...x.h)).join('');
+    $('mDefisAll').innerHTML = rows.map(x => row(x.cls, ...x.h)).join('');
   }
   // pastilles rouges sur les onglets : coffres à ouvrir, trophées débloqués, nouveaux skins
   function renderBadges() {
-    const n = { boutique: shop.chests, hangar: newSkins(), trophees: stats.claim.length || newTro() };
+    // sur téléphone, le coffre gratuit et le cadeau sont dans la Boutique : sa pastille compte les deux
+    const n = { boutique: shop.chests + (phoneUI() ? newSkins() : 0), hangar: newSkins(), trophees: stats.claim.length || newTro() };
     document.querySelectorAll('#tabbar button').forEach(b => {
       const e = b.querySelector('.tbadge'), v = n[b.dataset.tab] || 0;
       e.hidden = !v; e.textContent = v > 99 ? '99+' : v;
@@ -25054,11 +25203,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // fenêtres posées sur le menu
   function mSheet(part) {
     mSheetPart = part;
-    const titles = { defi: 'Défi du jour', profil: 'Ton profil', reglages: 'Paramètres' };
+    const titles = { defi: 'Défi du jour', defis: 'Défis en cours', profil: 'Ton profil', reglages: 'Paramètres' };
     $('mSheetTitle').textContent = titles[part];
     document.querySelectorAll('#mSheet .mspart').forEach(e => { e.hidden = e.dataset.part !== part; });
     if (part === 'defi') { renderDefi(); $('mDefiNext').textContent = defiSave.done ? `Prochain défi dans ${hms(untilMidnight())}.` : 'Les Astros du défi se gagnent une seule fois par jour.'; }
     if (part === 'profil') renderProfil();
+    if (part === 'defis') renderMDefis();
     $('mSheet').hidden = false;
     setTimeout(() => $('mSheetX').focus(), 30);
   }
@@ -25141,6 +25291,12 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     if (q === 'coffre' || q === 'cadeau') mTab('boutique');
     if (q === 'autre') openClIntro();
   };
+  // Boutique (téléphone) : le coffre gratuit s'ouvre ici, le cadeau (nouveaux designs) se voit au Hangar
+  $('collGifts').onclick = e => {
+    const b = e.target.closest('button[data-q]'); if (!b) return;
+    if (b.dataset.q === 'coffre') { if (shop.chests > 0) $('chestOpen').click(); }
+    else mTab('hangar');
+  };
   // présentation de l'Autre mode : les 11 étapes défilent, chacune avec son décor et son boss
   let clIntroRaf = 0;
   function openClIntro() {
@@ -25177,6 +25333,8 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   $('clIntroGo').onclick = () => { clIntroClose(); playClassic(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('clIntro').hidden) clIntroClose(); });
   $('mDefis').onclick = e => { const b = e.target.closest('button[data-go]'); if (!b) return; if (b.dataset.go === 'defi') mSheet('defi'); else mTab('trophees'); };
+  $('mDefisAll').onclick = e => { const b = e.target.closest('button[data-go]'); if (!b) return; if (b.dataset.go === 'defi') mSheet('defi'); else mTab('trophees'); };
+  $('mDefisHead').onclick = e => { if (e.target.closest('#mDefisAllBtn')) mSheet('defis'); };
   // Multijoueur : aperçu du Duel, deux gardiens face à face
   function renderMulti() {
     const open = dOpen(), pick = open.length >= 2 ? [open[open.length - 1], open[Math.max(0, open.length - 2)]] : open.length ? [open[0], ALL_BOSSES[1]] : [ALL_BOSSES[0], ALL_BOSSES[1]];
@@ -25247,19 +25405,29 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
   // minuteurs : une fois par seconde, seulement quand le menu est affiché
   setInterval(() => { if (!$('menu').hidden && mView === 'home') renderQuick(); if (mSheetPart === 'defi' && defiSave.done) $('mDefiNext').textContent = `Prochain défi dans ${hms(untilMidnight())}.`; }, 1000);
   // le vaisseau équipé, en grand, qui flotte doucement avec sa fumée
+  let shipKey = '', shipN = 0;
   function drawHomeShip(t) {
     const c = $('mShipCv');
     if (!c || mView !== 'home') return;
     const r = Math.min(2, devicePixelRatio || 1), w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r);
     if (!w || !h) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    // sur téléphone, le vaisseau reste immobile : on le peint seulement quand il change (quelques images, le temps que tout soit prêt)
+    const still = homeStill();
+    if (still) {
+      const key = `${w}x${h}:${JSON.stringify(cfg)}:${JSON.stringify(shop.up)}:${petsFreed()}`;
+      if (key !== shipKey) { shipKey = key; shipN = 12; }
+      if (shipN <= 0) return;
+      shipN--; t = 1000;
+    } else shipKey = '';
     const k = c.getContext('2d');
     k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, w, h);
-    // sur ordinateur, le vaisseau est plus grand et placé pour que son aura (un cercle) reste entière
-    const desk = deskMQ.matches, s = desk ? Math.min(h / 118, w / 100) : Math.min(h / 92, w / 70), bob = reduce ? 0 : Math.sin(t / 650) * 4 * s, x = w / 2, y = h * (desk ? .42 : .36) + bob;
+    const calm = reduce || still;
+    // sur ordinateur, le vaisseau est plus grand et placé pour que son aura (un cercle) reste entière ; sur téléphone, immobile
+    const desk = deskMQ.matches, s = desk ? Math.min(h / 118, w / 100) : still ? Math.min(h / 104, w / 76, 2.5 * r) : Math.min(h / 92, w / 70), bob = calm ? 0 : Math.sin(t / 650) * 4 * s, x = w / 2, y = h * (desk ? .42 : still ? .4 : .36) + bob;
     const conf = { ...cfg, evo: shop.up };
     drawTrailDemo(k, x, y + 14 * s * .9, s * .9, cfg.trail, t, cfg.flame);
-    drawRocket(k, x, y, s * 1.1, conf, t, reduce ? 0 : Math.sin(t / 1100) * .08, .35);
+    drawRocket(k, x, y, s * 1.1, conf, t, calm ? 0 : Math.sin(t / 1100) * .08, .35);
     if (cfg.pet && petsFreed()) drawPet(k, cfg.pet, x + 30 * s, y + 18 * s - bob * .5, s * .8, t);
   }
   // ----- accueil sur ordinateur : le logo et la vidéo passent dans l'en-tête ; raccourcis clavier -----
