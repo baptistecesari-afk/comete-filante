@@ -19312,7 +19312,7 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     for (const o of scenery) {
       if (ownSky && (o.type === 'planet' || o.type === 'astre')) continue;
       // sur la Cité-anneau, pas de vaisseau 3D qui se perd derrière le tube
-      if (ownSky && (decorW === 'c1' || decorW === 'c8' || decorW === 'c5' || decorW === 'c9' || decorW === 'c4') && o.type === 'ship3d') continue;
+      if (ownSky && (decorW === 'c1' || decorW === 'c8' || decorW === 'c5' || decorW === 'c9' || decorW === 'c4' || decorW === 'c6') && o.type === 'ship3d') continue;
       if (noShips && SHIP_TYPES.has(o.type)) continue;
       // dans le Néant, les planètes restent presque invisibles
       if (o.type === 'planet') {
@@ -22410,8 +22410,134 @@ body.tabs-on #mapPanel .mappage { margin-inline: auto; }
     ctx.globalAlpha = a; hwPut(DM.near, r1(par * .7));
     ctx.restore();
   }
+  // ===== Autre mode, étape 7 : le tunnel rouge (dans le vaisseau géant), en plans nets =====
+  // Un long couloir en perspective, fait de sections différentes (portes, tuyaux, grilles, hublots), qui finit sur un sas ouvert sur l'espace.
+  // La lumière du sas éclaire le fond du couloir ; les néons cyan se reflètent sur le sol.
+  let TN = null;
+  const tnR = i => seeded(20700 + i);
+  const tnGeo = (w, h) => { const vx = w / 2, vy = h * .4, S = Math.min(w, h), Xw = Math.max(w * .34, S * .4); return { vx, vy, S, Xw, Yt: -h * .42, Yb: h * .62, P: (X, Y, z) => [vx + X / z, vy + Y / z], zEnd: 9 }; };
+  function tnQuad(k, pts, add) { if (!add) k.beginPath(); k.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) k.lineTo(pts[i][0], pts[i][1]); k.closePath(); }
+  // au bout : l'espace vu à travers le sas ouvert
+  function tnSky(k, w, h) {
+    const G = tnGeo(w, h), [x0, y0] = G.P(-G.Xw, G.Yt, G.zEnd), [x1, y1] = G.P(G.Xw, G.Yb, G.zEnd);
+    k.fillStyle = '#1a0c22'; k.fillRect(-HW_M, 0, w + HW_M * 2, h);
+    let g = k.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#120a2a'); g.addColorStop(1, '#2a1240'); k.fillStyle = g; k.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctBlob(k, (x0 + x1) / 2 + (x1 - x0) * .2, y0 + (y1 - y0) * .35, (x1 - x0) * .5, (y1 - y0) * .25, '#6a3a8a', .35, .4);
+    for (let i = 0; i < 70; i++) { k.globalAlpha = .3 + tnR(i) * .6; k.fillStyle = tnR(i + 100) > .8 ? '#ffe0c8' : '#d8d8ff'; k.fillRect(x0 + tnR(i + 200) * (x1 - x0), y0 + tnR(i + 300) * (y1 - y0), tnR(i + 400) > .9 ? 1.5 : 1, tnR(i + 400) > .9 ? 1.5 : 1); }
+    k.globalAlpha = 1;
+  }
+  // le couloir : sections de types différents, des côtés, du plafond et du sol, avec la brume rosée du fond
+  function tnWalls(k, w, h) {
+    const G = tnGeo(w, h), P = G.P, S = G.S, fog = '#6a3050';
+    const zs = []; for (let z = .42; z < G.zEnd; z *= 1.22) zs.push(z); zs.push(G.zEnd);
+    const wp = (sd, za, zb, u, v) => { const z = za + (zb - za) * u; return P(sd * G.Xw, G.Yt + (G.Yb - G.Yt) * v, z); };
+    // le sas lumineux au bout (le seul point fort) : cadre épais, portes ouvertes rentrées dans les côtés, lumière douce
+    { const z = G.zEnd, d = .1; const o = [P(-G.Xw, G.Yt, z), P(G.Xw, G.Yt, z), P(G.Xw, G.Yb, z), P(-G.Xw, G.Yb, z)], i2 = [P(-G.Xw * (1 - d), G.Yt * (1 - d * 2), z), P(G.Xw * (1 - d), G.Yt * (1 - d * 2), z), P(G.Xw * (1 - d), G.Yb * (1 - d), z), P(-G.Xw * (1 - d), G.Yb * (1 - d), z)];
+      ctBlob(k, G.vx, G.vy + (G.Yb + G.Yt) / 2 / z, (o[1][0] - o[0][0]) * 1.3, (o[2][1] - o[0][1]) * .9, '#ffb0c8', .4);
+      k.fillStyle = '#3a1a34'; tnQuad(k, o); k.fill(); k.save(); k.globalCompositeOperation = 'destination-out'; tnQuad(k, i2); k.fill(); k.restore();
+      k.strokeStyle = '#ffd0e0'; k.globalAlpha = .7; k.lineWidth = 1.2; tnQuad(k, i2); k.stroke(); k.globalAlpha = 1;
+      // bandes d'avertissement du sas
+      k.save(); tnQuad(k, o); k.clip(); k.globalAlpha = .35; k.fillStyle = '#e8a040'; for (let x = o[0][0] - 40; x < o[1][0] + 40; x += 6) { k.beginPath(); k.moveTo(x, o[2][1]); k.lineTo(x + 3, o[2][1]); k.lineTo(x + 9, i2[2][1]); k.lineTo(x + 6, i2[2][1]); k.fill(); } k.restore(); k.globalAlpha = 1;
+    }
+    // sections du fond vers l'avant
+    for (let i = zs.length - 2; i >= 0; i--) {
+      const za = zs[i], zb = zs[i + 1], far = Math.min(1, (za - .42) / (G.zEnd - .42)), type = Math.floor(tnR(i * 7 + 1) * 4), lit = 1 - far;
+      const wall = mixHex(mixHex('#2e0e1c', '#5a1e32', far * .6), fog, far * .5), ceil = mixHex('#160c22', fog, far * .5), floor = mixHex('#1a0e22', fog, far * .5);
+      for (const sd of [-1, 1]) {
+        const q = [wp(sd, za, zb, 1, 0), wp(sd, za, zb, 0, 0), wp(sd, za, zb, 0, 1), wp(sd, za, zb, 1, 1)];
+        let g = k.createLinearGradient(q[0][0], 0, q[1][0], 0); g.addColorStop(0, mixHex(wall, '#ff9ab8', .08 * far)); g.addColorStop(1, mixHex(wall, '#000000', .25)); k.fillStyle = g; tnQuad(k, q); k.fill();
+        // matière : plaques et joints, petites variations de teinte, usure
+        k.globalAlpha = .25; k.strokeStyle = '#1a0812'; k.lineWidth = Math.max(.5, S * .002 / za);
+        for (const v of [.18, .5, .82]) { const a = wp(sd, za, zb, 0, v), b = wp(sd, za, zb, 1, v); k.beginPath(); k.moveTo(a[0], a[1]); k.lineTo(b[0], b[1]); k.stroke(); }
+        for (let p = 0; p < 3; p++) { const u = tnR(i * 31 + p + (sd > 0 ? 9 : 0)), v = tnR(i * 37 + p + 50); const c = wp(sd, za, zb, u, v); k.globalAlpha = .07; k.fillStyle = p % 2 ? '#000000' : '#ff8aa8'; k.beginPath(); k.ellipse(c[0], c[1], S * .006 / za, S * .03 / za, 0, 0, 7); k.fill(); }
+        k.globalAlpha = 1;
+        const dark = mixHex(wall, '#000000', .45), rim = `rgba(255, 190, 210, ${.35 * lit + .1})`;
+        if (type === 0) {
+          // porte : panneau rentré, deux battants, voyant
+          const d = [wp(sd, za, zb, .25, .3), wp(sd, za, zb, .75, .3), wp(sd, za, zb, .75, 1), wp(sd, za, zb, .25, 1)];
+          k.fillStyle = dark; tnQuad(k, d); k.fill(); k.strokeStyle = rim; k.lineWidth = Math.max(.6, S * .0025 / za); tnQuad(k, d); k.stroke();
+          const m1 = wp(sd, za, zb, .5, .3), m2 = wp(sd, za, zb, .5, 1); k.globalAlpha = .6; k.strokeStyle = '#120610'; k.beginPath(); k.moveTo(m1[0], m1[1]); k.lineTo(m2[0], m2[1]); k.stroke();
+          const lt = wp(sd, za, zb, .5, .24); k.globalAlpha = .55 * lit + .15; k.fillStyle = i % 3 ? '#ff5a6a' : '#6ae0a0'; k.fillRect(lt[0] - 1, lt[1] - 1, 2, 2); k.globalAlpha = 1;
+        } else if (type === 1) {
+          // tuyaux le long du mur, avec colliers
+          for (const [v, th, col] of [[.12, .022, '#5a5068'], [.17, .016, '#3a3448'], [.6, .03, '#4a4058']]) {
+            const a = wp(sd, za, zb, 0, v), b = wp(sd, za, zb, 1, v); k.strokeStyle = col; k.lineWidth = Math.max(1, (G.Yb - G.Yt) * th / ((za + zb) / 2)); k.beginPath(); k.moveTo(a[0], a[1]); k.lineTo(b[0], b[1]); k.stroke();
+            k.globalAlpha = .4 * lit; k.strokeStyle = '#ffd0e0'; k.lineWidth = 1; k.beginPath(); k.moveTo(a[0], a[1] - k.lineWidth); k.lineTo(b[0], b[1] - 1); k.stroke(); k.globalAlpha = 1;
+            for (const u of [.3, .7]) { const c = wp(sd, za, zb, u, v), s = (G.Yb - G.Yt) * th * 1.4 / za; k.fillStyle = '#20182a'; k.fillRect(c[0] - s * .25, c[1] - s / 2, s * .5, s); }
+          }
+        } else if (type === 2) {
+          // grille d'aération
+          const r = [wp(sd, za, zb, .15, .35), wp(sd, za, zb, .85, .35), wp(sd, za, zb, .85, .68), wp(sd, za, zb, .15, .68)];
+          k.fillStyle = mixHex(dark, '#000000', .3); tnQuad(k, r); k.fill();
+          k.strokeStyle = mixHex(wall, '#ffb0c0', .2); k.lineWidth = Math.max(.5, S * .0015 / za);
+          for (let v = .38; v < .67; v += .035) { const a = wp(sd, za, zb, .16, v), b = wp(sd, za, zb, .84, v); k.beginPath(); k.moveTo(a[0], a[1]); k.lineTo(b[0], b[1]); k.stroke(); }
+          k.strokeStyle = rim; tnQuad(k, r); k.stroke();
+        } else {
+          // hublot rond qui donne sur l'espace
+          const pts = []; for (let j = 0; j < 24; j++) { const a = j / 24 * Math.PI * 2; pts.push(wp(sd, za, zb, .5 + Math.cos(a) * .3, .42 + Math.sin(a) * .16)); }
+          k.fillStyle = '#100a24'; tnQuad(k, pts); k.fill();
+          k.save(); tnQuad(k, pts); k.clip(); const c = wp(sd, za, zb, .5, .42); ctBlob(k, c[0], c[1], S * .05 / za, S * .05 / za, '#5a3a8a', .5); for (let s = 0; s < 6; s++) { k.fillStyle = '#e0d8ff'; k.globalAlpha = .7; const p = wp(sd, za, zb, .3 + tnR(i * 13 + s) * .4, .3 + tnR(i * 17 + s) * .24); k.fillRect(p[0], p[1], 1, 1); } k.restore(); k.globalAlpha = 1;
+          k.strokeStyle = '#2a1c2e'; k.lineWidth = Math.max(1.5, S * .006 / za); tnQuad(k, pts); k.stroke(); k.strokeStyle = rim; k.lineWidth = 1; tnQuad(k, pts); k.stroke();
+        }
+        // néon cyan vertical au début de la section, et son reflet sur le sol
+        const n1 = wp(sd, za, zb, .02, .05), n2 = wp(sd, za, zb, .02, .98); k.globalAlpha = .55 * (1 - far * .5); k.strokeStyle = '#5ad8f0'; k.lineWidth = Math.max(1, S * .004 / za); k.beginPath(); k.moveTo(n1[0], n1[1]); k.lineTo(n2[0], n2[1]); k.stroke();
+        k.globalAlpha = 1;
+      }
+      // plafond : panneaux et bande de lumière douce
+      const cq = [P(-G.Xw, G.Yt, zb), P(G.Xw, G.Yt, zb), P(G.Xw, G.Yt, za), P(-G.Xw, G.Yt, za)];
+      k.fillStyle = ceil; tnQuad(k, cq); k.fill();
+      const cl = [P(-G.Xw * .15, G.Yt, zb), P(G.Xw * .15, G.Yt, zb), P(G.Xw * .15, G.Yt, za), P(-G.Xw * .15, G.Yt, za)]; k.globalAlpha = .07 + .05 * lit; k.fillStyle = '#ffc0d8'; tnQuad(k, cl); k.fill(); k.globalAlpha = 1;
+      // sol : plaques, joints, ligne centrale, reflets des néons
+      const fq = [P(-G.Xw, G.Yb, zb), P(G.Xw, G.Yb, zb), P(G.Xw, G.Yb, za), P(-G.Xw, G.Yb, za)];
+      let g = k.createLinearGradient(0, fq[0][1], 0, fq[2][1]); g.addColorStop(0, mixHex(floor, '#ffb0c8', .1 * far)); g.addColorStop(1, floor); k.fillStyle = g; tnQuad(k, fq); k.fill();
+      k.globalAlpha = .35; k.strokeStyle = '#0c0612'; k.lineWidth = Math.max(.5, S * .002 / za);
+      for (const X of [-.5, 0, .5]) { const a = P(G.Xw * X, G.Yb, za), b = P(G.Xw * X, G.Yb, zb); k.beginPath(); k.moveTo(a[0], a[1]); k.lineTo(b[0], b[1]); k.stroke(); }
+      const m = P(-G.Xw, G.Yb, (za + zb) / 2), m2 = P(G.Xw, G.Yb, (za + zb) / 2); k.beginPath(); k.moveTo(m[0], m[1]); k.lineTo(m2[0], m2[1]); k.stroke();
+      for (const sd of [-1, 1]) { const a = P(sd * G.Xw * .88, G.Yb, za), b = P(sd * G.Xw * .88, G.Yb, zb); k.globalAlpha = .12 * (1 - far * .5); k.strokeStyle = '#5ad8f0'; k.lineWidth = Math.max(1, S * .02 / za); k.beginPath(); k.moveTo(a[0], a[1]); k.lineTo(b[0], b[1]); k.stroke(); }
+      k.globalAlpha = .1 * (1 - far * .5); k.strokeStyle = '#ff9ab8'; k.lineWidth = Math.max(1, S * .03 / za); { const a = P(0, G.Yb, za), b = P(0, G.Yb, zb); k.beginPath(); k.moveTo(a[0], a[1]); k.lineTo(b[0], b[1]); k.stroke(); }
+      k.globalAlpha = 1;
+      // nervure (cadre) au début de la section
+      const t = .06, o = [P(-G.Xw, G.Yt, za), P(G.Xw, G.Yt, za), P(G.Xw, G.Yb, za), P(-G.Xw, G.Yb, za)], ii = [P(-G.Xw * (1 - t), G.Yt * (1 - t * 1.5), za), P(G.Xw * (1 - t), G.Yt * (1 - t * 1.5), za), P(G.Xw * (1 - t), G.Yb * (1 - t), za), P(-G.Xw * (1 - t), G.Yb * (1 - t), za)];
+      if (i % 2 === 0 && za > .5) {
+        k.save(); tnQuad(k, o); tnQuad(k, ii, 1); k.fillStyle = mixHex('#1a1028', fog, far * .5); k.fill('evenodd'); k.restore();
+        k.globalAlpha = .45 * lit + .1; k.strokeStyle = '#ffc0d4'; k.lineWidth = 1; tnQuad(k, ii); k.stroke(); k.globalAlpha = 1;
+        for (const c of [ii[0], ii[1]]) { k.globalAlpha = .5 * lit + .15; k.fillStyle = '#ff5a6a'; k.fillRect(c[0] - 1, c[1] + 1, 2, 2); } k.globalAlpha = 1;
+      }
+      // voile de brume rosée vers le fond
+      if (far > .05) { k.globalAlpha = far * .35; k.fillStyle = fog; k.save(); tnQuad(k, o); const e = [P(-G.Xw, G.Yt, zb), P(G.Xw, G.Yt, zb), P(G.Xw, G.Yb, zb), P(-G.Xw, G.Yb, zb)]; tnQuad(k, e, 1); k.fill('evenodd'); k.restore(); k.globalAlpha = 1; }
+    }
+  }
+  // premier plan : un grand cadre sombre tout près, coupé par les bords de l'écran
+  function tnNear(k, w, h) {
+    const G = tnGeo(w, h), P = G.P, z = .36, t = .05, o = [P(-G.Xw * 1.3, G.Yt * 1.3, z), P(G.Xw * 1.3, G.Yt * 1.3, z), P(G.Xw * 1.3, G.Yb * 1.3, z), P(-G.Xw * 1.3, G.Yb * 1.3, z)], ii = [P(-G.Xw * (1 - t), G.Yt * (1 - t * 1.5), z), P(G.Xw * (1 - t), G.Yt * (1 - t * 1.5), z), P(G.Xw * (1 - t), G.Yb * (1 - t), z), P(-G.Xw * (1 - t), G.Yb * (1 - t), z)];
+    k.save(); tnQuad(k, o); tnQuad(k, ii, 1); k.fillStyle = '#0a0610'; k.fill('evenodd'); k.restore();
+    k.globalAlpha = .3; k.strokeStyle = '#ff9ab8'; k.lineWidth = 1.5; tnQuad(k, ii); k.stroke(); k.globalAlpha = 1;
+  }
+  function tnBuild() {
+    const d = DPR, w = W + HW_M * 2, key = W + 'x' + H + ':' + d;
+    if (TN && TN.key === key) return TN;
+    TN = { key };
+    const mk = paint => { const [c, k] = hwCanvas(w, H, d); k.translate(HW_M, 0); paint(k, W, H); return c; };
+    TN.sky = mk(tnSky); TN.walls = mk(tnWalls); TN.near = mk(tnNear);
+    return TN;
+  }
+  function clTunnel(t, a, part = 0) {
+    tnBuild();
+    const T = reduce ? 0 : t / 1000, par = typeof player !== 'undefined' && player && state === 'play' && !reduce ? (W / 2 - player.x) * .05 : 0, G = tnGeo(W, H);
+    const r1 = x => Math.round(x * DPR) / DPR;
+    ctx.save(); ctx.globalAlpha = a;
+    if (part !== 2) hwPut(TN.sky, r1(par * .1));
+    if (part === 1) { ctx.restore(); return; }
+    const ow = r1(par * .3); hwPut(TN.walls, ow);
+    // le sas respire doucement
+    const [ex, ey] = G.P(0, (G.Yt + G.Yb) / 2, G.zEnd); ctx.globalAlpha = a * (.2 + Math.sin(T * .8) * .07); ctx.drawImage(softSprite('#ffc0d8'), ex + ow - G.Xw / G.zEnd * 1.4, ey - (G.Yb - G.Yt) / G.zEnd * .8, G.Xw / G.zEnd * 2.8, (G.Yb - G.Yt) / G.zEnd * 1.6);
+    // des reflets de lumière glissent lentement sur le sol vers nous
+    for (let i = 0; i < 3; i++) { const z = G.zEnd * Math.pow(.42 / G.zEnd, ((T * .05 + i / 3) % 1)), [x1, y1] = G.P(-G.Xw * .8, G.Yb, z), [x2] = G.P(G.Xw * .8, G.Yb, z); ctx.globalAlpha = a * .08 * Math.sin(((T * .05 + i / 3) % 1) * Math.PI); ctx.fillStyle = '#ffd0e0'; ctx.fillRect(x1 + ow, y1, x2 - x1, Math.max(1, 3 / z)); }
+    ctx.globalAlpha = a; hwPut(TN.near, r1(par * .55));
+    ctx.restore();
+  }
   // les décors refaits en plans nets : leur fonction de dessin
-  const CL_OWN = { c0: (t, a, p) => clHighway(t, a, p), c1: (t, a, p) => clCity(t, a, p), c8: (t, a, p) => clBlast(t, a, p), c5: (t, a, p) => clCanyon(t, a, p), c9: (t, a, p) => clMoon(t, a, p), c4: (t, a, p) => clDome(t, a, p) };
+  const CL_OWN = { c0: (t, a, p) => clHighway(t, a, p), c1: (t, a, p) => clCity(t, a, p), c8: (t, a, p) => clBlast(t, a, p), c5: (t, a, p) => clCanyon(t, a, p), c9: (t, a, p) => clMoon(t, a, p), c4: (t, a, p) => clDome(t, a, p), c6: (t, a, p) => clTunnel(t, a, p) };
   function classicLayer(s, k, S) {
     if (s === 0) { hwStatic(k); return; }
     if (CL_OWN['c' + s]) { const old = ctx; ctx = k; try { CL_OWN['c' + s](0, 1); } finally { ctx = old; } return; }
